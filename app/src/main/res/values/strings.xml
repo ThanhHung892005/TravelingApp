@@ -34,7 +34,7 @@
     <string name="clear_all">Clear all</string>
     <string name="view_results">View Results</string>
     <string name="create_an_account">Create an account</string>
-    <string name="t_1_mobile_number">+1 Mobile number</string>
+    <string name="hint_phone">+1 Mobile number</string>
     <string name="your_name">Your name</string>
     <string name="password">Password</string>
     <string name="continue_btn">Continue</string>
@@ -75,4 +75,21 @@
     <string name="camping">Camping</string>
     <string name="khong_co_cho_o_phu_hop_hay_thu">Không có chỗ ở phù hợp. Hãy thử đổi ngày, số khách hoặc bộ lọc.</string>
     <string name="vung">Vùng</string>
+    <!-- Đăng ký / đăng nhập -->
+    <string name="login_title_login">Log in</string>
+    <string name="login_switch_to_login">Already had an account? Log in</string>
+    <string name="login_switch_to_register">No account? Create one</string>
+    <string name="login_err_phone">SĐT phải gồm 9-11 chữ số</string>
+    <string name="login_err_name">Tên từ 2 đến 50 ký tự</string>
+    <string name="login_err_password">Mật khẩu tối thiểu 4 ký tự</string>
+    <string name="login_err_phone_exists">SĐT đã được đăng ký</string>
+    <string name="login_err_wrong">Sai SĐT hoặc mật khẩu</string>
+    <string name="login_not_supported">Chưa hỗ trợ</string>
+    <string name="otp_title">Xác thực số điện thoại</string>
+    <string name="otp_message">Nhập mã OTP gồm 4 số đã gửi tới %1$s</string>
+    <string name="otp_hint">Mã OTP</string>
+    <string name="otp_toast">Mã OTP (mô phỏng): %1$s</string>
+    <string name="otp_confirm">Xác nhận</string>
+    <string name="otp_cancel">Quay lại</string>
+    <string name="otp_wrong">Mã OTP không đúng</string>
 </resources>

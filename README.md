@@ -10,7 +10,7 @@ Thư mục này đã là **dự án Gradle hoàn chỉnh** (AGP 9.3.3, Gradle 9.
 3. Chạy bằng dòng lệnh: `./gradlew assembleDebug` → file APK ở `app/build/outputs/apk/debug/app-debug.apk`.
 4. Ảnh chỗ ở `room1`…`room5` hiện là ảnh vector minh hoạ trong `res/drawable`. Muốn dùng ảnh thật, thả file `room1.jpg`… vào `res/drawable` (xoá file `.xml` cùng tên) – khớp cột `image` trong `DatabaseHelper.seedData`.
 5. Nếu đã chạy app một lần trước đó rồi sửa dữ liệu mẫu, **gỡ app khỏi máy ảo** để SQLite tạo lại bảng. Tăng `DB_VERSION` thì `onUpgrade` giữ dữ liệu người dùng (từ bản 2 trở lên); chỉ bản 1 cũ mới bị nạp lại từ đầu.
-6. Chạy unit test (không cần máy ảo): `./gradlew testDebugUnitTest` – 15 test cho `PricingUtil`, `DateUtil`, `PasswordUtil`.
+6. Chạy unit test (không cần máy ảo): `./gradlew testDebugUnitTest` – 20 test cho `PricingUtil`, `DateUtil`, `PasswordUtil`, `AuthUtil`.
 
 ## Dữ liệu mẫu (tự tạo lần đầu mở app)
 - **Tài khoản demo:** SĐT `0900000000`, mật khẩu `1234` (đã có sẵn 3 đơn đặt, 3 thông báo). Mật khẩu được băm SHA-256 (muối = SĐT) trước khi lưu, không lưu thô
@@ -31,7 +31,7 @@ Thư mục này đã là **dự án Gradle hoàn chỉnh** (AGP 9.3.3, Gradle 9.
 
 ## Luồng màn hình
 ```
-Splash → (đã đăng nhập?) → Login ↔ Register
+Splash → (đã đăng nhập?) → Login ↔ Register (đăng ký: nhập form → hộp thoại OTP → vào app)
                          → MainActivity [Search | Favorites | Bookings | Inbox | Profile]
 Search tab → SearchActivity (setResult) / FilterActivity (setResult) → danh sách
           → DetailActivity → ConfirmActivity → SuccessActivity → tab Bookings
@@ -45,6 +45,7 @@ Search tab → SearchActivity (setResult) / FilterActivity (setResult) → danh 
 | Ảnh chi tiết vuốt ngang | `DetailActivity`, `ImageFragment`, `ImageSliderAdapter` | ViewPager2 + Fragment |
 | Viết đánh giá | `DetailActivity` + `dialog_review` | AlertDialog, RatingBar; chỉ khi có đơn COMPLETED và chưa đánh giá |
 | Chia tab Bookings 3 nhóm | `BookingsFragment` | Tab Upcoming / Past / Cancelled; đơn qua ngày trả phòng tự thành COMPLETED |
+| Đăng ký / đăng nhập | `LoginActivity`, `AuthUtil`, `PasswordUtil`, `SessionManager`, `dialog_otp.xml` | EditText.setError, AlertDialog, SharedPreferences; OTP mô phỏng hiện bằng Toast; mật khẩu băm SHA-256 |
 | Sửa hồ sơ | `ProfileFragment` | EditText, kiểm tra email bằng `Patterns` |
 | Sửa ngày/khách ở màn Confirm | `ConfirmActivity` + `SearchActivity` | ActivityForResult, kiểm tra sức chứa và trùng ngày |
 | Icon tab, logo, ảnh minh hoạ | `res/drawable/ic_tab_*.xml`, `ic_logo.xml`, `room*.xml` | Vector Drawable |
@@ -54,7 +55,6 @@ Search tab → SearchActivity (setResult) / FilterActivity (setResult) → danh 
 ## Việc còn có thể mở rộng
 - Thêm ảnh thật cho từng chỗ ở (hiện dùng lại 5 ảnh vector `room1`…`room5`)
 - Chuyển nốt chuỗi trong code Java (Toast, setText) sang `strings.xml`
-- Màn OTP mô phỏng khi đăng ký (tuỳ chọn, còn TODO trong `LoginActivity`)
 - Nhắc nhận phòng bằng `BroadcastReceiver` + notification (tuỳ chọn, ngoài tài liệu)
 - Trả một phần, mã giảm giá (giai đoạn 2)
 

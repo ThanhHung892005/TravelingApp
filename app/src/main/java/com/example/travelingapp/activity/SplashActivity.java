@@ -3,6 +3,7 @@ package com.example.travelingapp.activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -19,7 +20,7 @@ public class SplashActivity extends AppCompatActivity {
 
         final SessionManager session = new SessionManager(this);
 
-        new Handler().postDelayed(() -> {
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
             Class<?> target = session.isLoggedIn() ? MainActivity.class : LoginActivity.class;
             startActivity(new Intent(SplashActivity.this, target));
             finish(); // đóng Splash để nhấn Back không quay lại

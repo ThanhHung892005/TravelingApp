@@ -268,6 +268,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // ===================== NGƯỜI DÙNG =====================
+    // true nếu SĐT đã có tài khoản. Dùng để báo lỗi sớm, TRƯỚC khi gửi mã OTP.
+    public boolean isPhoneRegistered(String phone) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM User WHERE phone=?", new String[]{phone});
+        boolean exists = c.moveToFirst();
+        c.close();
+        return exists;
+    }
+
     // Trả về id người dùng mới, hoặc -1 nếu số điện thoại đã tồn tại.
     public long registerUser(String phone, String name, String password) {
         ContentValues v = new ContentValues();

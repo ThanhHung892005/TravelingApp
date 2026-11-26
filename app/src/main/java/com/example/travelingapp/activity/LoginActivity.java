@@ -3,23 +3,28 @@ package com.example.travelingapp.activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.User;
+import com.example.travelingapp.util.AuthUtil;
 import com.example.travelingapp.util.SessionManager;
 
+import java.util.Random;
+
 // Đăng ký / Đăng nhập trên cùng 1 màn hình (xem LoginSharePreference.pdf).
+//
+// Luồng ĐĂNG KÝ : nhập SĐT + tên + mật khẩu -> kiểm tra -> hộp thoại OTP -> tạo tài khoản -> vào app
+// Luồng ĐĂNG NHẬP: nhập SĐT + mật khẩu -> kiểm tra -> so khớp trong DB -> vào app
 public class LoginActivity extends AppCompatActivity {
 
     private EditText edPhone, edName, edPassword;
-    private Button btnContinue;
     private TextView tvTitle, tvSwitch;
     private boolean isRegisterMode = true;   // true: Đăng ký, false: Đăng nhập
 
@@ -38,7 +43,6 @@ public class LoginActivity extends AppCompatActivity {
         edPhone = findViewById(R.id.edPhone);
         edName = findViewById(R.id.edName);
         edPassword = findViewById(R.id.edPassword);
-        btnContinue = findViewById(R.id.btnContinue);
         tvSwitch = findViewById(R.id.tvSwitch);
 
         updateMode();
@@ -49,21 +53,31 @@ public class LoginActivity extends AppCompatActivity {
             updateMode();
         });
 
-        btnContinue.setOnClickListener(v -> submit());
+        findViewById(R.id.btnContinue).setOnClickListener(v -> submit());
 
         // Nút mạng xã hội chỉ là giao diện (đăng nhập thật cần SDK ngoài môn học)
         View.OnClickListener notSupported = v ->
-                Toast.makeText(this, "Chưa hỗ trợ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.login_not_supported, Toast.LENGTH_SHORT).show();
         findViewById(R.id.btnApple).setOnClickListener(notSupported);
         findViewById(R.id.btnFacebook).setOnClickListener(notSupported);
         findViewById(R.id.btnGoogle).setOnClickListener(notSupported);
     }
 
+    // Đổi chữ và ẩn/hiện ô "tên" theo chế độ; xoá lỗi cũ để không còn dấu chấm than đỏ.
     private void updateMode() {
-        tvTitle.setText(isRegisterMode ? "Create an account" : "Log in");
-        edName.setVisibility(isRegisterMode ? android.view.View.VISIBLE : android.view.View.GONE);
-        tvSwitch.setText(isRegisterMode ? "Already had an account? Log in"
-                                        : "No account? Create one");
+        tvTitle.setText(isRegisterMode ? R.string.create_an_account : R.string.login_title_login);
+        edName.setVisibility(isRegisterMode ? View.VISIBLE : View.GONE);
+        tvSwitch.setText(isRegisterMode ? R.string.login_switch_to_login
+                                        : R.string.login_switch_to_register);
+        edPhone.setError(null);
+        edName.setError(null);
+        edPassword.setError(null);
+    }
+
+    // Hiện lỗi ngay trên ô nhập (dấu chấm than + nội dung) và đưa con trỏ về ô đó.
+    private void showError(EditText field, int messageRes) {
+        field.setError(getString(messageRes));
+        field.requestFocus();
     }
 
     private void submit() {
@@ -71,38 +85,79 @@ public class LoginActivity extends AppCompatActivity {
         String name = edName.getText().toString().trim();
         String password = edPassword.getText().toString();
 
-        // Kiểm tra dữ liệu nhập
-        if (!phone.matches("\\d{9,11}")) {
-            Toast.makeText(this, "SĐT phải gồm 9-11 chữ số", Toast.LENGTH_SHORT).show();
+        // 1) Kiểm tra dữ liệu nhập, lỗi ở ô nào hiện ở ô đó
+        if (!AuthUtil.isValidPhone(phone)) {
+            showError(edPhone, R.string.login_err_phone);
             return;
         }
-        if (password.length() < 4) {
-            Toast.makeText(this, "Mật khẩu tối thiểu 4 ký tự", Toast.LENGTH_SHORT).show();
+        if (isRegisterMode && !AuthUtil.isValidName(name)) {
+            showError(edName, R.string.login_err_name);
+            return;
+        }
+        if (!AuthUtil.isValidPassword(password)) {
+            showError(edPassword, R.string.login_err_password);
             return;
         }
 
         if (isRegisterMode) {
-            if (name.isEmpty()) {
-                Toast.makeText(this, "Nhập tên của bạn", Toast.LENGTH_SHORT).show();
+            // 2a) Đăng ký: báo trùng SĐT sớm, rồi mới gửi OTP
+            if (db.isPhoneRegistered(phone)) {
+                showError(edPhone, R.string.login_err_phone_exists);
                 return;
             }
-            long id = db.registerUser(phone, name, password);
-            if (id == -1) {
-                Toast.makeText(this, "SĐT đã được đăng ký", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            // TODO (tuỳ chọn): màn hình OTP mô phỏng - hiện mã cố định bằng Toast
-            session.saveLogin((int) id, name);
-            goHome();
+            showOtpDialog(phone, name, password);
         } else {
+            // 2b) Đăng nhập: DatabaseHelper băm mật khẩu rồi so với giá trị đã lưu
             User u = db.login(phone, password);
             if (u == null) {
-                Toast.makeText(this, "Sai SĐT hoặc mật khẩu", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.login_err_wrong, Toast.LENGTH_SHORT).show();
                 return;
             }
             session.saveLogin(u.id, u.name);
             goHome();
         }
+    }
+
+    // OTP mô phỏng: không có tin nhắn thật, mã được hiện bằng Toast thay cho SMS.
+    private void showOtpDialog(final String phone, final String name, final String password) {
+        final String otp = AuthUtil.newOtp(new Random());
+        Toast.makeText(this, getString(R.string.otp_toast, otp), Toast.LENGTH_LONG).show();
+
+        View view = getLayoutInflater().inflate(R.layout.dialog_otp, null);
+        ((TextView) view.findViewById(R.id.tvOtpMessage))
+                .setText(getString(R.string.otp_message, phone));
+        final EditText edOtp = view.findViewById(R.id.edOtp);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.otp_title)
+                .setView(view)
+                .setPositiveButton(R.string.otp_confirm, null)   // gán sự kiện ở dưới
+                .setNegativeButton(R.string.otp_cancel, null)
+                .create();
+        dialog.show();
+
+        // Gán click SAU khi show() để khi nhập sai hộp thoại không tự đóng.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!otp.equals(edOtp.getText().toString().trim())) {
+                edOtp.setError(getString(R.string.otp_wrong));
+                return;
+            }
+            dialog.dismiss();
+            createAccount(phone, name, password);
+        });
+    }
+
+    // Bước cuối của đăng ký: ghi vào DB, lưu phiên rồi vào màn chính.
+    private void createAccount(String phone, String name, String password) {
+        long id = db.registerUser(phone, name, password);
+        if (id == -1) {   // hiếm gặp: SĐT vừa bị đăng ký trong lúc nhập OTP
+            showError(edPhone, R.string.login_err_phone_exists);
+            return;
+        }
+        db.insertNotification((int) id, "Chào mừng đến với Traveling",
+                "Tài khoản của bạn đã sẵn sàng. Hãy thử đặt phòng!");
+        session.saveLogin((int) id, name);
+        goHome();
     }
 
     private void goHome() {
