@@ -1,0 +1,19 @@
+package com.example.travelingapp.model;
+
+// Một chỗ ở. Dùng public field cho đơn giản, dễ đọc.
+public class Listing {
+    public int id;
+    public String name;
+    public String location;
+    public String category;   // Beach / Mountain / Camping
+    public String type;       // Entire place / Private room / Dormitory
+    public int price;         // giá mỗi đêm (USD)
+    public int bedrooms;
+    public int beds;
+    public int baths;
+    public int guestsMax;
+    public String image;      // tên file trong drawable, ví dụ "room1"
+    public String description;
+    public String amenities;  // các tiện nghi cách nhau bởi dấu phẩy: "Wifi,Kitchen,Pool"
+    public double rating;
+}

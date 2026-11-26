@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <Button
+            android:id="@+id/btnClose"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:background="@android:color/transparent"
+            android:text="✕"
+            android:textSize="20sp"
+            app:backgroundTint="@null"
+        android:textColor="@color/tv_text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Where to?"
+            android:textColor="@color/tv_text"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <!-- 3 lựa chọn nơi -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvAnywhere"
+                android:layout_width="0dp"
+                android:layout_height="60dp"
+                android:layout_weight="1"
+                android:background="@drawable/edit_rounded"
+                android:gravity="center"
+                android:text="Anywhere" />
+
+            <TextView
+                android:id="@+id/tvEurope"
+                android:layout_width="0dp"
+                android:layout_height="60dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/edit_rounded"
+                android:gravity="center"
+                android:text="Europe" />
+
+            <TextView
+                android:id="@+id/tvAsia"
+                android:layout_width="0dp"
+                android:layout_height="60dp"
+                android:layout_weight="1"
+                android:background="@drawable/edit_rounded"
+                android:gravity="center"
+                android:text="Asia" />
+        </LinearLayout>
+        <!-- TODO: thay 3 ô chữ bằng GridView ảnh (xem DemoGridviewNangcao.pdf) -->
+
+        <TextView
+            android:id="@+id/tvLocation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:textColor="@color/tv_text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="When"
+            android:textColor="@color/tv_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvDates"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/tv_hint" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnCheckIn"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/btn_outline"
+                android:text="Check-in"
+                android:textColor="@color/tv_text"
+                app:backgroundTint="@null" />
+
+            <Button
+                android:id="@+id/btnCheckOut"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/btn_outline"
+                android:text="Check-out"
+                android:textColor="@color/tv_text"
+                app:backgroundTint="@null" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="How many guests?"
+            android:textColor="@color/tv_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <!-- Hàng Adults: nhãn - nút trừ - số - nút cộng -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Adults" />
+
+            <Button android:id="@+id/btnAdultMinus" android:layout_width="48dp"
+                android:layout_height="48dp" android:text="-" />
+
+            <TextView android:id="@+id/tvAdults" android:layout_width="40dp"
+                android:layout_height="wrap_content" android:gravity="center" />
+
+            <Button android:id="@+id/btnAdultPlus" android:layout_width="48dp"
+                android:layout_height="48dp" android:text="+" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Children" />
+
+            <Button android:id="@+id/btnChildMinus" android:layout_width="48dp"
+                android:layout_height="48dp" android:text="-" />
+
+            <TextView android:id="@+id/tvChildren" android:layout_width="40dp"
+                android:layout_height="wrap_content" android:gravity="center" />
+
+            <Button android:id="@+id/btnChildPlus" android:layout_width="48dp"
+                android:layout_height="48dp" android:text="+" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnSearch"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="28dp"
+            android:background="@drawable/btn_solid"
+            android:text="Search"
+            android:textColor="@android:color/white"
+            app:backgroundTint="@null" />
+    </LinearLayout>
+</ScrollView>

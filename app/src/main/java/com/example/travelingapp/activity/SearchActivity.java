@@ -1,0 +1,107 @@
+package com.example.travelingapp.activity;
+
+import android.app.DatePickerDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Button;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.travelingapp.R;
+import com.example.travelingapp.util.Constants;
+import com.example.travelingapp.util.DateUtil;
+
+import java.util.Calendar;
+import java.util.Locale;
+
+// Màn "Where to?": chọn nơi, ngày, số khách rồi TRẢ KẾT QUẢ về SearchFragment
+// bằng setResult (xem ActivityForResult.pdf).
+public class SearchActivity extends AppCompatActivity {
+
+    private String location = "Anywhere";
+    private String checkIn = DateUtil.addDays(1);
+    private String checkOut = DateUtil.addDays(2);
+    private int adults = 1;      // tối thiểu 1 người lớn (sửa lỗi trong thiết kế: mặc định 0)
+    private int children = 0;
+
+    private TextView tvLocation, tvDates, tvAdults, tvChildren;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_search);
+
+        tvLocation = findViewById(R.id.tvLocation);
+        tvDates = findViewById(R.id.tvDates);
+        tvAdults = findViewById(R.id.tvAdults);
+        tvChildren = findViewById(R.id.tvChildren);
+
+        // Nếu được mở từ màn Confirm (để sửa ngày/khách) thì điền sẵn giá trị hiện tại
+        if (getIntent().hasExtra(Constants.EXTRA_CHECK_IN)) {
+            checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
+            checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
+            adults = Math.max(1, getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1));
+        }
+
+        // Chọn nơi: 3 lựa chọn theo thiết kế
+        findViewById(R.id.tvAnywhere).setOnClickListener(v -> { location = "Anywhere"; refresh(); });
+        findViewById(R.id.tvEurope).setOnClickListener(v -> { location = "Europe"; refresh(); });
+        findViewById(R.id.tvAsia).setOnClickListener(v -> { location = "Asia"; refresh(); });
+
+        // Chọn ngày bằng DatePickerDialog
+        findViewById(R.id.btnCheckIn).setOnClickListener(v -> pickDate(true));
+        findViewById(R.id.btnCheckOut).setOnClickListener(v -> pickDate(false));
+
+        // Số khách: nút +/-
+        findViewById(R.id.btnAdultMinus).setOnClickListener(v -> { if (adults > 1) adults--; refresh(); });
+        findViewById(R.id.btnAdultPlus).setOnClickListener(v -> { adults++; refresh(); });
+        findViewById(R.id.btnChildMinus).setOnClickListener(v -> { if (children > 0) children--; refresh(); });
+        findViewById(R.id.btnChildPlus).setOnClickListener(v -> { children++; refresh(); });
+
+        findViewById(R.id.btnClose).setOnClickListener(v -> finish());
+
+        // Nút Search: kiểm tra rồi trả kết quả về màn trước
+        Button btnSearch = findViewById(R.id.btnSearch);
+        btnSearch.setOnClickListener(v -> {
+            if (checkIn.compareTo(DateUtil.addDays(0)) < 0) {   // "yyyy-MM-dd" so sánh chuỗi được
+                Toast.makeText(this, "Ngày nhận phòng không được ở quá khứ", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (DateUtil.nights(checkIn, checkOut) <= 0) {
+                Toast.makeText(this, "Ngày trả phải sau ngày nhận", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent result = new Intent();
+            result.putExtra(Constants.EXTRA_LOCATION, location);
+            result.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
+            result.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
+            result.putExtra(Constants.EXTRA_GUESTS, adults + children);
+            setResult(RESULT_OK, result);
+            finish();
+        });
+
+        refresh();
+    }
+
+    private void refresh() {
+        tvLocation.setText("Location: " + location);
+        tvDates.setText(checkIn + " → " + checkOut);
+        tvAdults.setText(String.valueOf(adults));
+        tvChildren.setText(String.valueOf(children));
+    }
+
+    private void pickDate(final boolean isCheckIn) {
+        Calendar c = Calendar.getInstance();
+        DatePickerDialog dialog = new DatePickerDialog(this, (view, year, month, day) -> {
+            // month bắt đầu từ 0 nên phải +1
+            String picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day);
+            if (isCheckIn) checkIn = picked; else checkOut = picked;
+            refresh();
+        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+        // Không cho chọn ngày đã qua (trừ 1 giây để vẫn chọn được hôm nay)
+        dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000);
+        dialog.show();
+    }
+}

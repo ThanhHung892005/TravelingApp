@@ -1,0 +1,61 @@
+# Traveling App – Khung dự án (Java, Android)
+
+Khung code cho đồ án môn Lập trình ứng dụng di động. Chỉ dùng kiến thức trong tài liệu môn học,
+dữ liệu lưu SQLite cục bộ, không cần server.
+
+## Cách chạy thử
+Thư mục này đã là **dự án Gradle hoàn chỉnh** (AGP 9.3.3, Gradle 9.5, minSdk 27), không cần tạo project mới.
+1. Android Studio → **File > Open** → chọn thư mục `TravelingApp` → chờ **Gradle Sync** xong.
+2. Chọn máy ảo (ví dụ `Pixel_4`) ở thanh trên → bấm nút **Run ▶**.
+3. Chạy bằng dòng lệnh: `./gradlew assembleDebug` → file APK ở `app/build/outputs/apk/debug/app-debug.apk`.
+4. Thêm vài ảnh vào `res/drawable` tên `room1`, `room2`, … `room5` (khớp cột `image` trong `DatabaseHelper.seedData`). Thiếu ảnh thì app dùng icon mặc định.
+5. Nếu đã chạy app một lần trước đó rồi sửa dữ liệu mẫu, **gỡ app khỏi máy ảo** để SQLite tạo lại bảng.
+
+## Dữ liệu mẫu (tự tạo lần đầu mở app)
+- **Tài khoản demo:** SĐT `0900000000`, mật khẩu `1234` (đã có sẵn 3 đơn đặt, 3 thông báo)
+- 15 chỗ ở: Beach 6, Mountain 5, Camping 4; vùng Asia / Europe / USA để thử lọc "Where to?"
+- 8 đánh giá mẫu cho các chỗ ở số 1, 2, 4, 7, 8, 14
+- 3 đơn của tài khoản demo: 1 `COMPLETED` (để thử viết đánh giá), 1 `PAID` sắp tới (thử huỷ + hoàn 100%), 1 `CANCELLED`
+- Sửa dữ liệu mẫu ở `DatabaseHelper.seedData`; sau khi sửa phải gỡ app khỏi máy ảo (hoặc tăng `DB_VERSION`) để nạp lại
+
+## Cấu trúc
+| Thư mục | Vai trò | Kiến thức |
+|---|---|---|
+| `db/DatabaseHelper` | Tạo bảng, dữ liệu mẫu, mọi truy vấn | SQLiteOpenHelper (Chương 6) |
+| `model/` | Listing, User, Booking, Review | Java class |
+| `util/` | Hằng số, ngày, tính tiền/hoàn tiền, phiên đăng nhập | SharedPreferences (Chương 5) |
+| `activity/` | Splash, Login, Main, Search, Filter, Detail, Confirm, Success | Activity, Intent, ActivityForResult |
+| `fragment/` | 5 tab: Search, Favorites, Bookings, Inbox, Profile | Fragment, ViewPager2 |
+| `adapter/ListingAdapter` | Dòng chỗ ở dùng chung | ListView + BaseAdapter tuỳ biến |
+
+## Luồng màn hình
+```
+Splash → (đã đăng nhập?) → Login ↔ Register
+                         → MainActivity [Search | Favorites | Bookings | Inbox | Profile]
+Search tab → SearchActivity (setResult) / FilterActivity (setResult) → danh sách
+          → DetailActivity → ConfirmActivity → SuccessActivity → tab Bookings
+```
+
+## Các chức năng đã hoàn thiện
+| Chức năng | Nơi làm | Kiến thức |
+|---|---|---|
+| Sắp xếp (rating, giá tăng/giảm) | `SearchFragment` + `Spinner` | Spinner, SQL `ORDER BY` |
+| Lọc tiện nghi (6 CheckBox) | `FilterActivity`, `DatabaseHelper.getListings` | CheckBox, SQL `LIKE`; bộ lọc được nhớ khi mở lại |
+| Ảnh chi tiết vuốt ngang | `DetailActivity`, `ImageFragment`, `ImageSliderAdapter` | ViewPager2 + Fragment |
+| Viết đánh giá | `DetailActivity` + `dialog_review` | AlertDialog, RatingBar; chỉ khi có đơn COMPLETED và chưa đánh giá |
+| Chia tab Bookings 3 nhóm | `BookingsFragment` | Tab Upcoming / Past / Cancelled; đơn qua ngày trả phòng tự thành COMPLETED |
+| Sửa hồ sơ | `ProfileFragment` | EditText, kiểm tra email bằng `Patterns` |
+| Sửa ngày/khách ở màn Confirm | `ConfirmActivity` + `SearchActivity` | ActivityForResult, kiểm tra sức chứa và trùng ngày |
+| Icon tab | `res/drawable/ic_tab_*.xml` | Vector Drawable |
+
+## Việc còn có thể mở rộng
+- Thêm ảnh thật cho từng chỗ ở (hiện dùng lại `room1`…`room5`)
+- Nhắc nhận phòng bằng `BroadcastReceiver` + notification (tuỳ chọn, ngoài tài liệu)
+- Trả một phần, mã giảm giá (giai đoạn 2)
+
+## Quy tắc nghiệp vụ đã cài sẵn
+- Tổng tiền = số đêm × giá + phí phụ (`PricingUtil.total`)
+- Tối thiểu 1 người lớn; không vượt sức chứa
+- Không đặt trùng ngày (`DatabaseHelper.isAvailable`)
+- Giữ chỗ 10 phút khi ở màn thanh toán
+- Huỷ trước 3 ngày hoàn 100%, 1–2 ngày hoàn 50%, sát ngày không hoàn

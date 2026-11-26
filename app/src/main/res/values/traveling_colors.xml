@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tv_primary">#2E8DA3</color>        <!-- xanh ngọc đậm hơn thiết kế để chữ trắng đủ tương phản -->
+    <color name="tv_primary_dark">#1F6D80</color>
+    <color name="tv_primary_light">#CFF3FA</color>
+    <color name="tv_bg">#FFFFFF</color>
+    <color name="tv_text">#222222</color>
+    <color name="tv_hint">#8A8F98</color>
+    <color name="tv_border">#D5D9DE</color>
+</resources>

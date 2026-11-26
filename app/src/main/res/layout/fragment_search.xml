@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- Thanh tìm kiếm + nút bộ lọc -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/tvSearchBar"
+            android:layout_width="0dp"
+            android:layout_height="50dp"
+            android:layout_weight="1"
+            android:background="@drawable/edit_rounded"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="12dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="Where do you want to stay?"
+            android:textColor="@color/tv_hint" />
+
+        <ImageButton
+            android:id="@+id/btnFilter"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/btn_outline"
+            android:src="@android:drawable/ic_menu_sort_by_size" />
+    </LinearLayout>
+
+    <!-- 3 danh mục -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnBeach"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Beach"
+            app:backgroundTint="@null"
+            android:background="@drawable/btn_outline"
+            android:textColor="@color/tv_text" />
+
+        <Button
+            android:id="@+id/btnMountain"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="8dp"
+            android:text="Mountain"
+            app:backgroundTint="@null"
+            android:background="@drawable/btn_outline"
+            android:textColor="@color/tv_text" />
+
+        <Button
+            android:id="@+id/btnCamping"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Camping"
+            app:backgroundTint="@null"
+            android:background="@drawable/btn_outline"
+            android:textColor="@color/tv_text" />
+    </LinearLayout>
+
+    <!-- Sắp xếp -->
+    <Spinner
+        android:id="@+id/spSort"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
+
+    <TextView
+        android:id="@+id/tvNoResult"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:text="Không có chỗ ở phù hợp. Hãy thử đổi ngày, số khách hoặc bộ lọc."
+        android:textColor="@color/tv_hint"
+        android:visibility="gone" />
+
+    <ListView
+        android:id="@+id/lvListing"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="12dp"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="16dp" />
+</LinearLayout>

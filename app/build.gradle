@@ -1,0 +1,37 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace 'com.example.travelingapp'
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        applicationId "com.example.travelingapp"
+        minSdk 27            // layout dùng paddingHorizontal/marginHorizontal (cần API 26+)
+        targetSdk 34        // 35+ ép giao diện vẽ tràn dưới thanh trạng thái (edge-to-edge)
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable false
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation libs.appcompat
+    implementation libs.constraintlayout
+    implementation libs.material      // BottomNavigationView
+    implementation libs.viewpager2    // ViewPager2
+}
