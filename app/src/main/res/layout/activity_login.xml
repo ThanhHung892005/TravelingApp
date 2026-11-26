@@ -23,13 +23,13 @@
             android:textStyle="bold" />
 
         <EditText
-            android:id="@+id/edPhone"
+            android:id="@+id/edEmail"
             android:layout_width="match_parent"
             android:layout_height="50dp"
             android:layout_marginTop="24dp"
             android:background="@drawable/edit_rounded"
-            android:hint="@string/hint_phone"
-            android:inputType="phone"
+            android:hint="@string/hint_email"
+            android:inputType="textEmailAddress"
             android:paddingHorizontal="12dp" />
 
         <EditText

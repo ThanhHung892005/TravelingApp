@@ -20,11 +20,11 @@ import java.util.Random;
 
 // Đăng ký / Đăng nhập trên cùng 1 màn hình (xem LoginSharePreference.pdf).
 //
-// Luồng ĐĂNG KÝ : nhập SĐT + tên + mật khẩu -> kiểm tra -> hộp thoại OTP -> tạo tài khoản -> vào app
-// Luồng ĐĂNG NHẬP: nhập SĐT + mật khẩu -> kiểm tra -> so khớp trong DB -> vào app
+// Luồng ĐĂNG KÝ : nhập Gmail + tên + mật khẩu -> kiểm tra -> hộp thoại OTP -> tạo tài khoản -> vào app
+// Luồng ĐĂNG NHẬP: nhập Gmail + mật khẩu -> kiểm tra -> so khớp trong DB -> vào app
 public class LoginActivity extends AppCompatActivity {
 
-    private EditText edPhone, edName, edPassword;
+    private EditText edEmail, edName, edPassword;
     private TextView tvTitle, tvSwitch;
     private boolean isRegisterMode = true;   // true: Đăng ký, false: Đăng nhập
 
@@ -40,7 +40,7 @@ public class LoginActivity extends AppCompatActivity {
         session = new SessionManager(this);
 
         tvTitle = findViewById(R.id.tvTitle);
-        edPhone = findViewById(R.id.edPhone);
+        edEmail = findViewById(R.id.edEmail);
         edName = findViewById(R.id.edName);
         edPassword = findViewById(R.id.edPassword);
         tvSwitch = findViewById(R.id.tvSwitch);
@@ -69,7 +69,7 @@ public class LoginActivity extends AppCompatActivity {
         edName.setVisibility(isRegisterMode ? View.VISIBLE : View.GONE);
         tvSwitch.setText(isRegisterMode ? R.string.login_switch_to_login
                                         : R.string.login_switch_to_register);
-        edPhone.setError(null);
+        edEmail.setError(null);
         edName.setError(null);
         edPassword.setError(null);
     }
@@ -81,13 +81,13 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void submit() {
-        String phone = edPhone.getText().toString().trim();
+        String email = AuthUtil.normalizeEmail(edEmail.getText().toString());
         String name = edName.getText().toString().trim();
         String password = edPassword.getText().toString();
 
         // 1) Kiểm tra dữ liệu nhập, lỗi ở ô nào hiện ở ô đó
-        if (!AuthUtil.isValidPhone(phone)) {
-            showError(edPhone, R.string.login_err_phone);
+        if (!AuthUtil.isValidEmail(email)) {
+            showError(edEmail, R.string.login_err_email);
             return;
         }
         if (isRegisterMode && !AuthUtil.isValidName(name)) {
@@ -101,14 +101,14 @@ public class LoginActivity extends AppCompatActivity {
 
         if (isRegisterMode) {
             // 2a) Đăng ký: báo trùng SĐT sớm, rồi mới gửi OTP
-            if (db.isPhoneRegistered(phone)) {
-                showError(edPhone, R.string.login_err_phone_exists);
+            if (db.isEmailRegistered(email)) {
+                showError(edEmail, R.string.login_err_email_exists);
                 return;
             }
-            showOtpDialog(phone, name, password);
+            showOtpDialog(email, name, password);
         } else {
             // 2b) Đăng nhập: DatabaseHelper băm mật khẩu rồi so với giá trị đã lưu
-            User u = db.login(phone, password);
+            User u = db.login(email, password);
             if (u == null) {
                 Toast.makeText(this, R.string.login_err_wrong, Toast.LENGTH_SHORT).show();
                 return;
@@ -118,14 +118,14 @@ public class LoginActivity extends AppCompatActivity {
         }
     }
 
-    // OTP mô phỏng: không có tin nhắn thật, mã được hiện bằng Toast thay cho SMS.
-    private void showOtpDialog(final String phone, final String name, final String password) {
+    // OTP mô phỏng: không có email thật được gửi, mã được hiện bằng Toast thay cho hộp thư.
+    private void showOtpDialog(final String email, final String name, final String password) {
         final String otp = AuthUtil.newOtp(new Random());
         Toast.makeText(this, getString(R.string.otp_toast, otp), Toast.LENGTH_LONG).show();
 
         View view = getLayoutInflater().inflate(R.layout.dialog_otp, null);
         ((TextView) view.findViewById(R.id.tvOtpMessage))
-                .setText(getString(R.string.otp_message, phone));
+                .setText(getString(R.string.otp_message, email));
         final EditText edOtp = view.findViewById(R.id.edOtp);
 
         final AlertDialog dialog = new AlertDialog.Builder(this)
@@ -143,15 +143,15 @@ public class LoginActivity extends AppCompatActivity {
                 return;
             }
             dialog.dismiss();
-            createAccount(phone, name, password);
+            createAccount(email, name, password);
         });
     }
 
     // Bước cuối của đăng ký: ghi vào DB, lưu phiên rồi vào màn chính.
-    private void createAccount(String phone, String name, String password) {
-        long id = db.registerUser(phone, name, password);
-        if (id == -1) {   // hiếm gặp: SĐT vừa bị đăng ký trong lúc nhập OTP
-            showError(edPhone, R.string.login_err_phone_exists);
+    private void createAccount(String email, String name, String password) {
+        long id = db.registerUser(email, name, password);
+        if (id == -1) {   // hiếm gặp: email vừa bị đăng ký trong lúc nhập OTP
+            showError(edEmail, R.string.login_err_email_exists);
             return;
         }
         db.insertNotification((int) id, "Chào mừng đến với Traveling",

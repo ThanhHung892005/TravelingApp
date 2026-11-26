@@ -8,25 +8,33 @@ import org.junit.Test;
 
 import java.util.Random;
 
-// Kiểm tra các quy tắc nhập liệu của màn đăng ký / đăng nhập và mã OTP.
+// Kiểm tra các quy tắc nhập liệu (Gmail, tên, mật khẩu) của màn đăng ký / đăng nhập và mã OTP.
 public class AuthUtilTest {
 
     @Test
-    public void phone_chiChapNhan9Den11ChuSo() {
-        assertTrue(AuthUtil.isValidPhone("0900000000"));   // 10 số (tài khoản demo)
-        assertTrue(AuthUtil.isValidPhone("123456789"));    // vừa đủ 9
-        assertTrue(AuthUtil.isValidPhone("12345678901"));  // vừa đủ 11
-        assertFalse(AuthUtil.isValidPhone("12345678"));    // thiếu
-        assertFalse(AuthUtil.isValidPhone("123456789012")); // thừa
+    public void email_chiChapNhanGmail() {
+        assertTrue(AuthUtil.isValidEmail("demo@gmail.com"));        // tài khoản demo
+        assertTrue(AuthUtil.isValidEmail("nguyen.van.a+tv@gmail.com"));
+        assertFalse(AuthUtil.isValidEmail("demo@yahoo.com"));       // không phải Gmail
+        assertFalse(AuthUtil.isValidEmail("demo@gmail.com.vn"));
+        assertFalse(AuthUtil.isValidEmail("@gmail.com"));           // thiếu phần tên
+        assertFalse(AuthUtil.isValidEmail("ab@gmail.com"));         // tên quá ngắn (<3)
     }
 
     @Test
-    public void phone_khongChapNhanChuHoacKyTuLa() {
-        assertFalse(AuthUtil.isValidPhone("09000abc00"));
-        assertFalse(AuthUtil.isValidPhone("+84900000000"));
-        assertFalse(AuthUtil.isValidPhone("0900 000 000"));
-        assertFalse(AuthUtil.isValidPhone(""));
-        assertFalse(AuthUtil.isValidPhone(null));
+    public void email_khongChapNhanKhoangTrangHoacKyTuLaOGiua() {
+        assertFalse(AuthUtil.isValidEmail("de mo@gmail.com"));
+        assertFalse(AuthUtil.isValidEmail("demo@@gmail.com"));
+        assertFalse(AuthUtil.isValidEmail("demo"));
+        assertFalse(AuthUtil.isValidEmail(""));
+        assertFalse(AuthUtil.isValidEmail(null));
+    }
+
+    @Test
+    public void email_chuanHoaBoKhoangTrangVaChuHoa() {
+        assertEquals("demo@gmail.com", AuthUtil.normalizeEmail("  Demo@Gmail.COM "));
+        assertTrue(AuthUtil.isValidEmail("  Demo@Gmail.COM "));
+        assertEquals("", AuthUtil.normalizeEmail(null));
     }
 
     @Test

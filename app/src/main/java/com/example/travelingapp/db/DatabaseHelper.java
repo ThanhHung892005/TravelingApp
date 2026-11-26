@@ -10,6 +10,7 @@ import com.example.travelingapp.model.Booking;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
 import com.example.travelingapp.model.User;
+import com.example.travelingapp.util.AuthUtil;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PasswordUtil;
@@ -24,7 +25,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     // Lịch sử phiên bản:
     //   2 = thêm điểm sao mới cho dữ liệu mẫu
     //   3 = mật khẩu được băm (SHA-256) thay vì lưu thô
-    private static final int DB_VERSION = 3;
+    //   4 = đăng nhập bằng email (Gmail) thay vì SĐT; mỗi tài khoản có muối riêng
+    private static final int DB_VERSION = 4;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -35,7 +37,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE User (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "phone TEXT UNIQUE, name TEXT, email TEXT, password TEXT)");
+                "email TEXT UNIQUE, name TEXT, password TEXT, salt TEXT)");
 
         db.execSQL("CREATE TABLE Listing (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -89,16 +91,54 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             }
             c.close();
         }
+        // Bản 3 -> 4: đổi định danh từ SĐT sang email, GIỮ NGUYÊN mọi dữ liệu khác.
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE User ADD COLUMN salt TEXT");
+            // Mật khẩu cũ được băm với muối = SĐT; giữ nguyên muối đó nên không phải băm lại.
+            db.execSQL("UPDATE User SET salt = phone");
+
+            // Đọc hết ra danh sách trước rồi mới sửa, tránh vừa duyệt vừa ghi cùng bảng.
+            ArrayList<int[]> ids = new ArrayList<>();
+            ArrayList<String> emails = new ArrayList<>();
+            java.util.HashSet<String> used = new java.util.HashSet<>();
+            Cursor c = db.rawQuery("SELECT id, phone, email FROM User", null);
+            while (c.moveToNext()) {
+                String email = AuthUtil.normalizeEmail(c.getString(2));
+                // Chưa có email, hoặc trùng với người khác -> tạo email tạm từ SĐT
+                if (email.isEmpty() || used.contains(email)) {
+                    email = seedEmailFor(c.getString(1));
+                }
+                used.add(email);
+                ids.add(new int[]{c.getInt(0)});
+                emails.add(email);
+            }
+            c.close();
+            for (int i = 0; i < ids.size(); i++) {
+                ContentValues v = new ContentValues();
+                v.put("email", emails.get(i));
+                db.update("User", v, "id=?", new String[]{String.valueOf(ids.get(i)[0])});
+            }
+            db.execSQL("CREATE UNIQUE INDEX idx_user_email ON User(email)");
+        }
+    }
+
+    // Email cho tài khoản cũ chưa có email: 4 tài khoản mẫu có email riêng, còn lại lấy "SĐT@gmail.com".
+    private static String seedEmailFor(String phone) {
+        if ("0900000000".equals(phone)) return "demo@gmail.com";
+        if ("0900000001".equals(phone)) return "john@gmail.com";
+        if ("0900000002".equals(phone)) return "jennifer@gmail.com";
+        if ("0900000003".equals(phone)) return "elizabeth@gmail.com";
+        return phone + "@gmail.com";
     }
 
     // ===================== DỮ LIỆU MẪU =====================
     private void seedData(SQLiteDatabase db) {
         // ---------- 1. NGƯỜI DÙNG MẪU (id tự tăng: 1, 2, 3, 4) ----------
-        // Tài khoản demo để đăng nhập thử: SĐT 0900000000 / mật khẩu 1234
-        addUser(db, "0900000000", "Demo User", "1234");
-        addUser(db, "0900000001", "John King", "1234");
-        addUser(db, "0900000002", "Jennifer Harris", "1234");
-        addUser(db, "0900000003", "Elizabeth Lopez", "1234");
+        // Tài khoản demo để đăng nhập thử: demo@gmail.com / mật khẩu 1234
+        addUser(db, "demo@gmail.com", "Demo User", "1234");
+        addUser(db, "john@gmail.com", "John King", "1234");
+        addUser(db, "jennifer@gmail.com", "Jennifer Harris", "1234");
+        addUser(db, "elizabeth@gmail.com", "Elizabeth Lopez", "1234");
 
         // ---------- 2. CHỖ Ở MẪU (id tự tăng 1..15) ----------
         // Cột location có ghi vùng (Asia / Europe) để lọc "Where to?" bằng LIKE hoạt động.
@@ -202,11 +242,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // ----- Các hàm phụ chỉ dùng khi tạo dữ liệu mẫu -----
-    private void addUser(SQLiteDatabase db, String phone, String name, String password) {
+    private void addUser(SQLiteDatabase db, String email, String name, String password) {
+        String salt = PasswordUtil.newSalt();
         ContentValues v = new ContentValues();
-        v.put("phone", phone);
+        v.put("email", email);
         v.put("name", name);
-        v.put("password", PasswordUtil.hash(phone, password));
+        v.put("salt", salt);
+        v.put("password", PasswordUtil.hash(salt, password));
         db.insert("User", null, v);
     }
 
@@ -268,45 +310,50 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // ===================== NGƯỜI DÙNG =====================
-    // true nếu SĐT đã có tài khoản. Dùng để báo lỗi sớm, TRƯỚC khi gửi mã OTP.
-    public boolean isPhoneRegistered(String phone) {
+    // true nếu email đã có tài khoản. Dùng để báo lỗi sớm, TRƯỚC khi gửi mã OTP.
+    public boolean isEmailRegistered(String email) {
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT 1 FROM User WHERE phone=?", new String[]{phone});
+                "SELECT 1 FROM User WHERE email=?", new String[]{AuthUtil.normalizeEmail(email)});
         boolean exists = c.moveToFirst();
         c.close();
         return exists;
     }
 
-    // Trả về id người dùng mới, hoặc -1 nếu số điện thoại đã tồn tại.
-    public long registerUser(String phone, String name, String password) {
+    // Trả về id người dùng mới, hoặc -1 nếu email đã tồn tại.
+    public long registerUser(String email, String name, String password) {
+        String salt = PasswordUtil.newSalt();   // mỗi tài khoản một muối riêng
         ContentValues v = new ContentValues();
-        v.put("phone", phone);
+        v.put("email", AuthUtil.normalizeEmail(email));
         v.put("name", name);
-        v.put("password", PasswordUtil.hash(phone, password));
-        return getWritableDatabase().insert("User", null, v); // trùng phone -> -1
+        v.put("salt", salt);
+        v.put("password", PasswordUtil.hash(salt, password));
+        return getWritableDatabase().insert("User", null, v); // trùng email -> -1
     }
 
     // Trả về User nếu đúng, null nếu sai.
-    public User login(String phone, String password) {
+    // Lấy muối của tài khoản ra, băm mật khẩu vừa nhập với muối đó rồi so với chuỗi đã lưu.
+    public User login(String email, String password) {
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id, phone, name, email FROM User WHERE phone=? AND password=?",
-                new String[]{phone, PasswordUtil.hash(phone, password)});
+                "SELECT id, name, email, salt, password FROM User WHERE email=?",
+                new String[]{AuthUtil.normalizeEmail(email)});
         User u = null;
         if (c.moveToFirst()) {
-            u = new User();
-            u.id = c.getInt(0);
-            u.phone = c.getString(1);
-            u.name = c.getString(2);
-            u.email = c.getString(3);
+            String hashed = PasswordUtil.hash(c.getString(3), password);
+            if (hashed.equals(c.getString(4))) {
+                u = new User();
+                u.id = c.getInt(0);
+                u.name = c.getString(1);
+                u.email = c.getString(2);
+            }
         }
         c.close();
         return u;
     }
 
-    public void updateProfile(int userId, String name, String email) {
+    // Email là tên đăng nhập nên không cho đổi; chỉ đổi được tên hiển thị.
+    public void updateName(int userId, String name) {
         ContentValues v = new ContentValues();
         v.put("name", name);
-        v.put("email", email);
         getWritableDatabase().update("User", v, "id=?", new String[]{String.valueOf(userId)});
     }
 
@@ -586,15 +633,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     // ===================== HỒ SƠ =====================
     public User getUser(int userId) {
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id, phone, name, email FROM User WHERE id=?",
+                "SELECT id, name, email FROM User WHERE id=?",
                 new String[]{String.valueOf(userId)});
         User u = null;
         if (c.moveToFirst()) {
             u = new User();
             u.id = c.getInt(0);
-            u.phone = c.getString(1);
-            u.name = c.getString(2);
-            u.email = c.getString(3);
+            u.name = c.getString(1);
+            u.email = c.getString(2);
         }
         c.close();
         return u;

@@ -14,9 +14,9 @@
         android:textSize="26sp"
         android:textStyle="bold" />
 
-    <!-- SĐT là tên đăng nhập nên chỉ hiển thị, không cho sửa -->
+    <!-- Gmail là tên đăng nhập nên chỉ hiển thị, không cho sửa -->
     <TextView
-        android:id="@+id/tvPhone"
+        android:id="@+id/tvEmail"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
@@ -30,16 +30,6 @@
         android:background="@drawable/edit_rounded"
         android:hint="@string/your_name"
         android:inputType="textPersonName"
-        android:paddingHorizontal="12dp" />
-
-    <EditText
-        android:id="@+id/edEmail"
-        android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/edit_rounded"
-        android:hint="@string/email"
-        android:inputType="textEmailAddress"
         android:paddingHorizontal="12dp" />
 
     <Button

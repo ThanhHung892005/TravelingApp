@@ -2,7 +2,6 @@ package com.example.travelingapp.fragment;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Patterns;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,9 +17,10 @@ import com.example.travelingapp.R;
 import com.example.travelingapp.activity.LoginActivity;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.User;
+import com.example.travelingapp.util.AuthUtil;
 import com.example.travelingapp.util.SessionManager;
 
-// Tab Profile: xem/sửa tên và email, đăng xuất.
+// Tab Profile: xem Gmail, sửa tên, đăng xuất.
 public class ProfileFragment extends Fragment {
 
     @Nullable
@@ -33,33 +33,24 @@ public class ProfileFragment extends Fragment {
         final DatabaseHelper db = new DatabaseHelper(requireContext());
         final int userId = session.getUserId();
 
-        TextView tvPhone = view.findViewById(R.id.tvPhone);
+        TextView tvEmail = view.findViewById(R.id.tvEmail);
         final EditText edName = view.findViewById(R.id.edName);
-        final EditText edEmail = view.findViewById(R.id.edEmail);
 
         // Điền thông tin hiện tại từ SQLite
         User u = db.getUser(userId);
         if (u != null) {
-            tvPhone.setText("Phone: " + u.phone);
+            tvEmail.setText("Gmail: " + u.email);
             edName.setText(u.name);
-            edEmail.setText(u.email == null ? "" : u.email);
         }
 
-        // Lưu thay đổi
+        // Lưu thay đổi (chỉ tên; Gmail là tên đăng nhập nên không sửa)
         view.findViewById(R.id.btnSave).setOnClickListener(v -> {
             String name = edName.getText().toString().trim();
-            String email = edEmail.getText().toString().trim();
-
-            if (name.isEmpty()) {
-                Toast.makeText(requireContext(), "Tên không được để trống", Toast.LENGTH_SHORT).show();
+            if (!AuthUtil.isValidName(name)) {
+                edName.setError(getString(R.string.login_err_name));
                 return;
             }
-            // Email có thể để trống, nhưng nếu nhập thì phải đúng định dạng
-            if (!email.isEmpty() && !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                Toast.makeText(requireContext(), "Email không hợp lệ", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            db.updateProfile(userId, name, email);
+            db.updateName(userId, name);
             session.saveLogin(userId, name);     // cập nhật tên đang lưu trong phiên
             Toast.makeText(requireContext(), "Đã lưu hồ sơ", Toast.LENGTH_SHORT).show();
         });
