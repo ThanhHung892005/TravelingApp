@@ -12,6 +12,7 @@ import com.example.travelingapp.model.Review;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.PasswordUtil;
 
 import java.util.ArrayList;
 
@@ -20,7 +21,10 @@ import java.util.ArrayList;
 public class DatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "traveling.db";
-    private static final int DB_VERSION = 2;   // tăng để máy đã cài bản cũ nạp lại dữ liệu mẫu (điểm sao mới)
+    // Lịch sử phiên bản:
+    //   2 = thêm điểm sao mới cho dữ liệu mẫu
+    //   3 = mật khẩu được băm (SHA-256) thay vì lưu thô
+    private static final int DB_VERSION = 3;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -64,13 +68,27 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS Notification");
-        db.execSQL("DROP TABLE IF EXISTS Review");
-        db.execSQL("DROP TABLE IF EXISTS Favorite");
-        db.execSQL("DROP TABLE IF EXISTS Booking");
-        db.execSQL("DROP TABLE IF EXISTS Listing");
-        db.execSQL("DROP TABLE IF EXISTS User");
-        onCreate(db);
+        // Bản 1 -> chỉ có dữ liệu mẫu cũ, nạp lại từ đầu cho đơn giản.
+        if (oldVersion < 2) {
+            db.execSQL("DROP TABLE IF EXISTS Notification");
+            db.execSQL("DROP TABLE IF EXISTS Review");
+            db.execSQL("DROP TABLE IF EXISTS Favorite");
+            db.execSQL("DROP TABLE IF EXISTS Booking");
+            db.execSQL("DROP TABLE IF EXISTS Listing");
+            db.execSQL("DROP TABLE IF EXISTS User");
+            onCreate(db);
+            return;
+        }
+        // Bản 2 -> 3: GIỮ NGUYÊN đơn đặt, yêu thích, đánh giá; chỉ băm lại mật khẩu đang lưu thô.
+        if (oldVersion < 3) {
+            Cursor c = db.rawQuery("SELECT id, phone, password FROM User", null);
+            while (c.moveToNext()) {
+                ContentValues v = new ContentValues();
+                v.put("password", PasswordUtil.hash(c.getString(1), c.getString(2)));
+                db.update("User", v, "id=?", new String[]{String.valueOf(c.getInt(0))});
+            }
+            c.close();
+        }
     }
 
     // ===================== DỮ LIỆU MẪU =====================
@@ -188,7 +206,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         ContentValues v = new ContentValues();
         v.put("phone", phone);
         v.put("name", name);
-        v.put("password", password);
+        v.put("password", PasswordUtil.hash(phone, password));
         db.insert("User", null, v);
     }
 
@@ -255,7 +273,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         ContentValues v = new ContentValues();
         v.put("phone", phone);
         v.put("name", name);
-        v.put("password", password);
+        v.put("password", PasswordUtil.hash(phone, password));
         return getWritableDatabase().insert("User", null, v); // trùng phone -> -1
     }
 
@@ -263,7 +281,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public User login(String phone, String password) {
         Cursor c = getReadableDatabase().rawQuery(
                 "SELECT id, phone, name, email FROM User WHERE phone=? AND password=?",
-                new String[]{phone, password});
+                new String[]{phone, PasswordUtil.hash(phone, password)});
         User u = null;
         if (c.moveToFirst()) {
             u = new User();

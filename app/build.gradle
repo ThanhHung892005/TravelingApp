@@ -34,4 +34,5 @@ dependencies {
     implementation libs.constraintlayout
     implementation libs.material      // BottomNavigationView
     implementation libs.viewpager2    // ViewPager2
+    testImplementation libs.junit     // Unit test (chạy trên máy tính, không cần máy ảo)
 }
