@@ -10,7 +10,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="My bookings"
+        android:text="@string/my_bookings"
         android:textColor="@color/tv_text"
         android:textSize="26sp"
         android:textStyle="bold" />
@@ -26,7 +26,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Upcoming"
+            android:text="@string/upcoming"
             app:backgroundTint="@null"
             android:maxLines="1"
             android:textSize="12sp" />
@@ -37,7 +37,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginHorizontal="8dp"
-            android:text="Past"
+            android:text="@string/past"
             app:backgroundTint="@null"
             android:maxLines="1"
             android:textSize="12sp" />
@@ -47,7 +47,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Cancelled"
+            android:text="@string/cancelled"
             app:backgroundTint="@null"
             android:maxLines="1"
             android:textSize="12sp" />
@@ -59,7 +59,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         android:gravity="center"
-        android:text="Chưa có đơn nào"
+        android:text="@string/chua_co_on_nao"
         android:textColor="@color/tv_hint"
         android:visibility="gone" />
 

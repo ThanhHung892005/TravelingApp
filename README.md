@@ -8,11 +8,12 @@ Thư mục này đã là **dự án Gradle hoàn chỉnh** (AGP 9.3.3, Gradle 9.
 1. Android Studio → **File > Open** → chọn thư mục `TravelingApp` → chờ **Gradle Sync** xong.
 2. Chọn máy ảo (ví dụ `Pixel_4`) ở thanh trên → bấm nút **Run ▶**.
 3. Chạy bằng dòng lệnh: `./gradlew assembleDebug` → file APK ở `app/build/outputs/apk/debug/app-debug.apk`.
-4. Thêm vài ảnh vào `res/drawable` tên `room1`, `room2`, … `room5` (khớp cột `image` trong `DatabaseHelper.seedData`). Thiếu ảnh thì app dùng icon mặc định.
-5. Nếu đã chạy app một lần trước đó rồi sửa dữ liệu mẫu, **gỡ app khỏi máy ảo** để SQLite tạo lại bảng.
+4. Ảnh chỗ ở `room1`…`room5` hiện là ảnh vector minh hoạ trong `res/drawable`. Muốn dùng ảnh thật, thả file `room1.jpg`… vào `res/drawable` (xoá file `.xml` cùng tên) – khớp cột `image` trong `DatabaseHelper.seedData`.
+5. Nếu đã chạy app một lần trước đó rồi sửa dữ liệu mẫu, **gỡ app khỏi máy ảo** để SQLite tạo lại bảng. Tăng `DB_VERSION` thì `onUpgrade` giữ dữ liệu người dùng (từ bản 2 trở lên); chỉ bản 1 cũ mới bị nạp lại từ đầu.
+6. Chạy unit test (không cần máy ảo): `./gradlew testDebugUnitTest` – 15 test cho `PricingUtil`, `DateUtil`, `PasswordUtil`.
 
 ## Dữ liệu mẫu (tự tạo lần đầu mở app)
-- **Tài khoản demo:** SĐT `0900000000`, mật khẩu `1234` (đã có sẵn 3 đơn đặt, 3 thông báo)
+- **Tài khoản demo:** SĐT `0900000000`, mật khẩu `1234` (đã có sẵn 3 đơn đặt, 3 thông báo). Mật khẩu được băm SHA-256 (muối = SĐT) trước khi lưu, không lưu thô
 - 15 chỗ ở: Beach 6, Mountain 5, Camping 4; vùng Asia / Europe / USA để thử lọc "Where to?"
 - 8 đánh giá mẫu cho các chỗ ở số 1, 2, 4, 7, 8, 14
 - 3 đơn của tài khoản demo: 1 `COMPLETED` (để thử viết đánh giá), 1 `PAID` sắp tới (thử huỷ + hoàn 100%), 1 `CANCELLED`
@@ -23,7 +24,7 @@ Thư mục này đã là **dự án Gradle hoàn chỉnh** (AGP 9.3.3, Gradle 9.
 |---|---|---|
 | `db/DatabaseHelper` | Tạo bảng, dữ liệu mẫu, mọi truy vấn | SQLiteOpenHelper (Chương 6) |
 | `model/` | Listing, User, Booking, Review | Java class |
-| `util/` | Hằng số, ngày, tính tiền/hoàn tiền, phiên đăng nhập | SharedPreferences (Chương 5) |
+| `util/` | Hằng số, ngày, tính tiền/hoàn tiền, băm mật khẩu, phiên đăng nhập | SharedPreferences (Chương 5) |
 | `activity/` | Splash, Login, Main, Search, Filter, Detail, Confirm, Success | Activity, Intent, ActivityForResult |
 | `fragment/` | 5 tab: Search, Favorites, Bookings, Inbox, Profile | Fragment, ViewPager2 |
 | `adapter/ListingAdapter` | Dòng chỗ ở dùng chung | ListView + BaseAdapter tuỳ biến |
@@ -46,10 +47,14 @@ Search tab → SearchActivity (setResult) / FilterActivity (setResult) → danh 
 | Chia tab Bookings 3 nhóm | `BookingsFragment` | Tab Upcoming / Past / Cancelled; đơn qua ngày trả phòng tự thành COMPLETED |
 | Sửa hồ sơ | `ProfileFragment` | EditText, kiểm tra email bằng `Patterns` |
 | Sửa ngày/khách ở màn Confirm | `ConfirmActivity` + `SearchActivity` | ActivityForResult, kiểm tra sức chứa và trùng ngày |
-| Icon tab | `res/drawable/ic_tab_*.xml` | Vector Drawable |
+| Icon tab, logo, ảnh minh hoạ | `res/drawable/ic_tab_*.xml`, `ic_logo.xml`, `room*.xml` | Vector Drawable |
+| Chọn vùng "Where to?" | `SearchActivity` + `item_region.xml` | GridView + BaseAdapter |
+| Chuỗi giao diện trong layout | `res/values/strings.xml` | String resource |
 
 ## Việc còn có thể mở rộng
-- Thêm ảnh thật cho từng chỗ ở (hiện dùng lại `room1`…`room5`)
+- Thêm ảnh thật cho từng chỗ ở (hiện dùng lại 5 ảnh vector `room1`…`room5`)
+- Chuyển nốt chuỗi trong code Java (Toast, setText) sang `strings.xml`
+- Màn OTP mô phỏng khi đăng ký (tuỳ chọn, còn TODO trong `LoginActivity`)
 - Nhắc nhận phòng bằng `BroadcastReceiver` + notification (tuỳ chọn, ngoài tài liệu)
 - Trả một phần, mã giảm giá (giai đoạn 2)
 

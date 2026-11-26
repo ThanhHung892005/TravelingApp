@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Price range"
+        android:text="@string/price_range"
         android:textColor="@color/tv_text"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -30,7 +30,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:text="Type of place"
+        android:text="@string/type_of_place"
         android:textColor="@color/tv_text"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -42,20 +42,20 @@
         android:layout_marginTop="8dp">
 
         <RadioButton android:id="@+id/rbAny" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:checked="true" android:text="Any" />
+            android:layout_height="wrap_content" android:checked="true" android:text="@string/any" />
         <RadioButton android:id="@+id/rbEntire" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="Entire place" />
+            android:layout_height="wrap_content" android:text="@string/entire_place" />
         <RadioButton android:id="@+id/rbPrivate" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="Private room" />
+            android:layout_height="wrap_content" android:text="@string/private_room" />
         <RadioButton android:id="@+id/rbDorm" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="Dormitories" />
+            android:layout_height="wrap_content" android:text="@string/dormitories" />
     </RadioGroup>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:text="Facilities"
+        android:text="@string/facilities"
         android:textColor="@color/tv_text"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -67,22 +67,22 @@
         android:layout_marginTop="4dp"
         android:orientation="horizontal">
         <CheckBox android:id="@+id/cbWifi" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:text="Wifi" />
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/wifi" />
         <CheckBox android:id="@+id/cbKitchen" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:text="Kitchen" />
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kitchen" />
         <CheckBox android:id="@+id/cbPool" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:text="Pool" />
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/pool" />
     </LinearLayout>
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
         <CheckBox android:id="@+id/cbGym" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:text="Gym" />
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/gym" />
         <CheckBox android:id="@+id/cbOutdoor" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:text="Outdoor" />
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/outdoor" />
         <CheckBox android:id="@+id/cbGarden" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:text="Garden" />
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/garden" />
     </LinearLayout>
 
     <!-- Đẩy 2 nút xuống đáy màn hình -->
@@ -102,7 +102,7 @@
             android:layout_height="52dp"
             android:layout_weight="1"
             android:background="@drawable/btn_outline"
-            android:text="Clear all"
+            android:text="@string/clear_all"
             android:textColor="@color/tv_text"
             app:backgroundTint="@null" />
 
@@ -113,7 +113,7 @@
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:background="@drawable/btn_solid"
-            android:text="View Results"
+            android:text="@string/view_results"
             android:textColor="@android:color/white"
             app:backgroundTint="@null" />
     </LinearLayout>

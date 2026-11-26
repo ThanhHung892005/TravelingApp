@@ -4,13 +4,26 @@
     android:layout_height="match_parent"
     android:background="@color/tv_bg">
 
-    <!-- TODO: thay bằng logo thật (ImageView) -->
-    <TextView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:text="Traveling"
-        android:textColor="@color/tv_primary"
-        android:textSize="32sp"
-        android:textStyle="bold" />
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:contentDescription="@string/logo_traveling"
+            android:src="@drawable/ic_logo" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/traveling"
+            android:textColor="@color/tv_primary"
+            android:textSize="32sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </FrameLayout>

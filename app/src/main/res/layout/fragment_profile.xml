@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Profile"
+        android:text="@string/profile"
         android:textColor="@color/tv_text"
         android:textSize="26sp"
         android:textStyle="bold" />
@@ -28,7 +28,7 @@
         android:layout_height="50dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/edit_rounded"
-        android:hint="Your name"
+        android:hint="@string/your_name"
         android:inputType="textPersonName"
         android:paddingHorizontal="12dp" />
 
@@ -38,7 +38,7 @@
         android:layout_height="50dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/edit_rounded"
-        android:hint="Email"
+        android:hint="@string/email"
         android:inputType="textEmailAddress"
         android:paddingHorizontal="12dp" />
 
@@ -48,7 +48,7 @@
         android:layout_height="52dp"
         android:layout_marginTop="16dp"
         android:background="@drawable/btn_solid"
-        android:text="Save changes"
+        android:text="@string/save_changes"
         android:textColor="@android:color/white"
         app:backgroundTint="@null" />
 
@@ -58,7 +58,7 @@
         android:layout_height="52dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/btn_outline"
-        android:text="Log out"
+        android:text="@string/log_out"
         android:textColor="@color/tv_text"
         app:backgroundTint="@null" />
 </LinearLayout>

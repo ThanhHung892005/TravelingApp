@@ -3,7 +3,12 @@ package com.example.travelingapp.activity;
 import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.GridView;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -26,7 +31,12 @@ public class SearchActivity extends AppCompatActivity {
     private int adults = 1;      // tối thiểu 1 người lớn (sửa lỗi trong thiết kế: mặc định 0)
     private int children = 0;
 
+    private static final String[] REGIONS = {"Anywhere", "Europe", "Asia"};
+    private static final int[] REGION_ICONS = {
+            R.drawable.ic_region_anywhere, R.drawable.ic_region_europe, R.drawable.ic_region_asia};
+
     private TextView tvLocation, tvDates, tvAdults, tvChildren;
+    private RegionAdapter regionAdapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,10 +55,14 @@ public class SearchActivity extends AppCompatActivity {
             adults = Math.max(1, getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1));
         }
 
-        // Chọn nơi: 3 lựa chọn theo thiết kế
-        findViewById(R.id.tvAnywhere).setOnClickListener(v -> { location = "Anywhere"; refresh(); });
-        findViewById(R.id.tvEurope).setOnClickListener(v -> { location = "Europe"; refresh(); });
-        findViewById(R.id.tvAsia).setOnClickListener(v -> { location = "Asia"; refresh(); });
+        // Chọn nơi: GridView 3 ô ảnh (Anywhere / Europe / Asia) theo thiết kế
+        regionAdapter = new RegionAdapter();
+        GridView gridRegion = findViewById(R.id.gridRegion);
+        gridRegion.setAdapter(regionAdapter);
+        gridRegion.setOnItemClickListener((parent, view, position, id) -> {
+            location = REGIONS[position];
+            refresh();
+        });
 
         // Chọn ngày bằng DatePickerDialog
         findViewById(R.id.btnCheckIn).setOnClickListener(v -> pickDate(true));
@@ -85,7 +99,29 @@ public class SearchActivity extends AppCompatActivity {
         refresh();
     }
 
+    // Adapter cho GridView vùng: mỗi ô gồm 1 icon + 1 tên, ô đang chọn được tô nổi bật.
+    private class RegionAdapter extends BaseAdapter {
+        @Override public int getCount() { return REGIONS.length; }
+        @Override public Object getItem(int position) { return REGIONS[position]; }
+        @Override public long getItemId(int position) { return position; }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            if (convertView == null) {
+                convertView = getLayoutInflater().inflate(R.layout.item_region, parent, false);
+            }
+            ImageView img = convertView.findViewById(R.id.imgRegion);
+            TextView name = convertView.findViewById(R.id.tvRegionName);
+            img.setImageResource(REGION_ICONS[position]);
+            name.setText(REGIONS[position]);
+            boolean selected = REGIONS[position].equals(location);
+            convertView.setBackgroundResource(selected ? R.drawable.region_selected : R.drawable.edit_rounded);
+            return convertView;
+        }
+    }
+
     private void refresh() {
+        regionAdapter.notifyDataSetChanged();   // vẽ lại để ô đang chọn đổi màu
         tvLocation.setText("Location: " + location);
         tvDates.setText(checkIn + " → " + checkOut);
         tvAdults.setText(String.valueOf(adults));

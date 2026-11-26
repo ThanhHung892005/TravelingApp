@@ -10,7 +10,7 @@
         android:id="@+id/btnBack"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="&lt; Back"
+        android:text="@string/lt_back"
         android:background="@android:color/transparent"
         app:backgroundTint="@null"
         android:textColor="@color/tv_text" />
@@ -18,7 +18,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Confirm and pay"
+        android:text="@string/confirm_and_pay"
         android:textColor="@color/tv_text"
         android:textSize="26sp"
         android:textStyle="bold" />
@@ -42,7 +42,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
-        android:text="Your trip"
+        android:text="@string/your_trip"
         android:textColor="@color/tv_text"
         android:textSize="20sp"
         android:textStyle="bold" />
@@ -60,7 +60,7 @@
         android:layout_marginTop="8dp"
         android:background="@drawable/btn_outline"
         android:paddingHorizontal="16dp"
-        android:text="Edit dates / guests"
+        android:text="@string/edit_dates_guests"
         android:textColor="@color/tv_text"
         app:backgroundTint="@null" />
 
@@ -68,7 +68,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
-        android:text="Payment options"
+        android:text="@string/payment_options"
         android:textColor="@color/tv_text"
         android:textSize="20sp"
         android:textStyle="bold" />
@@ -78,16 +78,16 @@
         android:layout_height="wrap_content">
 
         <RadioButton android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:checked="true" android:text="Pay in full" />
+            android:checked="true" android:text="@string/pay_in_full" />
         <RadioButton android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:enabled="false" android:text="Pay a part now (coming soon)" />
+            android:enabled="false" android:text="@string/pay_a_part_now_coming_soon" />
     </RadioGroup>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
-        android:text="Price details"
+        android:text="@string/price_details"
         android:textColor="@color/tv_text"
         android:textSize="20sp"
         android:textStyle="bold" />
@@ -108,7 +108,7 @@
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:background="@drawable/btn_solid"
-        android:text="Book now"
+        android:text="@string/book_now"
         android:textColor="@android:color/white"
         app:backgroundTint="@null" />
 </LinearLayout>

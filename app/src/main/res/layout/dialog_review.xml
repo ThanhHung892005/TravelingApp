@@ -22,7 +22,7 @@
         android:layout_marginTop="12dp"
         android:background="@drawable/edit_rounded"
         android:gravity="top"
-        android:hint="Chia sẻ trải nghiệm của bạn"
+        android:hint="@string/chia_se_trai_nghiem_cua_ban"
         android:inputType="textMultiLine"
         android:minLines="3"
         android:padding="12dp" />

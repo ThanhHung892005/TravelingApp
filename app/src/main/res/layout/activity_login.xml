@@ -17,7 +17,7 @@
             android:id="@+id/tvTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Create an account"
+            android:text="@string/create_an_account"
             android:textColor="@color/tv_text"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -28,7 +28,7 @@
             android:layout_height="50dp"
             android:layout_marginTop="24dp"
             android:background="@drawable/edit_rounded"
-            android:hint="+1 Mobile number"
+            android:hint="@string/t_1_mobile_number"
             android:inputType="phone"
             android:paddingHorizontal="12dp" />
 
@@ -38,7 +38,7 @@
             android:layout_height="50dp"
             android:layout_marginTop="12dp"
             android:background="@drawable/edit_rounded"
-            android:hint="Your name"
+            android:hint="@string/your_name"
             android:inputType="textPersonName"
             android:paddingHorizontal="12dp" />
 
@@ -48,7 +48,7 @@
             android:layout_height="50dp"
             android:layout_marginTop="12dp"
             android:background="@drawable/edit_rounded"
-            android:hint="Password"
+            android:hint="@string/password"
             android:inputType="textPassword"
             android:paddingHorizontal="12dp" />
 
@@ -58,7 +58,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="16dp"
             android:background="@drawable/btn_solid"
-            android:text="Continue"
+            android:text="@string/continue_btn"
             android:textColor="@android:color/white"
             app:backgroundTint="@null" />
 
@@ -67,7 +67,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="or"
+            android:text="@string/or"
             android:textColor="@color/tv_hint" />
 
         <Button
@@ -76,7 +76,7 @@
             android:layout_height="48dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/btn_outline"
-            android:text="Continue with Apple"
+            android:text="@string/continue_with_apple"
             android:textColor="@color/tv_text"
             app:backgroundTint="@null" />
 
@@ -86,7 +86,7 @@
             android:layout_height="48dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/btn_outline"
-            android:text="Continue with Facebook"
+            android:text="@string/continue_with_facebook"
             android:textColor="@color/tv_text"
             app:backgroundTint="@null" />
 
@@ -96,7 +96,7 @@
             android:layout_height="48dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/btn_outline"
-            android:text="Continue with Google"
+            android:text="@string/continue_with_google"
             android:textColor="@color/tv_text"
             app:backgroundTint="@null" />
 

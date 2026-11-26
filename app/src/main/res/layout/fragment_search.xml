@@ -23,7 +23,7 @@
             android:paddingHorizontal="12dp"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text="Where do you want to stay?"
+            android:text="@string/where_do_you_want_to_stay"
             android:textColor="@color/tv_hint" />
 
         <ImageButton
@@ -47,7 +47,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Beach"
+            android:text="@string/beach"
             app:backgroundTint="@null"
             android:background="@drawable/btn_outline"
             android:textColor="@color/tv_text" />
@@ -58,7 +58,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginHorizontal="8dp"
-            android:text="Mountain"
+            android:text="@string/mountain"
             app:backgroundTint="@null"
             android:background="@drawable/btn_outline"
             android:textColor="@color/tv_text" />
@@ -68,7 +68,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Camping"
+            android:text="@string/camping"
             app:backgroundTint="@null"
             android:background="@drawable/btn_outline"
             android:textColor="@color/tv_text" />
@@ -87,7 +87,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         android:gravity="center"
-        android:text="Không có chỗ ở phù hợp. Hãy thử đổi ngày, số khách hoặc bộ lọc."
+        android:text="@string/khong_co_cho_o_phu_hop_hay_thu"
         android:textColor="@color/tv_hint"
         android:visibility="gone" />
 
