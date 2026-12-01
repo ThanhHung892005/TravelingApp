@@ -3,3 +3,11 @@ build/
 *.iml
 local.properties
 .idea/
+.DS_Store
+*.apk
+*.jks
+*.keystore
+.env
+CLAUDE.md
+docs/
+PROJECT_ARCHITECTURE_TEMPLATE.md

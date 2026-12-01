@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Bảng màu "Hoàng hôn": nền tím đậm, nhấn cam hồng và vàng (theo mẫu trang chủ số 1) -->
 <resources>
-    <color name="tv_primary">#2E8DA3</color>        <!-- xanh ngọc đậm hơn thiết kế để chữ trắng đủ tương phản -->
-    <color name="tv_primary_dark">#1F6D80</color>
-    <color name="tv_primary_light">#CFF3FA</color>
-    <color name="tv_bg">#FFFFFF</color>
-    <color name="tv_text">#222222</color>
-    <color name="tv_hint">#8A8F98</color>
-    <color name="tv_border">#D5D9DE</color>
+    <color name="tv_primary">#E8466C</color>        <!-- hồng san hô: nút chính, chữ trắng đọc rõ -->
+    <color name="tv_primary_dark">#2B1745</color>
+    <color name="tv_primary_light">#40FFD36B</color> <!-- nền ô đang chọn (vàng trong suốt) -->
+    <color name="tv_accent">#FFD36B</color>          <!-- vàng: tab đang chọn, giá, điểm nhấn -->
+    <color name="tv_sunset_top">#FFB26B</color>
+    <color name="tv_sunset_mid">#FF6F8E</color>
+    <color name="tv_sunset_low">#A24FC4</color>
+    <color name="tv_bg">#2B1745</color>
+    <color name="tv_card">#3A2360</color>
+    <color name="tv_nav">#3C1C5C</color>
+    <color name="tv_text">#FFFFFF</color>
+    <color name="tv_hint">#BBA9D8</color>
+    <color name="tv_border">#4F3780</color>
+    <color name="tv_glass">#1FFFFFFF</color>         <!-- kính mờ: trắng trong suốt -->
+    <color name="tv_glass_line">#40FFFFFF</color>
 </resources>

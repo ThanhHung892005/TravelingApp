@@ -1,12 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Theme của app: đổi màu chính từ tím mặc định sang xanh ngọc (thanh trạng thái, thanh tab, RadioButton...) -->
-    <style name="Theme.TravelingApp" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <!-- Theme "Hoàng hôn": nền tím đậm, chữ trắng, nhấn hồng/vàng cho toàn app -->
+    <style name="Theme.TravelingApp" parent="Theme.MaterialComponents.NoActionBar">
         <item name="colorPrimary">@color/tv_primary</item>
         <item name="colorPrimaryVariant">@color/tv_primary_dark</item>
         <item name="colorOnPrimary">@android:color/white</item>
-        <item name="colorSecondary">@color/tv_primary</item>
-        <item name="colorOnSecondary">@android:color/white</item>
-        <item name="android:statusBarColor">@color/tv_primary_dark</item>
+        <item name="colorSecondary">@color/tv_accent</item>
+        <item name="colorOnSecondary">@color/tv_bg</item>
+        <item name="colorSurface">@color/tv_card</item>
+        <item name="colorOnSurface">@android:color/white</item>
+        <item name="android:colorBackground">@color/tv_bg</item>
+        <item name="android:windowBackground">@color/tv_bg</item>
+        <item name="android:textColorHint">@color/tv_hint</item>
+        <item name="android:statusBarColor">@color/tv_bg</item>
+        <item name="android:navigationBarColor">@color/tv_nav</item>
+    </style>
+
+    <!-- Chip lọc trang chủ -->
+    <style name="Chip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginEnd">10dp</item>
+        <item name="android:background">@drawable/chip_off</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingHorizontal">18dp</item>
+        <item name="android:textColor">@color/tv_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 </resources>
