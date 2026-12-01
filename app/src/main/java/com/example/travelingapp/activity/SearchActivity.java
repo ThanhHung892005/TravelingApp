@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.travelingapp.R;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.ViText;
 
 import java.util.Calendar;
 import java.util.Locale;
@@ -80,11 +81,11 @@ public class SearchActivity extends AppCompatActivity {
         Button btnSearch = findViewById(R.id.btnSearch);
         btnSearch.setOnClickListener(v -> {
             if (checkIn.compareTo(DateUtil.addDays(0)) < 0) {   // "yyyy-MM-dd" so sánh chuỗi được
-                Toast.makeText(this, "Ngày nhận phòng không được ở quá khứ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.err_checkin_past), Toast.LENGTH_SHORT).show();
                 return;
             }
             if (DateUtil.nights(checkIn, checkOut) <= 0) {
-                Toast.makeText(this, "Ngày trả phải sau ngày nhận", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.err_checkout_after), Toast.LENGTH_SHORT).show();
                 return;
             }
             Intent result = new Intent();
@@ -113,7 +114,7 @@ public class SearchActivity extends AppCompatActivity {
             ImageView img = convertView.findViewById(R.id.imgRegion);
             TextView name = convertView.findViewById(R.id.tvRegionName);
             img.setImageResource(REGION_ICONS[position]);
-            name.setText(REGIONS[position]);
+            name.setText(ViText.region(REGIONS[position]));
             boolean selected = REGIONS[position].equals(location);
             convertView.setBackgroundResource(selected ? R.drawable.region_selected : R.drawable.edit_rounded);
             return convertView;
@@ -122,7 +123,7 @@ public class SearchActivity extends AppCompatActivity {
 
     private void refresh() {
         regionAdapter.notifyDataSetChanged();   // vẽ lại để ô đang chọn đổi màu
-        tvLocation.setText("Location: " + location);
+        tvLocation.setText(getString(R.string.search_location, ViText.region(location)));
         tvDates.setText(checkIn + " → " + checkOut);
         tvAdults.setText(String.valueOf(adults));
         tvChildren.setText(String.valueOf(children));

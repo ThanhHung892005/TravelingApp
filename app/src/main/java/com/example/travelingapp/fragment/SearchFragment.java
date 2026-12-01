@@ -1,13 +1,22 @@
 package com.example.travelingapp.fragment;
 
+import android.animation.Animator;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
+import android.view.animation.OvershootInterpolator;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.ListView;
+import android.widget.Button;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -25,6 +34,7 @@ import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
 
@@ -32,7 +42,7 @@ import java.util.ArrayList;
 public class SearchFragment extends Fragment {
 
     // Điều kiện tìm kiếm hiện tại (giữ trong Fragment, truyền sang Detail/Confirm khi cần)
-    private String category = "Beach";
+    private String category = "";        // "" = mọi danh mục (chip Tất cả)
     private String location = "Anywhere";
     private String checkIn = DateUtil.addDays(1);
     private String checkOut = DateUtil.addDays(2);
@@ -43,32 +53,59 @@ public class SearchFragment extends Fragment {
     private String orderBy = "rating DESC";
 
     // Nhãn hiển thị trong Spinner và câu SQL ORDER BY tương ứng (cùng thứ tự)
-    private final String[] sortLabels = {"Top rated", "Price: low to high", "Price: high to low"};
+    private final String[] sortLabels = {"Đánh giá cao nhất", "Giá: thấp đến cao", "Giá: cao đến thấp"};
     private final String[] sortSql = {"rating DESC", "price ASC", "price DESC"};
 
     private DatabaseHelper db;
-    private ListingAdapter adapter;
-    private TextView tvSearchBar, tvNoResult;
+    private int userId;
+    private TextView tvSearchBar, tvNoResult, headWeekend;
+    private TextView chipAll, chipBeach, chipMountain, chipCamping, chipAsia, chipEurope;
+    private LinearLayout rowFeatured, listWeekend;
+    private View scrollFeatured;
+    private LayoutInflater inflater;
+    private float density;
+    private boolean firstLoad = true;                       // chỉ chạy hiệu ứng vào cho lần nạp đầu
+    private final ArrayList<Animator> loops = new ArrayList<>(); // animation lặp vô hạn, dừng khi đóng màn
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_search, container, false);
+        this.inflater = inflater;
+        density = getResources().getDisplayMetrics().density;
 
         db = new DatabaseHelper(requireContext());
-        int userId = new SessionManager(requireContext()).getUserId();
+        userId = new SessionManager(requireContext()).getUserId();
 
         tvSearchBar = view.findViewById(R.id.tvSearchBar);
         tvNoResult = view.findViewById(R.id.tvNoResult);
-        ListView lvListing = view.findViewById(R.id.lvListing);
-        adapter = new ListingAdapter(requireContext(), db, userId);
-        lvListing.setAdapter(adapter);
+        headWeekend = view.findViewById(R.id.headWeekend);
+        rowFeatured = view.findViewById(R.id.rowFeatured);
+        listWeekend = view.findViewById(R.id.listWeekend);
+        scrollFeatured = view.findViewById(R.id.scrollFeatured);
 
-        // Chọn danh mục
-        view.findViewById(R.id.btnBeach).setOnClickListener(v -> changeCategory("Beach"));
-        view.findViewById(R.id.btnMountain).setOnClickListener(v -> changeCategory("Mountain"));
-        view.findViewById(R.id.btnCamping).setOnClickListener(v -> changeCategory("Camping"));
+        // Lời chào + chữ cái đầu tên trong vòng tròn
+        String name = new SessionManager(requireContext()).getUserName();
+        ((TextView) view.findViewById(R.id.tvGreetName)).setText(name);
+        ((TextView) view.findViewById(R.id.tvAvatar)).setText(
+                name == null || name.isEmpty() ? "?"
+                        : name.substring(0, 1).toUpperCase(java.util.Locale.getDefault()));
+
+        // Chip lọc: Tất cả / 3 danh mục / 2 vùng
+        chipAll = view.findViewById(R.id.chipAll);
+        chipBeach = view.findViewById(R.id.chipBeach);
+        chipMountain = view.findViewById(R.id.chipMountain);
+        chipCamping = view.findViewById(R.id.chipCamping);
+        chipAsia = view.findViewById(R.id.chipAsia);
+        chipEurope = view.findViewById(R.id.chipEurope);
+        chipAll.setOnClickListener(v -> { bounce(v); category = ""; location = "Anywhere"; loadData(); });
+        chipBeach.setOnClickListener(v -> { bounce(v); category = "Beach"; loadData(); });
+        chipMountain.setOnClickListener(v -> { bounce(v); category = "Mountain"; loadData(); });
+        chipCamping.setOnClickListener(v -> { bounce(v); category = "Camping"; loadData(); });
+        // bấm lại chip vùng đang chọn thì bỏ lọc vùng
+        chipAsia.setOnClickListener(v -> { bounce(v); location = location.equals("Asia") ? "Anywhere" : "Asia"; loadData(); });
+        chipEurope.setOnClickListener(v -> { bounce(v); location = location.equals("Europe") ? "Anywhere" : "Europe"; loadData(); });
 
         // Sắp xếp bằng Spinner
         Spinner spSort = view.findViewById(R.id.spSort);
@@ -98,17 +135,76 @@ public class SearchFragment extends Fragment {
             startActivityForResult(i, Constants.REQ_FILTER);
         });
 
-        // Bấm vào 1 chỗ ở -> sang màn chi tiết, kèm thông tin tìm kiếm
-        lvListing.setOnItemClickListener((parent, v, position, id) -> {
-            Intent i = new Intent(getActivity(), DetailActivity.class);
-            i.putExtra(Constants.EXTRA_LISTING_ID, (int) id);
-            i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
-            i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
-            i.putExtra(Constants.EXTRA_GUESTS, guests);
-            startActivity(i);
-        });
-
+        startHeroAnimations(view);
         return view;
+    }
+
+    // ---------- Animation ----------
+
+    private float dp(float v) { return v * density; }
+
+    // Nảy nhẹ khi bấm chip
+    private void bounce(View v) {
+        v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).withEndAction(() ->
+                v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(new OvershootInterpolator(3f)).start()).start();
+    }
+
+    // Trượt lên + hiện dần, mỗi phần tử trễ hơn một chút (hiệu ứng vào trang)
+    private void riseIn(View v, int index) {
+        v.setAlpha(0f);
+        v.setTranslationY(dp(26));
+        v.animate().alpha(1f).translationY(0f).setDuration(750)
+                .setStartDelay(index * 85L).setInterpolator(new DecelerateInterpolator(2.5f)).start();
+    }
+
+    private ObjectAnimator loop(ObjectAnimator a, long duration, boolean reverse) {
+        a.setDuration(duration);
+        a.setRepeatCount(ValueAnimator.INFINITE);
+        if (reverse) a.setRepeatMode(ValueAnimator.REVERSE);
+        loops.add(a);
+        a.start();
+        return a;
+    }
+
+    private void startHeroAnimations(View root) {
+        // Mặt trời mọc lên
+        View sun = root.findViewById(R.id.sun);
+        sun.setAlpha(0f);
+        sun.setTranslationY(dp(120));
+        sun.animate().alpha(1f).translationY(0f).setDuration(2200)
+                .setInterpolator(new DecelerateInterpolator(2.5f)).start();
+        // Quầng sáng thở
+        View glow = root.findViewById(R.id.sunGlow);
+        loop(ObjectAnimator.ofFloat(glow, View.SCALE_X, 0.9f, 1.15f), 1800, true);
+        loop(ObjectAnimator.ofFloat(glow, View.SCALE_Y, 0.9f, 1.15f), 1800, true);
+        loop(ObjectAnimator.ofFloat(glow, View.ALPHA, 0.8f, 1f), 1800, true);
+        // Sóng trôi vô tận (dịch đúng 340dp = một chu kỳ lặp của hình sóng)
+        ObjectAnimator front = ObjectAnimator.ofFloat(root.findViewById(R.id.waveFront), View.TRANSLATION_X, 0f, -dp(340));
+        front.setInterpolator(new LinearInterpolator());
+        loop(front, 9000, false);
+        ObjectAnimator back = ObjectAnimator.ofFloat(root.findViewById(R.id.waveBack), View.TRANSLATION_X, -dp(340), 0f);
+        back.setInterpolator(new LinearInterpolator());
+        loop(back, 14000, false);
+        // Vệt sáng quét thanh tìm kiếm: đứng yên 60% thời gian rồi quét nhanh qua
+        View box = root.findViewById(R.id.searchBox);
+        box.setClipToOutline(true);
+        ObjectAnimator shine = ObjectAnimator.ofFloat(root.findViewById(R.id.shine), View.TRANSLATION_X, -dp(90), dp(420));
+        shine.setInterpolator(t -> t < 0.6f ? 0f : (t - 0.6f) / 0.4f);
+        loop(shine, 4500, false);
+        // Hiệu ứng vào trang cho từng khối
+        riseIn(root.findViewById(R.id.rowGreet), 0);
+        riseIn(root.findViewById(R.id.tvHeroTitle), 1);
+        riseIn(box, 2);
+        riseIn(root.findViewById(R.id.chipScroll), 3);
+        riseIn(root.findViewById(R.id.headFeatured), 4);
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        for (Animator a : loops) a.cancel();   // dừng animation lặp để không rò bộ nhớ
+        loops.clear();
     }
 
     @Override
@@ -117,17 +213,94 @@ public class SearchFragment extends Fragment {
         loadData(); // quay lại màn này thì nạp lại (cập nhật trạng thái tim, điểm đánh giá)
     }
 
-    private void changeCategory(String newCategory) {
-        category = newCategory;
-        loadData();
+    // Tô chip đang chọn (nền vàng, chữ tím đậm)
+    private void paint(TextView chip, boolean on) {
+        chip.setBackgroundResource(on ? R.drawable.chip_on : R.drawable.chip_off);
+        chip.setTextColor(on ? 0xFF3B1A52 : 0xFFFFFFFF);
+    }
+
+    private void paintChips() {
+        paint(chipAll, category.isEmpty() && location.equals("Anywhere"));
+        paint(chipBeach, category.equals("Beach"));
+        paint(chipMountain, category.equals("Mountain"));
+        paint(chipCamping, category.equals("Camping"));
+        paint(chipAsia, location.equals("Asia"));
+        paint(chipEurope, location.equals("Europe"));
     }
 
     private void loadData() {
+        paintChips();
         ArrayList<Listing> result = db.getListings(category, location, maxPrice, type,
                 amenities, guests, checkIn, checkOut, orderBy);
-        adapter.setData(result);
         tvNoResult.setVisibility(result.isEmpty() ? View.VISIBLE : View.GONE);
-        tvSearchBar.setText(location + ", " + checkIn + " → " + checkOut + ", " + guests + " guests");
+        tvSearchBar.setText(ViText.region(location) + ", " + checkIn + " → " + checkOut + ", " + guests + " khách");
+
+        // 4 chỗ đầu vào hàng "Nổi bật" cuộn ngang, phần còn lại vào "Cuối tuần này"
+        rowFeatured.removeAllViews();
+        listWeekend.removeAllViews();
+        int split = Math.min(4, result.size());
+        for (int i = 0; i < result.size(); i++) {
+            Listing l = result.get(i);
+            View card = i < split ? makeFeatured(l) : makeRow(l);
+            (i < split ? rowFeatured : listWeekend).addView(card);
+            if (firstLoad) riseIn(card, 5 + i);
+        }
+        scrollFeatured.setVisibility(split == 0 ? View.GONE : View.VISIBLE);
+        boolean hasRows = result.size() > split;
+        headWeekend.setVisibility(hasRows ? View.VISIBLE : View.GONE);
+        listWeekend.setVisibility(hasRows ? View.VISIBLE : View.GONE);
+        firstLoad = false;
+    }
+
+    private int imageOf(Listing l) {
+        int resId = getResources().getIdentifier(l.image, "drawable", requireContext().getPackageName());
+        return resId != 0 ? resId : android.R.drawable.ic_menu_gallery;
+    }
+
+    private void openDetail(Listing l) {
+        Intent i = new Intent(getActivity(), DetailActivity.class);
+        i.putExtra(Constants.EXTRA_LISTING_ID, l.id);
+        i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
+        i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
+        i.putExtra(Constants.EXTRA_GUESTS, guests);
+        startActivity(i);
+    }
+
+    // Thẻ lớn trong hàng "Nổi bật"
+    private View makeFeatured(Listing l) {
+        View v = inflater.inflate(R.layout.item_featured, rowFeatured, false);
+        ((ImageView) v.findViewById(R.id.imgFeat)).setImageResource(imageOf(l));
+        ((TextView) v.findViewById(R.id.tvFeatName)).setText(l.name);
+        ((TextView) v.findViewById(R.id.tvFeatLoc)).setText(ViText.location(l.location));
+        ((TextView) v.findViewById(R.id.tvFeatRating)).setText(getString(R.string.listing_rating, String.valueOf(l.rating)));
+        ((TextView) v.findViewById(R.id.tvFeatPrice)).setText(getString(R.string.listing_price, l.price));
+        ImageButton heart = v.findViewById(R.id.btnHeartF);
+        setHeart(heart, db.isFavorite(userId, l.id));
+        heart.setOnClickListener(h -> {
+            setHeart(heart, db.toggleFavorite(userId, l.id));
+            // tim "bật" lên rồi về lại kích thước cũ
+            heart.animate().scaleX(1.5f).scaleY(1.5f).setDuration(120).withEndAction(() ->
+                    heart.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                            .setInterpolator(new OvershootInterpolator(3f)).start()).start();
+        });
+        v.setOnClickListener(c -> openDetail(l));
+        return v;
+    }
+
+    // Dòng nhỏ trong "Cuối tuần này"
+    private View makeRow(Listing l) {
+        View v = inflater.inflate(R.layout.item_row, listWeekend, false);
+        ((ImageView) v.findViewById(R.id.imgRow)).setImageResource(imageOf(l));
+        ((TextView) v.findViewById(R.id.tvRowName)).setText(l.name);
+        ((TextView) v.findViewById(R.id.tvRowInfo)).setText(
+                ViText.location(l.location) + " · " + l.guestsMax + " khách");
+        ((TextView) v.findViewById(R.id.tvRowPrice)).setText("$" + l.price);
+        v.setOnClickListener(c -> openDetail(l));
+        return v;
+    }
+
+    private void setHeart(ImageButton btn, boolean fav) {
+        btn.setImageResource(fav ? R.drawable.ic_heart_on : R.drawable.ic_heart_off);
     }
 
     // Nhận kết quả trả về từ SearchActivity / FilterActivity

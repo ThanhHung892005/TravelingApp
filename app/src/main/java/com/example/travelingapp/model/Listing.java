@@ -16,4 +16,6 @@ public class Listing {
     public String description;
     public String amenities;  // các tiện nghi cách nhau bởi dấu phẩy: "Wifi,Kitchen,Pool"
     public double rating;
+    public int hostId;        // id chủ nhà (0 = chưa có chủ)
+    public boolean hidden;    // chủ nhà đã ẩn: không hiện khi tìm kiếm
 }

@@ -15,7 +15,7 @@ import com.example.travelingapp.util.PricingUtil;
 
 import java.io.FileOutputStream;
 
-// Màn "Payment success!": hiện mã tham chiếu, lưu biên lai vào Internal Storage
+// Màn "Thanh toán thành công!": hiện mã tham chiếu, lưu biên lai vào Internal Storage
 // (xem Chương 5 + DemoLesson5.pdf).
 public class SuccessActivity extends AppCompatActivity {
 
@@ -27,26 +27,26 @@ public class SuccessActivity extends AppCompatActivity {
         final String ref = getIntent().getStringExtra(Constants.EXTRA_REF);
         final double amount = getIntent().getDoubleExtra(Constants.EXTRA_AMOUNT, 0);
 
-        ((TextView) findViewById(R.id.tvRef)).setText("Ref number: " + ref);
-        ((TextView) findViewById(R.id.tvTime)).setText("Time: " + DateUtil.nowText());
-        ((TextView) findViewById(R.id.tvMethod)).setText("Payment method: Credit card (demo)");
-        ((TextView) findViewById(R.id.tvAmount)).setText("Amount: " + PricingUtil.money(amount));
+        ((TextView) findViewById(R.id.tvRef)).setText(getString(R.string.success_ref, ref));
+        ((TextView) findViewById(R.id.tvTime)).setText(getString(R.string.success_time, DateUtil.nowText()));
+        ((TextView) findViewById(R.id.tvMethod)).setText(getString(R.string.success_method));
+        ((TextView) findViewById(R.id.tvAmount)).setText(getString(R.string.success_amount, PricingUtil.money(amount)));
 
         // Biên lai: ghi file .txt (tạo PDF thật nằm ngoài nội dung môn học)
         findViewById(R.id.btnReceipt).setOnClickListener(v -> {
-            String content = "RECEIPT\nRef: " + ref + "\nAmount: " + PricingUtil.money(amount)
-                    + "\nTime: " + DateUtil.nowText();
+            String content = "BIÊN LAI\nMã: " + ref + "\nSố tiền: " + PricingUtil.money(amount)
+                    + "\nThời gian: " + DateUtil.nowText();
             try {
                 FileOutputStream fos = openFileOutput("receipt_" + ref + ".txt", Context.MODE_PRIVATE);
                 fos.write(content.getBytes());
                 fos.close();
-                Toast.makeText(this, "Đã lưu biên lai", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.receipt_saved), Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
-                Toast.makeText(this, "Lỗi lưu biên lai", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.receipt_error), Toast.LENGTH_SHORT).show();
             }
         });
 
-        // "View booking": về MainActivity và mở tab Bookings (vị trí 2)
+        // "Xem đơn đặt": về MainActivity và mở tab Bookings (vị trí 2)
         findViewById(R.id.btnViewBooking).setOnClickListener(v -> {
             Intent i = new Intent(this, MainActivity.class);
             i.putExtra(Constants.EXTRA_OPEN_TAB, 2);

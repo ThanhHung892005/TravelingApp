@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Form đăng / sửa chỗ ở của chủ nhà -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/btnBack"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/lt_back"
+            android:textColor="@color/tv_accent" />
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/tv_text"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/edName"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/hint_listing_name"
+            android:inputType="textCapSentences"
+            android:paddingHorizontal="12dp" />
+
+        <EditText
+            android:id="@+id/edCity"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/hint_city"
+            android:inputType="textCapWords"
+            android:paddingHorizontal="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/label_region"
+            android:textColor="@color/tv_hint" />
+
+        <Spinner
+            android:id="@+id/spRegion"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/label_category"
+            android:textColor="@color/tv_hint" />
+
+        <Spinner
+            android:id="@+id/spCategory"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/label_type"
+            android:textColor="@color/tv_hint" />
+
+        <Spinner
+            android:id="@+id/spType"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <EditText
+            android:id="@+id/edPrice"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/hint_price"
+            android:inputType="number"
+            android:maxLength="5"
+            android:paddingHorizontal="12dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edBedrooms"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:background="@drawable/edit_rounded"
+                android:hint="@string/hint_bedrooms"
+                android:inputType="number"
+                android:maxLength="2"
+                android:paddingHorizontal="12dp" />
+
+            <EditText
+                android:id="@+id/edBeds"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_marginHorizontal="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/edit_rounded"
+                android:hint="@string/hint_beds"
+                android:inputType="number"
+                android:maxLength="2"
+                android:paddingHorizontal="12dp" />
+
+            <EditText
+                android:id="@+id/edBaths"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:background="@drawable/edit_rounded"
+                android:hint="@string/hint_baths"
+                android:inputType="number"
+                android:maxLength="2"
+                android:paddingHorizontal="12dp" />
+        </LinearLayout>
+
+        <EditText
+            android:id="@+id/edGuestsMax"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/hint_guests_max"
+            android:inputType="number"
+            android:maxLength="2"
+            android:paddingHorizontal="12dp" />
+
+        <EditText
+            android:id="@+id/edDesc"
+            android:layout_width="match_parent"
+            android:layout_height="110dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/edit_rounded"
+            android:gravity="top"
+            android:hint="@string/hint_listing_desc"
+            android:inputType="textMultiLine"
+            android:padding="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/label_amenities"
+            android:textColor="@color/tv_hint" />
+
+        <!-- Các CheckBox tiện nghi được tạo bằng code (ViText.amenity) -->
+        <LinearLayout
+            android:id="@+id/layoutAmenities"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <Button
+            android:id="@+id/btnSave"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/btn_solid"
+            android:text="@string/btn_save"
+            android:textColor="@android:color/white"
+            app:backgroundTint="@null" />
+
+        <!-- Hai nút dưới chỉ hiện khi đang SỬA chỗ ở có sẵn -->
+        <Button
+            android:id="@+id/btnBlocked"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_outline"
+            android:text="@string/listing_blocked_btn"
+            android:textColor="@color/tv_text"
+            android:visibility="gone"
+            app:backgroundTint="@null" />
+
+        <Button
+            android:id="@+id/btnToggleHidden"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_outline"
+            android:textColor="@color/tv_text"
+            android:visibility="gone"
+            app:backgroundTint="@null" />
+    </LinearLayout>
+</ScrollView>

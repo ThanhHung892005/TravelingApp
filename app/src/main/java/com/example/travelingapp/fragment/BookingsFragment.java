@@ -20,6 +20,7 @@ import com.example.travelingapp.R;
 import com.example.travelingapp.activity.DetailActivity;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.Booking;
+import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PricingUtil;
@@ -82,7 +83,7 @@ public class BookingsFragment extends Fragment {
 
     private void style(Button b, boolean selected) {
         b.setBackgroundResource(selected ? R.drawable.btn_solid : R.drawable.btn_outline);
-        b.setTextColor(selected ? 0xFFFFFFFF : 0xFF222222);
+        b.setTextColor(0xFFFFFFFF);
     }
 
     private void loadData() {
@@ -90,23 +91,23 @@ public class BookingsFragment extends Fragment {
         ArrayList<String> lines = new ArrayList<>();
         for (Booking b : bookings) {
             lines.add(b.listingName + "\n" + b.checkIn + " → " + b.checkOut
-                    + "\n" + PricingUtil.money(b.total) + " · " + b.guests + " guests\nRef " + b.refCode);
+                    + "\n" + PricingUtil.money(b.total) + " · " + b.guests + " khách\nMã " + b.refCode);
         }
         // Dùng ArrayAdapter đơn giản (xem DemoListViewCoBan.pdf)
         lv.setAdapter(new ArrayAdapter<>(requireContext(),
-                android.R.layout.simple_list_item_1, lines));
+                R.layout.item_text_card, lines));
         tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void onBookingClick(Booking b) {
         if (b.status.equals(Constants.STATUS_PAID)) {
             if (DateUtil.daysUntil(b.checkIn) < 0) {   // đã qua ngày nhận phòng: đang ở, không huỷ được
-                Toast.makeText(requireContext(), "Đơn đang diễn ra, không thể huỷ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), getString(R.string.booking_in_progress), Toast.LENGTH_SHORT).show();
                 return;
             }
             askCancel(b);
         } else if (b.status.equals(Constants.STATUS_COMPLETED)) {
-            // Mở chi tiết chỗ ở: tại đó có nút "Write a review"
+            // Mở chi tiết chỗ ở: tại đó có nút "Viết đánh giá"
             Intent i = new Intent(getActivity(), DetailActivity.class);
             i.putExtra(Constants.EXTRA_LISTING_ID, b.listingId);
             i.putExtra(Constants.EXTRA_CHECK_IN, DateUtil.addDays(1));
@@ -120,15 +121,20 @@ public class BookingsFragment extends Fragment {
         double refund = PricingUtil.refund(b.total, DateUtil.daysUntil(b.checkIn));
 
         new AlertDialog.Builder(requireContext())
-                .setTitle("Huỷ đặt phòng?")
-                .setMessage("Số tiền được hoàn: " + PricingUtil.money(refund) + "\n" + PricingUtil.policyText())
-                .setPositiveButton("Huỷ phòng", (d, which) -> {
+                .setTitle(getString(R.string.cancel_title))
+                .setMessage(getString(R.string.cancel_message, PricingUtil.money(refund), PricingUtil.policyText()))
+                .setPositiveButton(getString(R.string.cancel_confirm), (d, which) -> {
                     db.updateBookingStatus(b.id, Constants.STATUS_CANCELLED);
                     db.insertNotification(userId, "Đã huỷ đặt phòng",
                             b.refCode + " - hoàn " + PricingUtil.money(refund));
+                    Listing l = db.getListing(b.listingId);
+                    if (l != null && l.hostId > 0) {
+                        db.insertNotification(l.hostId, getString(R.string.host_cancel_title),
+                                getString(R.string.host_cancel_msg, b.listingName, b.refCode));
+                    }
                     loadData();
                 })
-                .setNegativeButton("Giữ lại", null)
+                .setNegativeButton(getString(R.string.cancel_keep), null)
                 .show();
     }
 }

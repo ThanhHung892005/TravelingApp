@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/tv_bg">
+    android:background="@color/tv_bg"
+    android:orientation="vertical">
 
     <!-- weight=1 để ViewPager chiếm hết chỗ còn lại phía trên thanh tab -->
     <androidx.viewpager2.widget.ViewPager2
@@ -12,10 +13,28 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNav"
+    <!-- Thanh tab dạng viên thuốc nổi, tab đang chọn màu vàng -->
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:menu="@menu/menu_bottom"
-        xmlns:app="http://schemas.android.com/apk/res-auto" />
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="10dp"
+        app:cardBackgroundColor="#E63C1C5C"
+        app:cardCornerRadius="26dp"
+        app:cardElevation="0dp"
+        app:strokeColor="#2EFFFFFF"
+        app:strokeWidth="1dp">
+
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottomNav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            app:elevation="0dp"
+            app:itemIconTint="@color/nav_item"
+            app:itemRippleColor="@color/tv_primary_light"
+            app:itemTextColor="@color/nav_item"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/menu_bottom" />
+    </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

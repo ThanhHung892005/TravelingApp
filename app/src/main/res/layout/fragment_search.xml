@@ -1,102 +1,271 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Trang chủ "Hoàng hôn": hero có mặt trời + sóng, chip lọc, thẻ Nổi bật cuộn ngang, danh sách "Cuối tuần này" -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:background="@color/tv_bg"
+    android:fillViewport="true"
+    android:overScrollMode="never">
 
-    <!-- Thanh tìm kiếm + nút bộ lọc -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:orientation="vertical">
+
+        <!-- ===== HERO ===== -->
+        <FrameLayout
+            android:id="@+id/heroBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_hero_flat"
+            android:clipChildren="true">
+
+            <!-- Mặt trời + quầng sáng (mỗi vật một View để chạy animation riêng) -->
+            <View
+                android:id="@+id/sunGlow"
+                android:layout_width="200dp"
+                android:layout_height="200dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="120dp"
+                android:layout_marginEnd="-6dp"
+                android:background="@drawable/bg_sun_glow" />
+
+            <View
+                android:id="@+id/sun"
+                android:layout_width="118dp"
+                android:layout_height="118dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="161dp"
+                android:layout_marginEnd="35dp"
+                android:background="@drawable/bg_sun" />
+
+            <!-- Hai lớp sóng trôi ngang -->
+            <ImageView
+                android:id="@+id/waveBack"
+                android:layout_width="680dp"
+                android:layout_height="60dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="6dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/wave_back" />
+
+            <ImageView
+                android:id="@+id/waveFront"
+                android:layout_width="680dp"
+                android:layout_height="60dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="-2dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/wave_front" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="22dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="64dp">
+
+                <LinearLayout
+                    android:id="@+id/rowGreet"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:alpha="0.9"
+                            android:text="@string/hello_comma"
+                            android:textColor="@color/tv_text"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvGreetName"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/tv_text"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvAvatar"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_avatar"
+                        android:gravity="center"
+                        android:textColor="#3B1A52"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvHeroTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:lineSpacingMultiplier="0.92"
+                    android:text="@string/hero_title"
+                    android:textColor="@color/tv_text"
+                    android:textSize="38sp"
+                    android:textStyle="bold" />
+
+                <!-- Thanh tìm kiếm kính mờ có vệt sáng quét -->
+                <FrameLayout
+                    android:id="@+id/searchBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="18dp"
+                    android:background="@drawable/bg_glass_white">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="7dp">
+
+                        <TextView
+                            android:id="@+id/tvSearchBar"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:drawableStart="@drawable/ic_search_w"
+                            android:drawablePadding="10dp"
+                            android:ellipsize="end"
+                            android:gravity="center_vertical"
+                            android:maxLines="1"
+                            android:text="@string/where_do_you_want_to_stay"
+                            android:textColor="@color/tv_text"
+                            android:textSize="14sp" />
+
+                        <ImageButton
+                            android:id="@+id/btnFilter"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_white_round"
+                            android:contentDescription="@string/loc"
+                            android:src="@drawable/ic_sliders" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/shine"
+                        android:layout_width="70dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_shine" />
+                </FrameLayout>
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- ===== CHIP LỌC ===== -->
+        <HorizontalScrollView
+            android:id="@+id/chipScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="22dp"
+                android:paddingVertical="6dp">
+
+                <TextView android:id="@+id/chipAll" style="@style/Chip" android:text="@string/chip_all" />
+                <TextView android:id="@+id/chipBeach" style="@style/Chip" android:text="@string/beach" />
+                <TextView android:id="@+id/chipMountain" style="@style/Chip" android:text="@string/mountain" />
+                <TextView android:id="@+id/chipCamping" style="@style/Chip" android:text="@string/camping" />
+                <TextView android:id="@+id/chipAsia" style="@style/Chip" android:text="@string/chip_asia" />
+                <TextView android:id="@+id/chipEurope" style="@style/Chip" android:text="@string/chip_europe" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- ===== NỔI BẬT ===== -->
+        <RelativeLayout
+            android:id="@+id/headFeatured"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="22dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_centerVertical="true"
+                android:text="@string/featured"
+                android:textColor="@color/tv_text"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <!-- Sắp xếp thay cho "Xem tất cả" -->
+            <Spinner
+                android:id="@+id/spSort"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:popupBackground="@color/tv_card" />
+        </RelativeLayout>
 
         <TextView
-            android:id="@+id/tvSearchBar"
-            android:layout_width="0dp"
-            android:layout_height="50dp"
-            android:layout_weight="1"
-            android:background="@drawable/edit_rounded"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="12dp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:text="@string/where_do_you_want_to_stay"
-            android:textColor="@color/tv_hint" />
+            android:id="@+id/tvNoResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="22dp"
+            android:gravity="center"
+            android:text="@string/khong_co_cho_o_phu_hop_hay_thu"
+            android:textColor="@color/tv_hint"
+            android:visibility="gone" />
 
-        <ImageButton
-            android:id="@+id/btnFilter"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/btn_outline"
-            android:src="@android:drawable/ic_menu_sort_by_size" />
+        <HorizontalScrollView
+            android:id="@+id/scrollFeatured"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/rowFeatured"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="22dp" />
+        </HorizontalScrollView>
+
+        <!-- ===== CUỐI TUẦN NÀY ===== -->
+        <TextView
+            android:id="@+id/headWeekend"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="22dp"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/weekend"
+            android:textColor="@color/tv_text"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/listWeekend"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="22dp"
+            android:paddingBottom="24dp" />
     </LinearLayout>
-
-    <!-- 3 danh mục -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/btnBeach"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/beach"
-            app:backgroundTint="@null"
-            android:background="@drawable/btn_outline"
-            android:textColor="@color/tv_text" />
-
-        <Button
-            android:id="@+id/btnMountain"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginHorizontal="8dp"
-            android:text="@string/mountain"
-            app:backgroundTint="@null"
-            android:background="@drawable/btn_outline"
-            android:textColor="@color/tv_text" />
-
-        <Button
-            android:id="@+id/btnCamping"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/camping"
-            app:backgroundTint="@null"
-            android:background="@drawable/btn_outline"
-            android:textColor="@color/tv_text" />
-    </LinearLayout>
-
-    <!-- Sắp xếp -->
-    <Spinner
-        android:id="@+id/spSort"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" />
-
-    <TextView
-        android:id="@+id/tvNoResult"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:gravity="center"
-        android:text="@string/khong_co_cho_o_phu_hop_hay_thu"
-        android:textColor="@color/tv_hint"
-        android:visibility="gone" />
-
-    <ListView
-        android:id="@+id/lvListing"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="12dp"
-        android:divider="@android:color/transparent"
-        android:dividerHeight="16dp" />
-</LinearLayout>
+</androidx.core.widget.NestedScrollView>

@@ -4,4 +4,7 @@ public class User {
     public int id;
     public String name;
     public String email;   // cũng là tên đăng nhập
+    public String role;    // GUEST / HOST / ADMIN (xem Constants)
+    public String phone;   // có thể rỗng; bắt buộc khi nộp đơn làm chủ nhà
+    public boolean locked; // true: bị Admin khoá, không đăng nhập được
 }

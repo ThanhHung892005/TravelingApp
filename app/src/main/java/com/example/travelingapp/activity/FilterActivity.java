@@ -101,6 +101,6 @@ public class FilterActivity extends AppCompatActivity {
 
     private void showPrice() {
         int p = seekPrice.getProgress();
-        tvMaxPrice.setText(p >= 250 ? "Max price: no limit" : "Max price: US$" + p);
+        tvMaxPrice.setText(p >= 250 ? "Giá tối đa: không giới hạn" : "Giá tối đa: US$" + p);
     }
 }

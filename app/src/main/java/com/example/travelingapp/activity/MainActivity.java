@@ -1,5 +1,6 @@
 package com.example.travelingapp.activity;
 
+import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -7,7 +8,10 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.fragment.MainPagerAdapter;
+import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
+import com.example.travelingapp.util.SessionManager;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 // Màn hình chính: BottomNavigationView + ViewPager2 + 5 Fragment
@@ -20,6 +24,17 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Tài khoản bị khoá giữa chừng -> về màn đăng nhập; Admin không dùng màn này
+        SessionManager session = new SessionManager(this);
+        User me = new DatabaseHelper(this).getUser(session.getUserId());
+        if (me == null || me.locked || Constants.ROLE_ADMIN.equals(me.role)) {
+            boolean admin = me != null && !me.locked;
+            if (!admin) session.logout();
+            startActivity(new Intent(this, admin ? AdminRequestsActivity.class : LoginActivity.class));
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_main);
 
         viewPager = findViewById(R.id.viewPager);

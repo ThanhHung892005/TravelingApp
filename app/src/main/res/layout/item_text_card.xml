@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Một dòng chữ dạng thẻ kính mờ, dùng cho các danh sách đơn đặt, thông báo, báo cáo -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/btn_outline"
+    android:lineSpacingMultiplier="1.1"
+    android:padding="16dp"
+    android:textColor="@color/tv_text"
+    android:textSize="15sp" />

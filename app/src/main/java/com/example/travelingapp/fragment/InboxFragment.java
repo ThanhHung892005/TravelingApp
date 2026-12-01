@@ -32,7 +32,7 @@ public class InboxFragment extends Fragment {
         db = new DatabaseHelper(requireContext());
         userId = new SessionManager(requireContext()).getUserId();
 
-        ((TextView) view.findViewById(R.id.tvHeader)).setText("Inbox");
+        ((TextView) view.findViewById(R.id.tvHeader)).setText(getString(R.string.inbox_title));
         lv = view.findViewById(R.id.lvItems);
         return view;
     }
@@ -41,6 +41,6 @@ public class InboxFragment extends Fragment {
     public void onResume() {
         super.onResume();
         lv.setAdapter(new ArrayAdapter<>(requireContext(),
-                android.R.layout.simple_list_item_1, db.getNotifications(userId)));
+                R.layout.item_text_card, db.getNotifications(userId)));
     }
 }

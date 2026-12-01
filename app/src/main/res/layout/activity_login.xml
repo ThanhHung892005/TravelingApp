@@ -52,6 +52,16 @@
             android:inputType="textPassword"
             android:paddingHorizontal="12dp" />
 
+        <EditText
+            android:id="@+id/edConfirm"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/confirm_password"
+            android:inputType="textPassword"
+            android:paddingHorizontal="12dp" />
+
         <Button
             android:id="@+id/btnContinue"
             android:layout_width="match_parent"
@@ -63,32 +73,22 @@
             app:backgroundTint="@null" />
 
         <TextView
+            android:id="@+id/tvForgot"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="8dp"
+            android:padding="8dp"
+            android:text="@string/login_forgot"
+            android:textColor="@color/tv_accent" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="4dp"
             android:gravity="center"
             android:text="@string/or"
             android:textColor="@color/tv_hint" />
-
-        <Button
-            android:id="@+id/btnApple"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/btn_outline"
-            android:text="@string/continue_with_apple"
-            android:textColor="@color/tv_text"
-            app:backgroundTint="@null" />
-
-        <Button
-            android:id="@+id/btnFacebook"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/btn_outline"
-            android:text="@string/continue_with_facebook"
-            android:textColor="@color/tv_text"
-            app:backgroundTint="@null" />
 
         <Button
             android:id="@+id/btnGoogle"
@@ -107,7 +107,7 @@
             android:layout_marginTop="20dp"
             android:gravity="center"
             android:padding="8dp"
-            android:textColor="@color/tv_primary"
+            android:textColor="@color/tv_accent"
             android:textSize="16sp" />
     </LinearLayout>
 </RelativeLayout>

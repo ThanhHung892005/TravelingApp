@@ -35,7 +35,7 @@ public class FavoritesFragment extends Fragment {
         db = new DatabaseHelper(requireContext());
         userId = new SessionManager(requireContext()).getUserId();
 
-        ((android.widget.TextView) view.findViewById(R.id.tvHeader)).setText("Places you liked");
+        ((android.widget.TextView) view.findViewById(R.id.tvHeader)).setText(getString(R.string.favorites_title));
 
         ListView lv = view.findViewById(R.id.lvItems);
         adapter = new ListingAdapter(requireContext(), db, userId);

@@ -24,6 +24,22 @@ public class Constants {
     public static final String STATUS_COMPLETED = "COMPLETED";
     public static final String STATUS_CANCELLED = "CANCELLED";
 
+    // Vai trò người dùng
+    public static final String ROLE_GUEST = "GUEST";
+    public static final String ROLE_HOST  = "HOST";
+    public static final String ROLE_ADMIN = "ADMIN";
+
+    // Trạng thái đơn xin làm chủ nhà
+    public static final String REQ_PENDING  = "PENDING";
+    public static final String REQ_APPROVED = "APPROVED";
+    public static final String REQ_REJECTED = "REJECTED";
+
+    // Extra Intent cho các màn của chủ nhà
+    public static final String EXTRA_REPORT_MODE = "report_mode";   // bookings / revenue / reviews
+    public static final String REPORT_BOOKINGS = "bookings";
+    public static final String REPORT_REVENUE  = "revenue";
+    public static final String REPORT_REVIEWS  = "reviews";
+
     // Phí phụ cố định (theo thiết kế: Kayak fee + Street parking fee)
     public static final int EXTRA_FEES = 10;
 

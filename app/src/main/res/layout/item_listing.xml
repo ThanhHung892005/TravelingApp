@@ -1,21 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Một dòng chỗ ở. FrameLayout để nút tim nằm đè lên góc ảnh. -->
+<!-- Thẻ chỗ ở: ảnh bo góc, chữ trắng nằm trên lớp tối dần ở đáy, nút tim kính mờ ở góc -->
 <!-- blocksDescendants: nếu không có dòng này, nút tim bên trong làm ListView mất sự kiện bấm vào cả hàng -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:descendantFocusability="blocksDescendants"
-    android:orientation="vertical">
+    app:cardBackgroundColor="@color/tv_card"
+    app:cardCornerRadius="26dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="0dp">
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="220dp">
+        android:layout_height="230dp">
 
         <ImageView
             android:id="@+id/imgListing"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:contentDescription="@string/vung"
             android:scaleType="centerCrop" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="130dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_card_shade" />
 
         <ImageButton
             android:id="@+id/btnHeart"
@@ -23,42 +35,53 @@
             android:layout_height="40dp"
             android:layout_gravity="top|end"
             android:layout_margin="12dp"
-            android:background="@android:color/white"
+            android:background="@drawable/bg_circle_glass"
+            android:contentDescription="@string/tab_favorites"
             android:focusable="false" />
+
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/tvName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_toStartOf="@id/tvRating"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/tv_text"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvRating"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/tv_accent"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_below="@id/tvName"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/tv_hint" />
+
+            <TextView
+                android:id="@+id/tvPrice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_below="@id/tvRating"
+                android:layout_alignParentEnd="true"
+                android:textColor="@color/tv_accent"
+                android:textStyle="bold" />
+        </RelativeLayout>
     </FrameLayout>
-
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp">
-
-        <TextView
-            android:id="@+id/tvName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/tv_text"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvRating"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true" />
-
-        <TextView
-            android:id="@+id/tvInfo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_below="@id/tvName"
-            android:textColor="@color/tv_hint" />
-
-        <TextView
-            android:id="@+id/tvPrice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_below="@id/tvRating"
-            android:layout_alignParentEnd="true"
-            android:textColor="@color/tv_text"
-            android:textStyle="bold" />
-    </RelativeLayout>
-</LinearLayout>
+</com.google.android.material.card.MaterialCardView>

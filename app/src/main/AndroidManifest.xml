@@ -27,5 +27,12 @@
         <activity android:name=".activity.DetailActivity" />
         <activity android:name=".activity.ConfirmActivity" />
         <activity android:name=".activity.SuccessActivity" />
+        <!-- Vai trò Chủ nhà / Admin -->
+        <activity android:name=".activity.HostRequestActivity" />
+        <activity android:name=".activity.HostHomeActivity" />
+        <activity android:name=".activity.AdminRequestsActivity" />
+        <activity android:name=".activity.HostListingActivity" />
+        <activity android:name=".activity.HostBlockedActivity" />
+        <activity android:name=".activity.HostReportActivity" />
     </application>
 </manifest>

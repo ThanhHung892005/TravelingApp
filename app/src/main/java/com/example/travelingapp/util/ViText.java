@@ -1,0 +1,82 @@
+package com.example.travelingapp.util;
+
+// Đổi các giá trị lưu trong DB (tiếng Anh, dùng để lọc) sang chữ tiếng Việt để HIỂN THỊ.
+// Dữ liệu trong SQLite giữ nguyên nên các câu lọc không bị ảnh hưởng.
+public class ViText {
+
+    public static String type(String type) {
+        if ("Entire place".equals(type)) return "Nguyên căn";
+        if ("Private room".equals(type)) return "Phòng riêng";
+        if ("Dormitory".equals(type)) return "Phòng tập thể";
+        return type;
+    }
+
+    public static String region(String region) {
+        if ("Anywhere".equals(region)) return "Mọi nơi";
+        if ("Europe".equals(region)) return "Châu Âu";
+        if ("Asia".equals(region)) return "Châu Á";
+        return region;
+    }
+
+    // Địa điểm dạng "Bali, Indonesia, Asia" -> "Bali, Indonesia, Châu Á"
+    public static String location(String location) {
+        String[] en = {"Asia", "Europe", "USA", "Thailand", "Vietnam", "France",
+                "Switzerland", "Austria", "Jordan"};
+        String[] vi = {"Châu Á", "Châu Âu", "Mỹ", "Thái Lan", "Việt Nam", "Pháp",
+                "Thụy Sĩ", "Áo", "Jordan"};
+        String result = location;
+        for (int i = 0; i < en.length; i++) result = result.replace(en[i], vi[i]);
+        return result;
+    }
+
+    public static String amenity(String a) {
+        String[] en = {"Wifi", "Kitchen", "Pool", "Gym", "Outdoor space", "Garden",
+                "Washer", "Iron", "Hair dryer", "Fireplace", "BBQ", "Kayak"};
+        String[] vi = {"Wifi", "Bếp", "Hồ bơi", "Phòng gym", "Không gian ngoài trời", "Vườn",
+                "Máy giặt", "Bàn ủi", "Máy sấy tóc", "Lò sưởi", "Nướng BBQ", "Thuyền kayak"};
+        for (int i = 0; i < en.length; i++) if (en[i].equals(a)) return vi[i];
+        return a;
+    }
+
+    // "Wifi,Pool" -> "Wifi\nHồ bơi"
+    public static String amenities(String csv) {
+        StringBuilder sb = new StringBuilder();
+        for (String a : csv.split(",")) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(amenity(a.trim()));
+        }
+        return sb.toString();
+    }
+
+    // Trạng thái đơn xin làm chủ nhà
+    public static String requestStatus(String status) {
+        if ("PENDING".equals(status)) return "Đang chờ duyệt";
+        if ("APPROVED".equals(status)) return "Đã duyệt";
+        if ("REJECTED".equals(status)) return "Bị từ chối";
+        return status;
+    }
+
+    public static String role(String role) {
+        if ("HOST".equals(role)) return "Chủ nhà";
+        if ("ADMIN".equals(role)) return "Quản trị viên";
+        return "Khách";
+    }
+
+    public static String bookingStatus(String status) {
+        if ("PAID".equals(status)) return "Đã thanh toán";
+        if ("COMPLETED".equals(status)) return "Hoàn thành";
+        if ("CANCELLED".equals(status)) return "Đã huỷ";
+        return status;
+    }
+
+    public static String category(String c) {
+        if ("Beach".equals(c)) return "Biển";
+        if ("Mountain".equals(c)) return "Núi";
+        if ("Camping".equals(c)) return "Cắm trại";
+        return c;
+    }
+
+    public static String nights(int n) {
+        return n + " đêm";
+    }
+}

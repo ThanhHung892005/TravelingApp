@@ -15,10 +15,11 @@ import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.util.ViText;
 
 import java.util.Random;
 
-// Màn "Confirm and pay": tính tiền, đếm ngược giữ chỗ, thanh toán MÔ PHỎNG, ghi đơn vào SQLite.
+// Màn "Xác nhận và thanh toán": tính tiền, đếm ngược giữ chỗ, thanh toán MÔ PHỎNG, ghi đơn vào SQLite.
 public class ConfirmActivity extends AppCompatActivity {
 
     private DatabaseHelper db;
@@ -58,16 +59,16 @@ public class ConfirmActivity extends AppCompatActivity {
             i.putExtra(Constants.EXTRA_GUESTS, guests);
             startActivityForResult(i, Constants.REQ_SEARCH);
         });
-        // "Pay a part now" là chức năng giai đoạn 2: RadioButton đang bị vô hiệu hoá
+        // "Trả một phần trước" là chức năng giai đoạn 2: RadioButton đang bị vô hiệu hoá
 
         findViewById(R.id.btnBook).setOnClickListener(v -> {
             // Kiểm tra lại lần cuối vì có thể người khác vừa đặt
             if (!db.isAvailable(listing.id, checkIn, checkOut)) {
-                Toast.makeText(this, "Ngày này vừa có người đặt", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.err_date_just_booked), Toast.LENGTH_SHORT).show();
                 return;
             }
             if (db.hasOverlappingBooking(userId, checkIn, checkOut)) {
-                Toast.makeText(this, "Bạn đã có đơn khác trùng ngày này", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.err_overlap_other_booking), Toast.LENGTH_SHORT).show();
                 return;
             }
             String ref = makeRefCode();
@@ -75,6 +76,11 @@ public class ConfirmActivity extends AppCompatActivity {
                     total, Constants.STATUS_PAID, ref);
             db.insertNotification(userId, "Đặt phòng thành công",
                     listing.name + " (" + checkIn + " → " + checkOut + "), mã " + ref);
+            // Báo cho chủ nhà biết có đơn mới (hiện ở tab Hộp thư của họ)
+            if (listing.hostId > 0 && listing.hostId != userId) {
+                db.insertNotification(listing.hostId, getString(R.string.host_new_booking_title),
+                        getString(R.string.host_new_booking_msg, listing.name, checkIn, checkOut, ref));
+            }
 
             Intent i = new Intent(this, SuccessActivity.class);
             i.putExtra(Constants.EXTRA_REF, ref);
@@ -85,14 +91,13 @@ public class ConfirmActivity extends AppCompatActivity {
     }
 
     private void showSummary() {
-        ((TextView) findViewById(R.id.tvName)).setText(listing.name + "  ($" + listing.price + "/night)");
-        String nightText = nights + (nights == 1 ? " night" : " nights");
-        ((TextView) findViewById(R.id.tvTrip)).setText("Dates: " + checkIn + " → " + checkOut
-                + " (" + nightText + ")\nGuests: " + guests);
+        ((TextView) findViewById(R.id.tvName)).setText(getString(R.string.confirm_name_price, listing.name, listing.price));
+        String nightText = ViText.nights(nights);
+        ((TextView) findViewById(R.id.tvTrip)).setText(getString(R.string.confirm_trip, checkIn, checkOut, nightText, guests));
         ((TextView) findViewById(R.id.tvPriceDetail)).setText(
                 "$" + listing.price + " x " + nightText + " = $" + (listing.price * nights)
-                        + "\nKayak + parking fee: $" + Constants.EXTRA_FEES
-                        + "\nTotal (USD): " + PricingUtil.money(total));
+                        + "\nPhí thuyền kayak + đỗ xe: $" + Constants.EXTRA_FEES
+                        + "\nTổng cộng (USD): " + PricingUtil.money(total));
     }
 
     // Đếm ngược 10 phút giữ chỗ; hết giờ thì thoát màn này
@@ -100,10 +105,10 @@ public class ConfirmActivity extends AppCompatActivity {
         final TextView tvTimer = findViewById(R.id.tvTimer);
         holdTimer = new CountDownTimer(Constants.HOLD_MILLIS, 1000) {
             @Override public void onTick(long ms) {
-                tvTimer.setText("Giữ chỗ còn " + (ms / 60000) + ":" + String.format("%02d", (ms / 1000) % 60));
+                tvTimer.setText(getString(R.string.hold_remaining, ms / 60000, (ms / 1000) % 60));
             }
             @Override public void onFinish() {
-                Toast.makeText(ConfirmActivity.this, "Hết thời gian giữ chỗ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(ConfirmActivity.this, getString(R.string.hold_expired), Toast.LENGTH_SHORT).show();
                 finish();
             }
         }.start();
@@ -125,20 +130,20 @@ public class ConfirmActivity extends AppCompatActivity {
         int newGuests = data.getIntExtra(Constants.EXTRA_GUESTS, guests);
 
         if (newIn.compareTo(DateUtil.addDays(0)) < 0) {
-            Toast.makeText(this, "Ngày nhận phòng không được ở quá khứ", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.err_checkin_past), Toast.LENGTH_SHORT).show();
             return;
         }
         if (newGuests > listing.guestsMax) {
-            Toast.makeText(this, "Chỗ này chỉ chứa tối đa " + listing.guestsMax + " khách",
+            Toast.makeText(this, getString(R.string.err_max_guests, listing.guestsMax),
                     Toast.LENGTH_SHORT).show();
             return;
         }
         if (!db.isAvailable(listing.id, newIn, newOut)) {
-            Toast.makeText(this, "Ngày mới đã có người đặt", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.err_new_date_booked), Toast.LENGTH_SHORT).show();
             return;
         }
         if (db.hasOverlappingBooking(userId, newIn, newOut)) {
-            Toast.makeText(this, "Bạn đã có đơn khác trùng ngày mới", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.err_overlap_new_date), Toast.LENGTH_SHORT).show();
             return;
         }
         checkIn = newIn;

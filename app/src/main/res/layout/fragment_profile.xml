@@ -42,6 +42,25 @@
         android:textColor="@android:color/white"
         app:backgroundTint="@null" />
 
+    <!-- Khu vực chủ nhà: nội dung đổi theo vai trò và trạng thái đơn (ProfileFragment) -->
+    <TextView
+        android:id="@+id/tvHostStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:textColor="@color/tv_text"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnHostAction"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/btn_outline"
+        android:textColor="@color/tv_accent"
+        android:visibility="gone"
+        app:backgroundTint="@null" />
+
     <Button
         android:id="@+id/btnLogout"
         android:layout_width="match_parent"

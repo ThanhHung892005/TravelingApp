@@ -12,6 +12,7 @@ import android.widget.TextView;
 import com.example.travelingapp.R;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.Listing;
+import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
 
@@ -55,9 +56,9 @@ public class ListingAdapter extends BaseAdapter {
         final ImageButton btnHeart = convertView.findViewById(R.id.btnHeart);
 
         tvName.setText(l.name);
-        tvRating.setText("★ " + l.rating);
-        tvInfo.setText(l.bedrooms + " bedroom");
-        tvPrice.setText("$" + l.price + "/night");
+        tvRating.setText(context.getString(R.string.listing_rating, String.valueOf(l.rating)));
+        tvInfo.setText(context.getString(R.string.listing_info, l.bedrooms, ViText.type(l.type)));
+        tvPrice.setText(context.getString(R.string.listing_price, l.price));
 
         // Tìm ảnh trong drawable theo tên; không có thì dùng ảnh mặc định
         int resId = context.getResources().getIdentifier(l.image, "drawable", context.getPackageName());

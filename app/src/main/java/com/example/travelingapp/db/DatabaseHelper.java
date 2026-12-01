@@ -7,12 +7,14 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import com.example.travelingapp.model.Booking;
+import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.AuthUtil;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.HostUtil;
 import com.example.travelingapp.util.PasswordUtil;
 
 import java.util.ArrayList;
@@ -26,7 +28,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     //   2 = thêm điểm sao mới cho dữ liệu mẫu
     //   3 = mật khẩu được băm (SHA-256) thay vì lưu thô
     //   4 = đăng nhập bằng email (Gmail) thay vì SĐT; mỗi tài khoản có muối riêng
-    private static final int DB_VERSION = 4;
+    //   5 = Việt hoá tên chỗ ở, đánh giá mẫu, thông báo mẫu
+    //   6 = vai trò Chủ nhà / Admin: cột role, phone, locked; host_id, hidden; bảng HostRequest, BlockedDate
+    private static final int DB_VERSION = 6;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -37,14 +41,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE User (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "email TEXT UNIQUE, name TEXT, password TEXT, salt TEXT)");
+                "email TEXT UNIQUE, name TEXT, password TEXT, salt TEXT, " +
+                "role TEXT DEFAULT 'GUEST', phone TEXT DEFAULT '', locked INTEGER DEFAULT 0)");
 
         db.execSQL("CREATE TABLE Listing (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "name TEXT, location TEXT, category TEXT, type TEXT, " +
                 "price INTEGER, bedrooms INTEGER, beds INTEGER, baths INTEGER, " +
                 "guests_max INTEGER, image TEXT, description TEXT, " +
-                "amenities TEXT, rating REAL)");
+                "amenities TEXT, rating REAL, host_id INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0)");
 
         db.execSQL("CREATE TABLE Booking (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -65,6 +70,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "user_id INTEGER, title TEXT, content TEXT, created_at TEXT)");
 
+        createHostTables(db);
         seedData(db);
     }
 
@@ -120,6 +126,73 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             }
             db.execSQL("CREATE UNIQUE INDEX idx_user_email ON User(email)");
         }
+        // Bản 4 -> 5: dịch dữ liệu mẫu sang tiếng Việt, GIỮ NGUYÊN dữ liệu người dùng tự tạo.
+        if (oldVersion < 5) {
+            String[][] listingNames = {
+                    {"Balian treehouse", "Nhà trên cây Balian"},
+                    {"Apartment in Omaha", "Căn hộ ở Omaha"},
+                    {"Apartment in San Jose", "Căn hộ ở San Jose"},
+                    {"Seaside villa", "Biệt thự ven biển"},
+                    {"Beach bungalow", "Bungalow bên biển"},
+                    {"Riviera studio", "Studio Riviera"},
+                    {"Mountain cabin", "Nhà gỗ trên núi"},
+                    {"Chalet with fireplace", "Chalet có lò sưởi"},
+                    {"Highland homestay", "Homestay vùng cao"},
+                    {"Tea hill lodge", "Nhà nghỉ đồi chè"},
+                    {"Dorm in Innsbruck", "Phòng tập thể ở Innsbruck"},
+                    {"Forest tent", "Lều trong rừng"},
+                    {"Lakeside camp", "Trại bên hồ"},
+                    {"Pine glamping dome", "Lều vòm giữa rừng thông"},
+                    {"Desert camp", "Trại sa mạc"}
+            };
+            for (String[] p : listingNames) {
+                db.execSQL("UPDATE Listing SET name=? WHERE name=?", new Object[]{p[1], p[0]});
+                db.execSQL("UPDATE Notification SET content=REPLACE(content, ?, ?)", new Object[]{p[0], p[1]});
+            }
+            String[][] reviewTexts = {
+                    {"We loved staying in this charming home! It had all the amenities we needed.", "Chúng tôi rất thích ngôi nhà xinh xắn này! Có đầy đủ mọi tiện nghi cần thiết."},
+                    {"The location was convenient, but we were disappointed with the cleanliness.", "Vị trí thuận tiện nhưng chúng tôi hơi thất vọng về độ sạch sẽ."},
+                    {"The photos don't do this home justice - it's absolutely stunning in person.", "Ảnh chụp không thể hiện hết vẻ đẹp của căn nhà, ngoài đời đẹp tuyệt vời."},
+                    {"This home was perfect for our family vacation! The kids loved the pool.", "Căn nhà hoàn hảo cho kỳ nghỉ gia đình! Bọn trẻ rất thích hồ bơi."},
+                    {"Cozy cabin, the fireplace was perfect on cold nights.", "Nhà gỗ ấm cúng, lò sưởi thật tuyệt vào những đêm lạnh."},
+                    {"Great chalet, very close to the ski lift.", "Chalet tuyệt vời, rất gần cáp treo trượt tuyết."}
+            };
+            for (String[] p : reviewTexts) {
+                db.execSQL("UPDATE Review SET content=? WHERE content=?", new Object[]{p[1], p[0]});
+            }
+        }
+        // Bản 5 -> 6: thêm vai trò Chủ nhà / Admin, GIỮ NGUYÊN mọi dữ liệu cũ (người cũ thành GUEST).
+        if (oldVersion < 6) {
+            if (!hasColumn(db, "User", "role")) db.execSQL("ALTER TABLE User ADD COLUMN role TEXT DEFAULT 'GUEST'");
+            // DB rất cũ (bản 1-3) đã có cột phone dùng làm tên đăng nhập nên chỉ thêm khi chưa có
+            if (!hasColumn(db, "User", "phone")) db.execSQL("ALTER TABLE User ADD COLUMN phone TEXT DEFAULT ''");
+            if (!hasColumn(db, "User", "locked")) db.execSQL("ALTER TABLE User ADD COLUMN locked INTEGER DEFAULT 0");
+            db.execSQL("ALTER TABLE Listing ADD COLUMN host_id INTEGER DEFAULT 0");
+            db.execSQL("ALTER TABLE Listing ADD COLUMN hidden INTEGER DEFAULT 0");
+            createHostTables(db);
+            seedRoles(db);
+        }
+    }
+
+    // Bảng cho vai trò chủ nhà: đơn xin làm chủ nhà và lịch bận của từng chỗ ở.
+    private void createHostTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE HostRequest (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "user_id INTEGER, full_name TEXT, phone TEXT, address TEXT, description TEXT, " +
+                "status TEXT, reason TEXT DEFAULT '', created_at TEXT, reviewed_at TEXT, reviewed_by INTEGER)");
+        db.execSQL("CREATE TABLE BlockedDate (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "listing_id INTEGER, date_from TEXT, date_to TEXT)");
+    }
+
+    private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
+        Cursor c = db.rawQuery("PRAGMA table_info(" + table + ")", null);
+        boolean found = false;
+        while (c.moveToNext()) {
+            if (column.equals(c.getString(1))) found = true;
+        }
+        c.close();
+        return found;
     }
 
     // Email cho tài khoản cũ chưa có email: 4 tài khoản mẫu có email riêng, còn lại lấy "SĐT@gmail.com".
@@ -145,79 +218,79 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         // Tên ảnh (cột image) là file trong res/drawable: room1 .. room5.
 
         // --- Beach (id 1..6) ---
-        addListing(db, "Balian treehouse", "Bali, Indonesia, Asia", "Beach", "Entire place",
+        addListing(db, "Nhà trên cây Balian", "Bali, Indonesia, Asia", "Beach", "Entire place",
                 20, 1, 1, 1, 2, "room1",
                 "Biệt thự Bali yên tĩnh, cách biển vài phút đi bộ, có hồ bơi và vườn nhiệt đới.",
                 "Wifi,Kitchen,Pool,Garden", 4.5);
-        addListing(db, "Apartment in Omaha", "Omaha, USA", "Beach", "Entire place",
+        addListing(db, "Căn hộ ở Omaha", "Omaha, USA", "Beach", "Entire place",
                 20, 1, 1, 1, 2, "room2",
                 "Căn hộ sáng sủa, đầy đủ tiện nghi, gần bờ hồ.",
                 "Wifi,Kitchen,Washer", 5.0);
-        addListing(db, "Apartment in San Jose", "San Jose, USA", "Beach", "Private room",
+        addListing(db, "Căn hộ ở San Jose", "San Jose, USA", "Beach", "Private room",
                 28, 1, 1, 1, 2, "room3",
                 "Phòng riêng gần trung tâm, có phòng tắm riêng.",
                 "Wifi,Iron,Hair dryer", 5.0);
-        addListing(db, "Seaside villa", "Phuket, Thailand, Asia", "Beach", "Entire place",
+        addListing(db, "Biệt thự ven biển", "Phuket, Thailand, Asia", "Beach", "Entire place",
                 120, 3, 4, 2, 6, "room1",
                 "Villa sát biển với hồ bơi riêng, phù hợp gia đình đông người.",
                 "Wifi,Kitchen,Pool,Gym,Garden", 4.7);
-        addListing(db, "Beach bungalow", "Nha Trang, Vietnam, Asia", "Beach", "Private room",
+        addListing(db, "Bungalow bên biển", "Nha Trang, Vietnam, Asia", "Beach", "Private room",
                 35, 1, 1, 1, 2, "room2",
                 "Bungalow nhỏ cách biển 50 mét, có ban công nhìn ra biển.",
                 "Wifi,Outdoor space,Hair dryer", 4.4);
-        addListing(db, "Riviera studio", "Nice, France, Europe", "Beach", "Entire place",
+        addListing(db, "Studio Riviera", "Nice, France, Europe", "Beach", "Entire place",
                 95, 1, 1, 1, 2, "room3",
                 "Studio hiện đại gần bãi biển và khu phố cổ.",
                 "Wifi,Kitchen,Washer,Iron", 4.6);
 
         // --- Mountain (id 7..11) ---
-        addListing(db, "Mountain cabin", "Alps, Switzerland, Europe", "Mountain", "Entire place",
+        addListing(db, "Nhà gỗ trên núi", "Alps, Switzerland, Europe", "Mountain", "Entire place",
                 55, 2, 3, 1, 4, "room4",
                 "Nhà gỗ trên núi, có lò sưởi và view dãy Alps.",
                 "Wifi,Kitchen,Fireplace", 4.8);
-        addListing(db, "Chalet with fireplace", "Chamonix, France, Europe", "Mountain", "Entire place",
+        addListing(db, "Chalet có lò sưởi", "Chamonix, France, Europe", "Mountain", "Entire place",
                 140, 3, 5, 2, 8, "room4",
                 "Chalet rộng rãi gần khu trượt tuyết, có phòng xông hơi.",
                 "Wifi,Kitchen,Fireplace,Washer,Gym", 4.9);
-        addListing(db, "Highland homestay", "Sapa, Vietnam, Asia", "Mountain", "Private room",
+        addListing(db, "Homestay vùng cao", "Sapa, Vietnam, Asia", "Mountain", "Private room",
                 18, 1, 2, 1, 3, "room5",
                 "Homestay của người dân bản địa, ngắm ruộng bậc thang.",
                 "Wifi,Garden,Outdoor space", 4.3);
-        addListing(db, "Tea hill lodge", "Da Lat, Vietnam, Asia", "Mountain", "Entire place",
+        addListing(db, "Nhà nghỉ đồi chè", "Da Lat, Vietnam, Asia", "Mountain", "Entire place",
                 45, 2, 2, 1, 4, "room2",
                 "Nhà gỗ giữa đồi chè, không khí mát mẻ quanh năm.",
                 "Wifi,Kitchen,Garden,BBQ", 4.6);
-        addListing(db, "Dorm in Innsbruck", "Innsbruck, Austria, Europe", "Mountain", "Dormitory",
+        addListing(db, "Phòng tập thể ở Innsbruck", "Innsbruck, Austria, Europe", "Mountain", "Dormitory",
                 15, 1, 6, 2, 6, "room5",
                 "Phòng tập thể sạch sẽ cho người đi bộ đường dài.",
                 "Wifi,Kitchen,Washer", 4.0);
 
         // --- Camping (id 12..15) ---
-        addListing(db, "Forest tent", "Da Lat, Vietnam, Asia", "Camping", "Dormitory",
+        addListing(db, "Lều trong rừng", "Da Lat, Vietnam, Asia", "Camping", "Dormitory",
                 12, 1, 4, 1, 4, "room5",
                 "Khu cắm trại trong rừng thông, có sẵn lều và túi ngủ.",
                 "Outdoor space,BBQ", 4.2);
-        addListing(db, "Lakeside camp", "Lake Bled, Slovenia, Europe", "Camping", "Private room",
+        addListing(db, "Trại bên hồ", "Lake Bled, Slovenia, Europe", "Camping", "Private room",
                 30, 1, 2, 1, 2, "room4",
                 "Lều cao cấp bên hồ, có thuyền kayak miễn phí.",
                 "Outdoor space,BBQ,Kayak", 4.5);
-        addListing(db, "Pine glamping dome", "Da Lat, Vietnam, Asia", "Camping", "Entire place",
+        addListing(db, "Lều vòm giữa rừng thông", "Da Lat, Vietnam, Asia", "Camping", "Entire place",
                 60, 1, 1, 1, 2, "room3",
                 "Lều vòm trong suốt giữa rừng thông, ngắm sao ban đêm.",
                 "Wifi,Hair dryer,Outdoor space", 4.8);
-        addListing(db, "Desert camp", "Wadi Rum, Jordan, Asia", "Camping", "Dormitory",
+        addListing(db, "Trại sa mạc", "Wadi Rum, Jordan, Asia", "Camping", "Dormitory",
                 25, 1, 4, 1, 6, "room1",
                 "Trại sa mạc kiểu Bedouin, có bữa tối quanh lửa trại.",
                 "Outdoor space,BBQ", 4.1);
 
         // ---------- 3. ĐÁNH GIÁ MẪU (user 2,3,4 viết cho listing 1,2,4,7,8,14) ----------
-        addReview(db, 2, 1, 4, "We loved staying in this charming home! It had all the amenities we needed.", "2025-01-10 09:00");
-        addReview(db, 3, 1, 3, "The location was convenient, but we were disappointed with the cleanliness.", "2025-01-12 15:30");
-        addReview(db, 4, 1, 5, "The photos don't do this home justice - it's absolutely stunning in person.", "2025-01-20 11:20");
+        addReview(db, 2, 1, 4, "Chúng tôi rất thích ngôi nhà xinh xắn này! Có đầy đủ mọi tiện nghi cần thiết.", "2025-01-10 09:00");
+        addReview(db, 3, 1, 3, "Vị trí thuận tiện nhưng chúng tôi hơi thất vọng về độ sạch sẽ.", "2025-01-12 15:30");
+        addReview(db, 4, 1, 5, "Ảnh chụp không thể hiện hết vẻ đẹp của căn nhà, ngoài đời đẹp tuyệt vời.", "2025-01-20 11:20");
         addReview(db, 2, 2, 5, "Căn hộ sạch sẽ, chủ nhà thân thiện.", "2025-02-02 08:10");
-        addReview(db, 4, 4, 5, "This home was perfect for our family vacation! The kids loved the pool.", "2025-02-15 18:45");
-        addReview(db, 3, 7, 5, "Cozy cabin, the fireplace was perfect on cold nights.", "2025-03-01 20:00");
-        addReview(db, 2, 8, 5, "Great chalet, very close to the ski lift.", "2025-03-05 10:00");
+        addReview(db, 4, 4, 5, "Căn nhà hoàn hảo cho kỳ nghỉ gia đình! Bọn trẻ rất thích hồ bơi.", "2025-02-15 18:45");
+        addReview(db, 3, 7, 5, "Nhà gỗ ấm cúng, lò sưởi thật tuyệt vào những đêm lạnh.", "2025-03-01 20:00");
+        addReview(db, 2, 8, 5, "Chalet tuyệt vời, rất gần cáp treo trượt tuyết.", "2025-03-05 10:00");
         addReview(db, 4, 14, 4, "Ngắm sao rất đẹp, hơi lạnh về đêm.", "2025-03-10 07:30");
 
         // Điểm sao = trung bình review thật, nên tính lại cho mọi chỗ ở sau khi nạp review mẫu
@@ -237,8 +310,50 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         // ---------- 5. THÔNG BÁO MẪU CHO TÀI KHOẢN DEMO ----------
         addNotification(db, 1, "Chào mừng đến với Traveling", "Tài khoản demo đã sẵn sàng. Hãy thử đặt phòng!");
-        addNotification(db, 1, "Đặt phòng thành công", "Mountain cabin, mã 00000072697001");
-        addNotification(db, 1, "Đặt phòng thành công", "Balian treehouse, mã 00000072697002");
+        addNotification(db, 1, "Đặt phòng thành công", "Nhà gỗ trên núi, mã 00000072697001");
+        addNotification(db, 1, "Đặt phòng thành công", "Nhà trên cây Balian, mã 00000072697002");
+
+        // ---------- 6. VAI TRÒ CHỦ NHÀ / ADMIN ----------
+        seedRoles(db);
+    }
+
+    // Dữ liệu mẫu cho vai trò mới (cũng dùng khi nâng cấp từ bản 5):
+    //  - admin@gmail.com / admin123 : quản trị viên, tạo sẵn, không tự đăng ký được
+    //  - john@gmail.com : chủ nhà của 15 chỗ ở mẫu (đã có đơn xin được duyệt)
+    //  - jennifer@gmail.com : có 1 đơn xin làm chủ nhà đang chờ duyệt để Admin thử duyệt
+    private void seedRoles(SQLiteDatabase db) {
+        Cursor c = db.rawQuery("SELECT 1 FROM User WHERE email='admin@gmail.com'", null);
+        boolean hasAdmin = c.moveToFirst();
+        c.close();
+        if (!hasAdmin) addUser(db, "admin@gmail.com", "Quản trị viên", "admin123");
+        db.execSQL("UPDATE User SET role='ADMIN' WHERE email='admin@gmail.com'");
+
+        db.execSQL("UPDATE User SET role='HOST', phone='0901234567' WHERE email='john@gmail.com'");
+        db.execSQL("UPDATE Listing SET host_id=(SELECT id FROM User WHERE email='john@gmail.com') WHERE host_id=0");
+        db.execSQL("UPDATE User SET phone='0912345678' WHERE email='jennifer@gmail.com'");
+
+        addHostRequest(db, "john@gmail.com", "John King", "0901234567", "Bali, Indonesia",
+                "Cho thuê các chỗ ở ven biển và vùng núi.", Constants.REQ_APPROVED, "");
+        addHostRequest(db, "jennifer@gmail.com", "Jennifer Harris", "0912345678", "Đà Lạt, Việt Nam",
+                "Có 2 căn nhà gỗ muốn cho khách thuê dài ngày.", Constants.REQ_PENDING, "");
+    }
+
+    private void addHostRequest(SQLiteDatabase db, String email, String fullName, String phone,
+                                String address, String desc, String status, String reason) {
+        Cursor c = db.rawQuery("SELECT id FROM User WHERE email=?", new String[]{email});
+        if (c.moveToFirst()) {
+            ContentValues v = new ContentValues();
+            v.put("user_id", c.getInt(0));
+            v.put("full_name", fullName);
+            v.put("phone", phone);
+            v.put("address", address);
+            v.put("description", desc);
+            v.put("status", status);
+            v.put("reason", reason);
+            v.put("created_at", DateUtil.nowText());
+            db.insert("HostRequest", null, v);
+        }
+        c.close();
     }
 
     // ----- Các hàm phụ chỉ dùng khi tạo dữ liệu mẫu -----
@@ -334,20 +449,55 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     // Lấy muối của tài khoản ra, băm mật khẩu vừa nhập với muối đó rồi so với chuỗi đã lưu.
     public User login(String email, String password) {
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id, name, email, salt, password FROM User WHERE email=?",
+                "SELECT id, name, email, salt, password, role, phone, locked FROM User WHERE email=?",
                 new String[]{AuthUtil.normalizeEmail(email)});
         User u = null;
         if (c.moveToFirst()) {
             String hashed = PasswordUtil.hash(c.getString(3), password);
             if (hashed.equals(c.getString(4))) {
                 u = new User();
-                u.id = c.getInt(0);
-                u.name = c.getString(1);
-                u.email = c.getString(2);
+                fillUser(u, c);
             }
         }
         c.close();
         return u;
+    }
+
+    // Đọc id, name, email (cột 0-2) và role, phone, locked (cột 5-7) vào đối tượng User.
+    private void fillUser(User u, Cursor c) {
+        u.id = c.getInt(0);
+        u.name = c.getString(1);
+        u.email = c.getString(2);
+        u.role = c.getString(5) == null ? Constants.ROLE_GUEST : c.getString(5);
+        u.phone = c.getString(6) == null ? "" : c.getString(6);
+        u.locked = c.getInt(7) == 1;
+    }
+
+    // Cùng thứ tự cột với câu lệnh trong login() để dùng chung fillUser (cột 3, 4 là số 0 giữ chỗ)
+    private static final String USER_COLS = "SELECT id, name, email, 0, 0, role, phone, locked FROM User ";
+
+    // Lấy người dùng theo email (dùng cho đăng nhập Google); không có thì null.
+    public User getUserByEmail(String email) {
+        Cursor c = getReadableDatabase().rawQuery(
+                USER_COLS + "WHERE email=?",
+                new String[]{AuthUtil.normalizeEmail(email)});
+        User u = null;
+        if (c.moveToFirst()) {
+            u = new User();
+            fillUser(u, c);
+        }
+        c.close();
+        return u;
+    }
+
+    // Đặt lại mật khẩu (quên mật khẩu): tạo muối mới rồi băm lại. Trả true nếu có tài khoản.
+    public boolean updatePassword(String email, String newPassword) {
+        String salt = PasswordUtil.newSalt();
+        ContentValues v = new ContentValues();
+        v.put("salt", salt);
+        v.put("password", PasswordUtil.hash(salt, newPassword));
+        return getWritableDatabase().update("User", v, "email=?",
+                new String[]{AuthUtil.normalizeEmail(email)}) > 0;
     }
 
     // Email là tên đăng nhập nên không cho đổi; chỉ đổi được tên hiển thị.
@@ -366,7 +516,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                                           int maxPrice, String type, String amenities,
                                           int guests, String checkIn, String checkOut,
                                           String orderBy) {
-        StringBuilder where = new StringBuilder("1=1");
+        StringBuilder where = new StringBuilder("hidden=0");   // chỗ ở bị chủ nhà ẩn thì không hiện
         ArrayList<String> args = new ArrayList<>();
 
         if (category != null && !category.isEmpty()) {
@@ -395,6 +545,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (checkIn != null && !checkIn.isEmpty() && checkOut != null && !checkOut.isEmpty()) {
             where.append(" AND id NOT IN (SELECT listing_id FROM Booking " +
                     "WHERE status<>'CANCELLED' AND check_in < ? AND check_out > ?)");
+            args.add(checkOut);
+            args.add(checkIn);
+            // Chủ nhà đặt lịch bận trong khoảng đó thì cũng coi như không còn trống
+            where.append(" AND id NOT IN (SELECT listing_id FROM BlockedDate " +
+                    "WHERE date_from < ? AND date_to > ?)");
             args.add(checkOut);
             args.add(checkIn);
         }
@@ -436,6 +591,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             l.description = c.getString(c.getColumnIndexOrThrow("description"));
             l.amenities = c.getString(c.getColumnIndexOrThrow("amenities"));
             l.rating = c.getDouble(c.getColumnIndexOrThrow("rating"));
+            l.hostId = c.getInt(c.getColumnIndexOrThrow("host_id"));
+            l.hidden = c.getInt(c.getColumnIndexOrThrow("hidden")) == 1;
             list.add(l);
         }
         c.close();
@@ -469,7 +626,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public ArrayList<Listing> getFavorites(int userId) {
         Cursor c = getReadableDatabase().rawQuery(
                 "SELECT l.* FROM Listing l JOIN Favorite f ON l.id = f.listing_id " +
-                        "WHERE f.user_id=?", new String[]{String.valueOf(userId)});
+                        "WHERE f.user_id=? AND l.hidden=0", new String[]{String.valueOf(userId)});
         return readListings(c);
     }
 
@@ -483,7 +640,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 new String[]{String.valueOf(listingId), checkOut, checkIn});
         boolean busy = c.moveToFirst();
         c.close();
-        return !busy;
+        if (busy) return false;
+        return !isBlocked(listingId, checkIn, checkOut);   // chủ nhà đặt lịch bận cũng không đặt được
+    }
+
+    // Khoảng ngày này có chồng lên lịch bận của chủ nhà không? (cùng quy tắc chồng ngày)
+    private boolean isBlocked(int listingId, String from, String to) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM BlockedDate WHERE listing_id=? AND date_from < ? AND date_to > ?",
+                new String[]{String.valueOf(listingId), to, from});
+        boolean blocked = c.moveToFirst();
+        c.close();
+        return blocked;
     }
 
     // Người dùng này đã có đơn (chưa huỷ) trùng khoảng ngày ở BẤT KỲ chỗ ở nào chưa?
@@ -633,14 +801,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     // ===================== HỒ SƠ =====================
     public User getUser(int userId) {
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id, name, email FROM User WHERE id=?",
+                USER_COLS + "WHERE id=?",
                 new String[]{String.valueOf(userId)});
         User u = null;
         if (c.moveToFirst()) {
             u = new User();
-            u.id = c.getInt(0);
-            u.name = c.getString(1);
-            u.email = c.getString(2);
+            fillUser(u, c);
         }
         c.close();
         return u;
@@ -665,6 +831,321 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         ArrayList<String> list = new ArrayList<>();
         while (c.moveToNext()) {
             list.add(c.getString(0) + "\n" + c.getString(1) + "\n" + c.getString(2));
+        }
+        c.close();
+        return list;
+    }
+
+    // ===================== ĐƠN XIN LÀM CHỦ NHÀ =====================
+    private static final String REQ_COLS =
+            "SELECT r.id, r.user_id, u.email, r.full_name, r.phone, r.address, r.description, " +
+            "r.status, r.reason, r.created_at FROM HostRequest r JOIN User u ON u.id = r.user_id ";
+
+    private ArrayList<HostRequest> readRequests(Cursor c) {
+        ArrayList<HostRequest> list = new ArrayList<>();
+        while (c.moveToNext()) {
+            HostRequest r = new HostRequest();
+            r.id = c.getInt(0);
+            r.userId = c.getInt(1);
+            r.userEmail = c.getString(2);
+            r.fullName = c.getString(3);
+            r.phone = c.getString(4);
+            r.address = c.getString(5);
+            r.description = c.getString(6);
+            r.status = c.getString(7);
+            r.reason = c.getString(8) == null ? "" : c.getString(8);
+            r.createdAt = c.getString(9);
+            list.add(r);
+        }
+        c.close();
+        return list;
+    }
+
+    // Đơn mới nhất của người dùng (null nếu chưa nộp lần nào)
+    public HostRequest getLatestRequest(int userId) {
+        Cursor c = getReadableDatabase().rawQuery(REQ_COLS + "WHERE r.user_id=? ORDER BY r.id DESC LIMIT 1",
+                new String[]{String.valueOf(userId)});
+        ArrayList<HostRequest> list = readRequests(c);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    public boolean hasPendingRequest(int userId) {
+        HostRequest r = getLatestRequest(userId);
+        return r != null && Constants.REQ_PENDING.equals(r.status);
+    }
+
+    // Nộp đơn: chỉ Khách chưa có đơn chờ mới nộp được (kiểm tra cả ở đây, không chỉ ở giao diện).
+    // Trả true nếu ghi được. Số điện thoại cũng được lưu vào hồ sơ.
+    public boolean submitHostRequest(int userId, String fullName, String phone,
+                                     String address, String description) {
+        User u = getUser(userId);
+        if (u == null || !HostUtil.canApply(u.role, hasPendingRequest(userId))) return false;
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            ContentValues v = new ContentValues();
+            v.put("user_id", userId);
+            v.put("full_name", fullName.trim());
+            v.put("phone", phone.trim());
+            v.put("address", address.trim());
+            v.put("description", description.trim());
+            v.put("status", Constants.REQ_PENDING);
+            v.put("created_at", DateUtil.nowText());
+            w.insert("HostRequest", null, v);
+
+            ContentValues pv = new ContentValues();
+            pv.put("phone", phone.trim());
+            w.update("User", pv, "id=?", new String[]{String.valueOf(userId)});
+            w.setTransactionSuccessful();
+            return true;
+        } finally {
+            w.endTransaction();
+        }
+    }
+
+    // Admin: các đơn đang chờ duyệt, cũ nhất lên trước
+    public ArrayList<HostRequest> getPendingRequests() {
+        Cursor c = getReadableDatabase().rawQuery(
+                REQ_COLS + "WHERE r.status=? ORDER BY r.id", new String[]{Constants.REQ_PENDING});
+        return readRequests(c);
+    }
+
+    // Duyệt: đơn -> APPROVED, người nộp -> HOST, gửi thông báo. Chỉ chạy khi đơn còn PENDING.
+    public boolean approveRequest(int requestId, int adminId) {
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            Cursor c = w.rawQuery(REQ_COLS + "WHERE r.id=?", new String[]{String.valueOf(requestId)});
+            ArrayList<HostRequest> list = readRequests(c);
+            if (list.isEmpty() || !Constants.REQ_PENDING.equals(list.get(0).status)) return false;
+            HostRequest r = list.get(0);
+
+            ContentValues v = new ContentValues();
+            v.put("status", Constants.REQ_APPROVED);
+            v.put("reviewed_at", DateUtil.nowText());
+            v.put("reviewed_by", adminId);
+            w.update("HostRequest", v, "id=?", new String[]{String.valueOf(requestId)});
+
+            // Chỉ nâng quyền khi người nộp vẫn là GUEST (không đụng tới Admin)
+            ContentValues uv = new ContentValues();
+            uv.put("role", Constants.ROLE_HOST);
+            w.update("User", uv, "id=? AND role=?",
+                    new String[]{String.valueOf(r.userId), Constants.ROLE_GUEST});
+
+            insertNotification(r.userId, "Đơn làm chủ nhà đã được duyệt",
+                    "Chúc mừng! Bạn đã là chủ nhà. Vào tab Hồ sơ, bấm \"Quản lý chỗ ở của tôi\" để đăng chỗ ở đầu tiên.");
+            w.setTransactionSuccessful();
+            return true;
+        } finally {
+            w.endTransaction();
+        }
+    }
+
+    // Từ chối: bắt buộc có lý do; người nộp xem được lý do và nộp lại.
+    public boolean rejectRequest(int requestId, int adminId, String reason) {
+        if (!HostUtil.isValidReason(reason)) return false;
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            Cursor c = w.rawQuery(REQ_COLS + "WHERE r.id=?", new String[]{String.valueOf(requestId)});
+            ArrayList<HostRequest> list = readRequests(c);
+            if (list.isEmpty() || !Constants.REQ_PENDING.equals(list.get(0).status)) return false;
+
+            ContentValues v = new ContentValues();
+            v.put("status", Constants.REQ_REJECTED);
+            v.put("reason", reason.trim());
+            v.put("reviewed_at", DateUtil.nowText());
+            v.put("reviewed_by", adminId);
+            w.update("HostRequest", v, "id=?", new String[]{String.valueOf(requestId)});
+
+            insertNotification(list.get(0).userId, "Đơn làm chủ nhà bị từ chối",
+                    "Lý do: " + reason.trim());
+            w.setTransactionSuccessful();
+            return true;
+        } finally {
+            w.endTransaction();
+        }
+    }
+
+    // ===================== QUẢN LÝ TÀI KHOẢN (Admin) =====================
+    // Mọi tài khoản trừ Admin
+    public ArrayList<User> getManageableUsers() {
+        Cursor c = getReadableDatabase().rawQuery(
+                USER_COLS + "WHERE role<>'ADMIN' ORDER BY id", null);
+        ArrayList<User> list = new ArrayList<>();
+        while (c.moveToNext()) {
+            User u = new User();
+            fillUser(u, c);
+            list.add(u);
+        }
+        c.close();
+        return list;
+    }
+
+    // Khoá / mở khoá. Không bao giờ khoá được Admin.
+    public boolean setLocked(int userId, boolean locked) {
+        ContentValues v = new ContentValues();
+        v.put("locked", locked ? 1 : 0);
+        return getWritableDatabase().update("User", v, "id=? AND role<>'ADMIN'",
+                new String[]{String.valueOf(userId)}) > 0;
+    }
+
+    // ===================== CHỦ NHÀ: CHỖ Ở =====================
+    // Chỗ ở của chủ nhà, kể cả chỗ đang ẩn
+    public ArrayList<Listing> getListingsByHost(int hostId) {
+        Cursor c = getReadableDatabase().query("Listing", null, "host_id=?",
+                new String[]{String.valueOf(hostId)}, null, null, "id DESC");
+        return readListings(c);
+    }
+
+    private ContentValues listingValues(String name, String location, String category, String type,
+                                        int price, int bedrooms, int beds, int baths, int guestsMax,
+                                        String desc, String amenities) {
+        ContentValues v = new ContentValues();
+        v.put("name", name.trim());
+        v.put("location", location.trim());
+        v.put("category", category);
+        v.put("type", type);
+        v.put("price", price);
+        v.put("bedrooms", bedrooms);
+        v.put("beds", beds);
+        v.put("baths", baths);
+        v.put("guests_max", guestsMax);
+        v.put("description", desc.trim());
+        v.put("amenities", amenities);
+        return v;
+    }
+
+    // Đăng chỗ ở mới (chỉ HOST). Trả id mới, hoặc -1 nếu người gọi không phải chủ nhà.
+    public long insertListing(int hostId, String name, String location, String category, String type,
+                              int price, int bedrooms, int beds, int baths, int guestsMax,
+                              String image, String desc, String amenities) {
+        User u = getUser(hostId);
+        if (u == null || !Constants.ROLE_HOST.equals(u.role)) return -1;
+        ContentValues v = listingValues(name, location, category, type, price, bedrooms, beds,
+                baths, guestsMax, desc, amenities);
+        v.put("image", image);
+        v.put("rating", 0.0);
+        v.put("host_id", hostId);
+        return getWritableDatabase().insert("Listing", null, v);
+    }
+
+    // Sửa chỗ ở: chỉ sửa được chỗ ở của chính mình (điều kiện host_id trong câu lệnh)
+    public boolean updateListing(int hostId, int listingId, String name, String location,
+                                 String category, String type, int price, int bedrooms, int beds,
+                                 int baths, int guestsMax, String desc, String amenities) {
+        ContentValues v = listingValues(name, location, category, type, price, bedrooms, beds,
+                baths, guestsMax, desc, amenities);
+        return getWritableDatabase().update("Listing", v, "id=? AND host_id=?",
+                new String[]{String.valueOf(listingId), String.valueOf(hostId)}) > 0;
+    }
+
+    public boolean setListingHidden(int hostId, int listingId, boolean hidden) {
+        ContentValues v = new ContentValues();
+        v.put("hidden", hidden ? 1 : 0);
+        return getWritableDatabase().update("Listing", v, "id=? AND host_id=?",
+                new String[]{String.valueOf(listingId), String.valueOf(hostId)}) > 0;
+    }
+
+    // ===================== CHỦ NHÀ: LỊCH BẬN =====================
+    // Mỗi phần tử: {id, từ ngày, đến ngày}
+    public ArrayList<String[]> getBlockedDates(int listingId) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id, date_from, date_to FROM BlockedDate WHERE listing_id=? ORDER BY date_from",
+                new String[]{String.valueOf(listingId)});
+        ArrayList<String[]> list = new ArrayList<>();
+        while (c.moveToNext()) {
+            list.add(new String[]{String.valueOf(c.getInt(0)), c.getString(1), c.getString(2)});
+        }
+        c.close();
+        return list;
+    }
+
+    // Chặn khoảng ngày [from, to). Không chặn được nếu đã có khách đặt trong khoảng đó.
+    public boolean addBlockedDate(int hostId, int listingId, String from, String to) {
+        if (!HostUtil.isValidRange(from, to)) return false;
+        Listing l = getListing(listingId);
+        if (l == null || l.hostId != hostId) return false;
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM Booking WHERE listing_id=? AND status<>'CANCELLED' " +
+                        "AND check_in < ? AND check_out > ?",
+                new String[]{String.valueOf(listingId), to, from});
+        boolean hasBooking = c.moveToFirst();
+        c.close();
+        if (hasBooking) return false;
+        ContentValues v = new ContentValues();
+        v.put("listing_id", listingId);
+        v.put("date_from", from);
+        v.put("date_to", to);
+        return getWritableDatabase().insert("BlockedDate", null, v) != -1;
+    }
+
+    public void removeBlockedDate(int blockedId) {
+        getWritableDatabase().delete("BlockedDate", "id=?", new String[]{String.valueOf(blockedId)});
+    }
+
+    // ===================== CHỦ NHÀ: ĐƠN, DOANH THU, ĐÁNH GIÁ =====================
+    // Đơn đặt vào các chỗ ở của chủ nhà này
+    public ArrayList<Booking> getBookingsForHost(int hostId) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT b.id, b.listing_id, l.name, b.check_in, b.check_out, b.guests, b.total, " +
+                        "b.status, b.ref_code, u.name FROM Booking b " +
+                        "JOIN Listing l ON l.id = b.listing_id JOIN User u ON u.id = b.user_id " +
+                        "WHERE l.host_id=? ORDER BY b.check_in DESC",
+                new String[]{String.valueOf(hostId)});
+        ArrayList<Booking> list = new ArrayList<>();
+        while (c.moveToNext()) {
+            Booking b = new Booking();
+            b.id = c.getInt(0);
+            b.listingId = c.getInt(1);
+            b.listingName = c.getString(2);
+            b.checkIn = c.getString(3);
+            b.checkOut = c.getString(4);
+            b.guests = c.getInt(5);
+            b.total = c.getDouble(6);
+            b.status = c.getString(7);
+            b.refCode = c.getString(8);
+            b.guestName = c.getString(9);
+            list.add(b);
+        }
+        c.close();
+        return list;
+    }
+
+    // Doanh thu theo tháng nhận phòng (chỉ tính đơn PAID và COMPLETED, đơn huỷ không tính).
+    // Mỗi phần tử: {tháng "yyyy-MM", tổng tiền, số đơn}
+    public ArrayList<String[]> getRevenueByMonth(int hostId) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT substr(b.check_in, 1, 7), SUM(b.total), COUNT(*) FROM Booking b " +
+                        "JOIN Listing l ON l.id = b.listing_id " +
+                        "WHERE l.host_id=? AND b.status IN ('PAID','COMPLETED') " +
+                        "GROUP BY substr(b.check_in, 1, 7) ORDER BY 1 DESC",
+                new String[]{String.valueOf(hostId)});
+        ArrayList<String[]> list = new ArrayList<>();
+        while (c.moveToNext()) {
+            list.add(new String[]{c.getString(0), String.valueOf(c.getDouble(1)),
+                    String.valueOf(c.getInt(2))});
+        }
+        c.close();
+        return list;
+    }
+
+    // Đánh giá của khách về các chỗ ở của chủ nhà này
+    public ArrayList<Review> getReviewsForHost(int hostId) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT u.name, r.rating, r.content, r.created_at, l.name FROM Review r " +
+                        "JOIN User u ON u.id = r.user_id JOIN Listing l ON l.id = r.listing_id " +
+                        "WHERE l.host_id=? ORDER BY r.id DESC",
+                new String[]{String.valueOf(hostId)});
+        ArrayList<Review> list = new ArrayList<>();
+        while (c.moveToNext()) {
+            Review r = new Review();
+            r.userName = c.getString(0);
+            r.rating = c.getInt(1);
+            r.content = c.getString(2);
+            r.createdAt = c.getString(3);
+            r.listingName = c.getString(4);
+            list.add(r);
         }
         c.close();
         return list;

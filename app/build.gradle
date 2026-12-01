@@ -34,5 +34,9 @@ dependencies {
     implementation libs.constraintlayout
     implementation libs.material      // BottomNavigationView
     implementation libs.viewpager2    // ViewPager2
+    // Đăng nhập Google thật (Credential Manager) - đã được user cho phép dùng thư viện ngoài
+    implementation libs.credentials
+    implementation libs.credentials.play
+    implementation libs.googleid
     testImplementation libs.junit     // Unit test (chạy trên máy tính, không cần máy ảo)
 }
