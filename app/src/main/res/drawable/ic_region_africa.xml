@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Châu Phi: nền cam đất + mặt trời + cây acacia -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#E8832E" android:pathData="M32,32m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+    <path android:fillColor="#FFD36B" android:pathData="M44,22m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+    <path android:fillColor="#5A2D12" android:pathData="M30,50L30,34L34,34L34,50z" />
+    <path android:fillColor="#5A2D12" android:pathData="M14,36C16,28 26,26 32,29C38,26 48,28 50,36C42,33 22,33 14,36z" />
+</vector>

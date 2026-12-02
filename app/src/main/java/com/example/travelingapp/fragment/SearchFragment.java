@@ -58,12 +58,15 @@ public class SearchFragment extends Fragment {
 
     private DatabaseHelper db;
     private int userId;
-    private TextView tvSearchBar, tvNoResult, headWeekend;
-    private TextView chipAll, chipBeach, chipMountain, chipCamping, chipAsia, chipEurope;
+    private TextView tvSearchBar, tvNoResult;
+    private View headWeekend;   // cả hàng "Cuối tuần này" + ô sắp xếp
+    private TextView chipAll, chipBeach, chipMountain, chipCamping, chipVietnam, chipAsia, chipEurope, chipUsa, chipAfrica;
+    private String query = "";                          // chữ gõ ở ô tìm kiếm (màn Search)
     private LinearLayout rowFeatured, listWeekend;
     private View scrollFeatured;
     private LayoutInflater inflater;
     private float density;
+    private boolean searched = false;                      // chưa chọn nơi/ngày thì thanh tìm kiếm hiện gợi ý
     private boolean firstLoad = true;                       // chỉ chạy hiệu ứng vào cho lần nạp đầu
     private final ArrayList<Animator> loops = new ArrayList<>(); // animation lặp vô hạn, dừng khi đóng màn
 
@@ -80,7 +83,7 @@ public class SearchFragment extends Fragment {
 
         tvSearchBar = view.findViewById(R.id.tvSearchBar);
         tvNoResult = view.findViewById(R.id.tvNoResult);
-        headWeekend = view.findViewById(R.id.headWeekend);
+        headWeekend = view.findViewById(R.id.headWeekendRow);
         rowFeatured = view.findViewById(R.id.rowFeatured);
         listWeekend = view.findViewById(R.id.listWeekend);
         scrollFeatured = view.findViewById(R.id.scrollFeatured);
@@ -97,13 +100,19 @@ public class SearchFragment extends Fragment {
         chipBeach = view.findViewById(R.id.chipBeach);
         chipMountain = view.findViewById(R.id.chipMountain);
         chipCamping = view.findViewById(R.id.chipCamping);
+        chipVietnam = view.findViewById(R.id.chipVietnam);
+        chipUsa = view.findViewById(R.id.chipUsa);
+        chipAfrica = view.findViewById(R.id.chipAfrica);
         chipAsia = view.findViewById(R.id.chipAsia);
         chipEurope = view.findViewById(R.id.chipEurope);
-        chipAll.setOnClickListener(v -> { bounce(v); category = ""; location = "Anywhere"; loadData(); });
+        chipAll.setOnClickListener(v -> { bounce(v); category = ""; location = "Anywhere"; query = ""; loadData(); });
         chipBeach.setOnClickListener(v -> { bounce(v); category = "Beach"; loadData(); });
         chipMountain.setOnClickListener(v -> { bounce(v); category = "Mountain"; loadData(); });
         chipCamping.setOnClickListener(v -> { bounce(v); category = "Camping"; loadData(); });
         // bấm lại chip vùng đang chọn thì bỏ lọc vùng
+        chipVietnam.setOnClickListener(v -> { bounce(v); location = location.equals("Vietnam") ? "Anywhere" : "Vietnam"; loadData(); });
+        chipUsa.setOnClickListener(v -> { bounce(v); location = location.equals("USA") ? "Anywhere" : "USA"; loadData(); });
+        chipAfrica.setOnClickListener(v -> { bounce(v); location = location.equals("Africa") ? "Anywhere" : "Africa"; loadData(); });
         chipAsia.setOnClickListener(v -> { bounce(v); location = location.equals("Asia") ? "Anywhere" : "Asia"; loadData(); });
         chipEurope.setOnClickListener(v -> { bounce(v); location = location.equals("Europe") ? "Anywhere" : "Europe"; loadData(); });
 
@@ -134,6 +143,14 @@ public class SearchFragment extends Fragment {
             i.putExtra(Constants.EXTRA_AMENITIES, amenities);
             startActivityForResult(i, Constants.REQ_FILTER);
         });
+
+        // "Xem tất cả": cuộn xuống danh sách đầy đủ bên dưới
+        final View seeAllTarget = view.findViewById(R.id.headWeekendRow);
+        TextView tvSeeAll = view.findViewById(R.id.tvSeeAll);
+        tvSeeAll.setPaintFlags(tvSeeAll.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        tvSeeAll.setOnClickListener(v ->
+                ((androidx.core.widget.NestedScrollView) view.findViewById(R.id.homeScroll))
+                        .smoothScrollTo(0, seeAllTarget.getTop() - (int) dp(8)));
 
         startHeroAnimations(view);
         return view;
@@ -224,6 +241,9 @@ public class SearchFragment extends Fragment {
         paint(chipBeach, category.equals("Beach"));
         paint(chipMountain, category.equals("Mountain"));
         paint(chipCamping, category.equals("Camping"));
+        paint(chipVietnam, location.equals("Vietnam"));
+        paint(chipUsa, location.equals("USA"));
+        paint(chipAfrica, location.equals("Africa"));
         paint(chipAsia, location.equals("Asia"));
         paint(chipEurope, location.equals("Europe"));
     }
@@ -231,9 +251,11 @@ public class SearchFragment extends Fragment {
     private void loadData() {
         paintChips();
         ArrayList<Listing> result = db.getListings(category, location, maxPrice, type,
-                amenities, guests, checkIn, checkOut, orderBy);
+                amenities, guests, checkIn, checkOut, orderBy, query);
         tvNoResult.setVisibility(result.isEmpty() ? View.VISIBLE : View.GONE);
-        tvSearchBar.setText(ViText.region(location) + ", " + checkIn + " → " + checkOut + ", " + guests + " khách");
+        tvSearchBar.setText(searched
+                ? (query.isEmpty() ? "" : query + " · ") + ViText.region(location) + ", " + checkIn + " → " + checkOut + ", " + guests + " khách"
+                : getString(R.string.where_to));
 
         // 4 chỗ đầu vào hàng "Nổi bật" cuộn ngang, phần còn lại vào "Cuối tuần này"
         rowFeatured.removeAllViews();
@@ -310,6 +332,9 @@ public class SearchFragment extends Fragment {
         if (resultCode != android.app.Activity.RESULT_OK || data == null) return;
 
         if (requestCode == Constants.REQ_SEARCH) {
+            searched = true;
+            String q = data.getStringExtra(Constants.EXTRA_QUERY);
+            query = q == null ? "" : q;
             location = data.getStringExtra(Constants.EXTRA_LOCATION);
             checkIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
             checkOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);

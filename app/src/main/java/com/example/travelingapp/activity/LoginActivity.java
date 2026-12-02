@@ -39,7 +39,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private EditText edEmail, edName, edPassword, edConfirm;
     private TextView tvTitle, tvSwitch, tvForgot;
-    private boolean isRegisterMode = true;   // true: Đăng ký, false: Đăng nhập
+    private boolean isRegisterMode = false;  // true: Đăng ký, false: Đăng nhập (mặc định là đăng nhập)
 
     private DatabaseHelper db;
     private SessionManager session;

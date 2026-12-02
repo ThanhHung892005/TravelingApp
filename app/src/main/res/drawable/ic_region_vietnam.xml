@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Việt Nam: nền đỏ cờ + sao vàng -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#DA251D" android:pathData="M32,32m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+    <path android:fillColor="#FFD36B" android:pathData="M32,13L37.6,26.6L52,27.6L41,37L44.4,51L32,43.6L19.6,51L23,37L12,27.6L26.4,26.6z" />
+</vector>

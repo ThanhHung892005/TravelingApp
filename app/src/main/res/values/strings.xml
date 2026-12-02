@@ -46,6 +46,7 @@
     <string name="or">hoặc</string>
     <string name="continue_with_google">Tiếp tục với Google</string>
     <string name="text">✕</string>
+    <string name="see_all">Xem tất cả</string>
     <string name="where_to">Bạn muốn đi đâu?</string>
     <string name="when">Khi nào</string>
     <string name="check_in">Nhận phòng</string>
@@ -81,7 +82,7 @@
     <!-- Tab dưới cùng -->
     <string name="tab_search">Tìm kiếm</string>
     <string name="tab_favorites">Yêu thích</string>
-    <string name="tab_bookings">Đơn đặt</string>
+    <string name="tab_bookings">Đặt chỗ</string>
     <string name="tab_inbox">Hộp thư</string>
     <string name="tab_profile">Hồ sơ</string>
     <!-- Đăng ký / đăng nhập -->
@@ -293,6 +294,14 @@
     <string name="hello_comma">Xin chào,</string>
     <string name="hero_title">Chạm đến\nnơi bình yên</string>
     <string name="loc">Bộ lọc</string>
+    <string name="search_hint_query">Tìm thành phố hoặc tên chỗ ở</string>
+    <string name="search_recent">Tìm gần đây</string>
+    <string name="search_clear_recent">Xoá</string>
+    <string name="date_btn_in">Nhận phòng</string>
+    <string name="date_btn_out">Trả phòng</string>
+    <string name="chip_vietnam">Việt Nam</string>
+    <string name="chip_usa">Mỹ</string>
+    <string name="chip_africa">Châu Phi</string>
     <string name="chip_all">Tất cả</string>
     <string name="chip_asia">Châu Á</string>
     <string name="chip_europe">Châu Âu</string>

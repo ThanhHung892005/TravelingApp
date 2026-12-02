@@ -8,6 +8,7 @@ public class Constants {
     public static final String EXTRA_CHECK_OUT  = "check_out";
     public static final String EXTRA_GUESTS     = "guests";
     public static final String EXTRA_LOCATION   = "location";
+    public static final String EXTRA_QUERY      = "query";      // chữ người dùng gõ ở ô tìm kiếm
     public static final String EXTRA_MAX_PRICE  = "max_price";
     public static final String EXTRA_TYPE       = "type";
     public static final String EXTRA_AMENITIES  = "amenities";   // "Wifi,Pool,Gym"

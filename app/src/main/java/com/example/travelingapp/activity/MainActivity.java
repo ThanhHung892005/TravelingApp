@@ -2,6 +2,7 @@ package com.example.travelingapp.activity;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.viewpager2.widget.ViewPager2;
@@ -59,11 +60,23 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageSelected(int position) {
                 bottomNav.getMenu().getItem(position).setChecked(true);
+                moveDot(position, true);
             }
         });
+        // Đặt chấm ngay khi thanh tab đã đo xong kích thước
+        bottomNav.post(() -> moveDot(viewPager.getCurrentItem(), false));
 
         // Nếu được mở từ màn "Payment success" thì nhảy tới tab Bookings
         int openTab = getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0);
         viewPager.setCurrentItem(openTab, false);
+    }
+
+    // Chấm vàng nằm giữa tab thứ position (5 tab chia đều chiều rộng thanh)
+    private void moveDot(int position, boolean animate) {
+        View dot = findViewById(R.id.navDot);
+        if (dot == null || bottomNav.getWidth() == 0) return;
+        float x = bottomNav.getWidth() / 5f * (position + 0.5f) - dot.getWidth() / 2f;
+        if (animate) dot.animate().translationX(x).setDuration(220).start();
+        else dot.setTranslationX(x);
     }
 }

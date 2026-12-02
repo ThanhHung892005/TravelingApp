@@ -15,18 +15,30 @@ public class ViText {
         if ("Anywhere".equals(region)) return "Mọi nơi";
         if ("Europe".equals(region)) return "Châu Âu";
         if ("Asia".equals(region)) return "Châu Á";
+        if ("Vietnam".equals(region)) return "Việt Nam";
+        if ("USA".equals(region)) return "Mỹ";
+        if ("Africa".equals(region)) return "Châu Phi";
         return region;
     }
 
     // Địa điểm dạng "Bali, Indonesia, Asia" -> "Bali, Indonesia, Châu Á"
     public static String location(String location) {
+        // "South Africa" phải đứng trước "Africa" để không bị dịch thành "South Châu Phi"
         String[] en = {"Asia", "Europe", "USA", "Thailand", "Vietnam", "France",
-                "Switzerland", "Austria", "Jordan"};
+                "Switzerland", "Austria", "Jordan", "South Africa", "Africa", "Morocco", "Tanzania"};
         String[] vi = {"Châu Á", "Châu Âu", "Mỹ", "Thái Lan", "Việt Nam", "Pháp",
-                "Thụy Sĩ", "Áo", "Jordan"};
+                "Thụy Sĩ", "Áo", "Jordan", "Nam Phi", "Châu Phi", "Ma-rốc", "Tanzania"};
         String result = location;
         for (int i = 0; i < en.length; i++) result = result.replace(en[i], vi[i]);
         return result;
+    }
+
+    // Bỏ dấu tiếng Việt để tìm "Đà Lạt" khớp với "Da Lat" lưu trong DB
+    public static String stripAccents(String s) {
+        if (s == null) return "";
+        String n = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+        return n.replace('đ', 'd').replace('Đ', 'D');
     }
 
     public static String amenity(String a) {

@@ -17,6 +17,7 @@ import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.HostUtil;
 import com.example.travelingapp.util.PasswordUtil;
 import com.example.travelingapp.util.PricingUtil;
+import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
 
@@ -33,7 +34,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     //   6 = vai trò Chủ nhà / Admin: cột role, phone, locked; host_id, hidden; bảng HostRequest, BlockedDate
     //   7 = khoá ngoại (FOREIGN KEY), Review duy nhất theo (user, chỗ ở), thêm chỉ mục; host_id trống = NULL
     //   8 = Booking.refund (tiền đã hoàn khi huỷ) để doanh thu chủ nhà giữ đúng phần không hoàn
-    private static final int DB_VERSION = 8;
+    //   9 = thêm 10 chỗ ở mẫu: 5 ở Việt Nam, 5 ở Châu Phi
+    private static final int DB_VERSION = 9;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -256,6 +258,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             }
             db.execSQL("UPDATE Booking SET refund = total WHERE status='CANCELLED'");
         }
+        // Bản 8 -> 9: thêm chỗ ở mẫu Việt Nam + Châu Phi cho người đã có DB (không thêm lại nếu đã có tên đó).
+        if (oldVersion < 9) {
+            addExtraListings(db);
+            db.execSQL("UPDATE Listing SET host_id=(SELECT id FROM User WHERE email='john@gmail.com') " +
+                    "WHERE host_id IS NULL");
+        }
     }
 
     // Bảng cho vai trò chủ nhà: đơn xin làm chủ nhà và lịch bận của từng chỗ ở.
@@ -366,6 +374,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 25, 1, 4, 1, 6, "room1",
                 "Trại sa mạc kiểu Bedouin, có bữa tối quanh lửa trại.",
                 "Outdoor space,BBQ", 4.1);
+
+        // 10 chỗ ở mẫu thêm (Việt Nam, Châu Phi), id 16-25
+        addExtraListings(db);
 
         // ---------- 3. ĐÁNH GIÁ MẪU (user 2,3,4 viết cho listing 1,2,4,7,8,14) ----------
         addReview(db, 2, 1, 4, "Chúng tôi rất thích ngôi nhà xinh xắn này! Có đầy đủ mọi tiện nghi cần thiết.", "2025-01-10 09:00");
@@ -488,6 +499,51 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.insert("Notification", null, v);
     }
 
+    // 10 chỗ ở mẫu thêm ở bản 9: Việt Nam (5) và Châu Phi (5). Bỏ qua chỗ ở đã có cùng tên.
+    private void addExtraListings(SQLiteDatabase db) {
+        Object[][] rows = {
+            {"Homestay phố cổ Hội An", "Hoi An, Vietnam, Asia", "Beach", "Private room", 28, 1, 1, 1, 2, "room2",
+                "Phòng nhỏ trong ngôi nhà cổ, đi bộ 10 phút ra phố đèn lồng và bãi biển An Bàng.",
+                "Wifi,Garden,Hair dryer", 4.7},
+            {"Villa nhìn vịnh Hạ Long", "Ha Long, Vietnam, Asia", "Beach", "Entire place", 85, 3, 4, 2, 6, "room4",
+                "Villa có hồ bơi nhìn thẳng ra vịnh, thích hợp cho gia đình hoặc nhóm bạn.",
+                "Wifi,Kitchen,Pool,BBQ", 4.8},
+            {"Bungalow Phú Quốc", "Phu Quoc, Vietnam, Asia", "Beach", "Private room", 50, 1, 1, 1, 3, "room1",
+                "Bungalow gỗ giữa vườn dừa, cách bãi Sao 5 phút đi xe.",
+                "Wifi,Outdoor space,Kayak", 4.5},
+            {"Nhà sàn Hà Giang", "Ha Giang, Vietnam, Asia", "Mountain", "Entire place", 22, 2, 3, 1, 6, "room5",
+                "Nhà sàn của người Tày bên đường lên cao nguyên đá, có bếp củi và vườn rau.",
+                "Wifi,Kitchen,Fireplace,Garden", 4.6},
+            {"Lều đồi chè Mộc Châu", "Moc Chau, Vietnam, Asia", "Camping", "Entire place", 14, 1, 2, 1, 4, "room3",
+                "Lều dựng sẵn giữa đồi chè, buổi sáng có sương và mây dưới chân.",
+                "Outdoor space,BBQ", 4.4},
+            {"Lều Sahara Merzouga", "Merzouga, Morocco, Africa", "Camping", "Entire place", 40, 1, 2, 1, 4, "room3",
+                "Cưỡi lạc đà vào đêm, ngủ lều giữa đồi cát và ngắm sao sa mạc.",
+                "Outdoor space,BBQ", 4.8},
+            {"Lều safari Maasai Mara", "Maasai Mara, Kenya, Africa", "Camping", "Entire place", 95, 1, 2, 1, 4, "room3",
+                "Lều sang trọng bên thảo nguyên, buổi sáng có đoàn linh dương đi ngang.",
+                "Wifi,Outdoor space,BBQ", 4.9},
+            {"Biệt thự Cape Town", "Cape Town, South Africa, Africa", "Beach", "Entire place", 110, 3, 4, 3, 6, "room4",
+                "Biệt thự nhìn ra Đại Tây Dương, có hồ bơi và sân thượng ngắm hoàng hôn.",
+                "Wifi,Kitchen,Pool,Washer", 4.7},
+            {"Nhà gỗ Drakensberg", "Drakensberg, South Africa, Africa", "Mountain", "Entire place", 45, 2, 3, 1, 5, "room5",
+                "Nhà gỗ dưới chân dãy Drakensberg, có lò sưởi và đường mòn đi bộ ngay cửa.",
+                "Wifi,Kitchen,Fireplace", 4.5},
+            {"Bungalow Zanzibar", "Zanzibar, Tanzania, Africa", "Beach", "Private room", 60, 1, 1, 1, 2, "room2",
+                "Bungalow trên bãi cát trắng, nước biển xanh ngọc và hải sản nướng mỗi tối.",
+                "Wifi,Outdoor space,Kayak", 4.6},
+        };
+        for (Object[] r : rows) {
+            Cursor c = db.rawQuery("SELECT 1 FROM Listing WHERE name=?", new String[]{(String) r[0]});
+            boolean exists = c.moveToFirst();
+            c.close();
+            if (exists) continue;
+            addListing(db, (String) r[0], (String) r[1], (String) r[2], (String) r[3],
+                    (Integer) r[4], (Integer) r[5], (Integer) r[6], (Integer) r[7], (Integer) r[8],
+                    (String) r[9], (String) r[10], (String) r[11], (Double) r[12]);
+        }
+    }
+
     private void addListing(SQLiteDatabase db, String name, String location,
                             String category, String type, int price,
                             int bedrooms, int beds, int baths, int guestsMax,
@@ -600,7 +656,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public ArrayList<Listing> getListings(String category, String location,
                                           int maxPrice, String type, String amenities,
                                           int guests, String checkIn, String checkOut,
-                                          String orderBy) {
+                                          String orderBy, String query) {
         StringBuilder where = new StringBuilder("hidden=0");   // chỗ ở bị chủ nhà ẩn thì không hiện
         ArrayList<String> args = new ArrayList<>();
 
@@ -611,6 +667,16 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (location != null && !location.isEmpty() && !location.equals("Anywhere")) {
             where.append(" AND location LIKE ?");
             args.add("%" + location + "%");
+        }
+        // Chữ gõ ở ô tìm kiếm: khớp tên hoặc địa điểm, có và không dấu ("Đà Lạt" khớp "Da Lat")
+        if (query != null && !query.trim().isEmpty()) {
+            String q1 = "%" + query.trim() + "%";
+            String q2 = "%" + ViText.stripAccents(query.trim()) + "%";
+            where.append(" AND (name LIKE ? OR location LIKE ? OR name LIKE ? OR location LIKE ?)");
+            args.add(q1);
+            args.add(q1);
+            args.add(q2);
+            args.add(q2);
         }
         if (maxPrice > 0) {
             where.append(" AND price<=?");

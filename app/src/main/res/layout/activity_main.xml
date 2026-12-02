@@ -34,7 +34,17 @@
             app:itemIconTint="@color/nav_item"
             app:itemRippleColor="@color/tv_primary_light"
             app:itemTextColor="@color/nav_item"
+            android:paddingBottom="8dp"
             app:labelVisibilityMode="labeled"
             app:menu="@menu/menu_bottom" />
+
+        <!-- Chấm vàng trượt theo tab đang chọn (MainActivity đặt vị trí) -->
+        <View
+            android:id="@+id/navDot"
+            android:layout_width="6dp"
+            android:layout_height="6dp"
+            android:layout_gravity="bottom|start"
+            android:layout_marginBottom="7dp"
+            android:background="@drawable/bg_dot" />
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

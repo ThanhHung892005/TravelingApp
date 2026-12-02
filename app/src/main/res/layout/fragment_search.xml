@@ -2,6 +2,7 @@
 <!-- Trang chủ "Hoàng hôn": hero có mặt trời + sóng, chip lọc, thẻ Nổi bật cuộn ngang, danh sách "Cuối tuần này" -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/homeScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/tv_bg"
@@ -67,7 +68,7 @@
                 android:orientation="vertical"
                 android:paddingHorizontal="22dp"
                 android:paddingTop="18dp"
-                android:paddingBottom="64dp">
+                android:paddingBottom="100dp">
 
                 <LinearLayout
                     android:id="@+id/rowGreet"
@@ -190,8 +191,11 @@
                 <TextView android:id="@+id/chipBeach" style="@style/Chip" android:text="@string/beach" />
                 <TextView android:id="@+id/chipMountain" style="@style/Chip" android:text="@string/mountain" />
                 <TextView android:id="@+id/chipCamping" style="@style/Chip" android:text="@string/camping" />
+                <TextView android:id="@+id/chipVietnam" style="@style/Chip" android:text="@string/chip_vietnam" />
                 <TextView android:id="@+id/chipAsia" style="@style/Chip" android:text="@string/chip_asia" />
                 <TextView android:id="@+id/chipEurope" style="@style/Chip" android:text="@string/chip_europe" />
+                <TextView android:id="@+id/chipUsa" style="@style/Chip" android:text="@string/chip_usa" />
+                <TextView android:id="@+id/chipAfrica" style="@style/Chip" android:text="@string/chip_africa" />
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -213,13 +217,17 @@
                 android:textSize="19sp"
                 android:textStyle="bold" />
 
-            <!-- Sắp xếp thay cho "Xem tất cả" -->
-            <Spinner
-                android:id="@+id/spSort"
+            <TextView
+                android:id="@+id/tvSeeAll"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
-                android:popupBackground="@color/tv_card" />
+                android:layout_centerVertical="true"
+                android:padding="6dp"
+                android:text="@string/see_all"
+                android:textColor="@color/tv_accent"
+                android:textSize="14sp"
+                android:textStyle="bold" />
         </RelativeLayout>
 
         <TextView
@@ -248,17 +256,32 @@
         </HorizontalScrollView>
 
         <!-- ===== CUỐI TUẦN NÀY ===== -->
-        <TextView
-            android:id="@+id/headWeekend"
-            android:layout_width="wrap_content"
+        <RelativeLayout
+            android:id="@+id/headWeekendRow"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="22dp"
             android:layout_marginTop="20dp"
-            android:layout_marginBottom="12dp"
-            android:text="@string/weekend"
-            android:textColor="@color/tv_text"
-            android:textSize="19sp"
-            android:textStyle="bold" />
+            android:layout_marginBottom="12dp">
+
+            <TextView
+                android:id="@+id/headWeekend"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_centerVertical="true"
+                android:text="@string/weekend"
+                android:textColor="@color/tv_text"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <!-- Sắp xếp danh sách -->
+            <Spinner
+                android:id="@+id/spSort"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:popupBackground="@color/tv_card" />
+        </RelativeLayout>
 
         <LinearLayout
             android:id="@+id/listWeekend"

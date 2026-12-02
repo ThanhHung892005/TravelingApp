@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mỹ: nền tím + toà nhà -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#7A4FC3" android:pathData="M32,32m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M15,48L15,30L25,30L25,48z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M27,48L27,16L37,16L37,48z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M39,48L39,26L49,26L49,48z" />
+    <path android:fillColor="#FFD36B" android:pathData="M30,21L34,21L34,25L30,25z" />
+    <path android:fillColor="#FFD36B" android:pathData="M30,29L34,29L34,33L30,33z" />
+</vector>
