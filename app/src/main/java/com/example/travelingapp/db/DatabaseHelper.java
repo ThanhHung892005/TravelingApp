@@ -16,6 +16,7 @@ import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.HostUtil;
 import com.example.travelingapp.util.PasswordUtil;
+import com.example.travelingapp.util.PricingUtil;
 
 import java.util.ArrayList;
 
@@ -30,7 +31,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     //   4 = đăng nhập bằng email (Gmail) thay vì SĐT; mỗi tài khoản có muối riêng
     //   5 = Việt hoá tên chỗ ở, đánh giá mẫu, thông báo mẫu
     //   6 = vai trò Chủ nhà / Admin: cột role, phone, locked; host_id, hidden; bảng HostRequest, BlockedDate
-    private static final int DB_VERSION = 6;
+    //   7 = khoá ngoại (FOREIGN KEY), Review duy nhất theo (user, chỗ ở), thêm chỉ mục; host_id trống = NULL
+    //   8 = Booking.refund (tiền đã hoàn khi huỷ) để doanh thu chủ nhà giữ đúng phần không hoàn
+    private static final int DB_VERSION = 8;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -44,34 +47,104 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "email TEXT UNIQUE, name TEXT, password TEXT, salt TEXT, " +
                 "role TEXT DEFAULT 'GUEST', phone TEXT DEFAULT '', locked INTEGER DEFAULT 0)");
 
-        db.execSQL("CREATE TABLE Listing (" +
+        createTables(db, "");
+        createIndexes(db);
+        seedData(db);
+    }
+
+    // Bật khoá ngoại sau khi tạo/nâng cấp xong (lúc tạo bảng và dựng lại bảng thì để tắt cho dễ).
+    @Override
+    public void onOpen(SQLiteDatabase db) {
+        super.onOpen(db);
+        if (!db.isReadOnly()) db.setForeignKeyConstraintsEnabled(true);
+    }
+
+    // Tạo 7 bảng có khoá ngoại. sfx = "" khi tạo mới; "_new" khi dựng lại bảng lúc nâng cấp từ bản 6.
+    // Khoá ngoại luôn trỏ tới tên bảng chính thức (User, Listing).
+    private void createTables(SQLiteDatabase db, String sfx) {
+        db.execSQL("CREATE TABLE Listing" + sfx + " (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "name TEXT, location TEXT, category TEXT, type TEXT, " +
                 "price INTEGER, bedrooms INTEGER, beds INTEGER, baths INTEGER, " +
                 "guests_max INTEGER, image TEXT, description TEXT, " +
-                "amenities TEXT, rating REAL, host_id INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0)");
-
-        db.execSQL("CREATE TABLE Booking (" +
+                "amenities TEXT, rating REAL, hidden INTEGER DEFAULT 0, " +
+                "host_id INTEGER REFERENCES User(id))");
+        db.execSQL("CREATE TABLE Booking" + sfx + " (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "user_id INTEGER, listing_id INTEGER, " +
+                "user_id INTEGER NOT NULL REFERENCES User(id), " +
+                "listing_id INTEGER NOT NULL REFERENCES Listing(id), " +
                 "check_in TEXT, check_out TEXT, guests INTEGER, " +
-                "total REAL, status TEXT, ref_code TEXT, created_at TEXT)");
-
-        db.execSQL("CREATE TABLE Favorite (" +
-                "user_id INTEGER, listing_id INTEGER, " +
+                "total REAL, status TEXT, ref_code TEXT, created_at TEXT, refund REAL DEFAULT 0)");
+        db.execSQL("CREATE TABLE Favorite" + sfx + " (" +
+                "user_id INTEGER NOT NULL REFERENCES User(id) ON DELETE CASCADE, " +
+                "listing_id INTEGER NOT NULL REFERENCES Listing(id) ON DELETE CASCADE, " +
                 "PRIMARY KEY (user_id, listing_id))");
-
-        db.execSQL("CREATE TABLE Review (" +
+        // Mỗi người chỉ đánh giá một chỗ ở một lần (DB chặn, không chỉ code)
+        db.execSQL("CREATE TABLE Review" + sfx + " (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "user_id INTEGER, listing_id INTEGER, " +
-                "rating INTEGER, content TEXT, created_at TEXT)");
-
-        db.execSQL("CREATE TABLE Notification (" +
+                "user_id INTEGER NOT NULL REFERENCES User(id), " +
+                "listing_id INTEGER NOT NULL REFERENCES Listing(id), " +
+                "rating INTEGER, content TEXT, created_at TEXT, " +
+                "UNIQUE (user_id, listing_id))");
+        db.execSQL("CREATE TABLE Notification" + sfx + " (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "user_id INTEGER, title TEXT, content TEXT, created_at TEXT)");
+                "user_id INTEGER NOT NULL REFERENCES User(id) ON DELETE CASCADE, " +
+                "title TEXT, content TEXT, created_at TEXT)");
+        db.execSQL("CREATE TABLE HostRequest" + sfx + " (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "user_id INTEGER NOT NULL REFERENCES User(id), " +
+                "full_name TEXT, phone TEXT, address TEXT, description TEXT, " +
+                "status TEXT, reason TEXT DEFAULT '', created_at TEXT, reviewed_at TEXT, " +
+                "reviewed_by INTEGER REFERENCES User(id))");
+        db.execSQL("CREATE TABLE BlockedDate" + sfx + " (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "listing_id INTEGER NOT NULL REFERENCES Listing(id) ON DELETE CASCADE, " +
+                "date_from TEXT, date_to TEXT)");
+    }
 
-        createHostTables(db);
-        seedData(db);
+    // Chỉ mục cho các truy vấn hay dùng (xoá bảng thì chỉ mục mất theo nên tạo lại sau khi dựng bảng)
+    private void createIndexes(SQLiteDatabase db) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_listing_host ON Listing(host_id)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_booking_user ON Booking(user_id)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_booking_listing ON Booking(listing_id, check_in)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_review_listing ON Review(listing_id)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_notif_user ON Notification(user_id)");
+    }
+
+    // Bản 6 -> 7: dựng lại 7 bảng có khoá ngoại, GIỮ NGUYÊN dữ liệu hợp lệ.
+    // Dòng mồ côi (trỏ tới người/chỗ ở không còn) và đánh giá trùng bị bỏ khi chép.
+    private void migrateToConstraints(SQLiteDatabase db) {
+        createTables(db, "_new");
+        String okUser = "user_id IN (SELECT id FROM User)";
+        String okListing = "listing_id IN (SELECT id FROM Listing)";
+        // host_id cũ = 0 hoặc không có thật -> NULL
+        db.execSQL("INSERT INTO Listing_new (id,name,location,category,type,price,bedrooms,beds,baths," +
+                "guests_max,image,description,amenities,rating,hidden,host_id) " +
+                "SELECT id,name,location,category,type,price,bedrooms,beds,baths," +
+                "guests_max,image,description,amenities,rating,hidden," +
+                "CASE WHEN host_id IN (SELECT id FROM User) THEN host_id ELSE NULL END FROM Listing");
+        db.execSQL("INSERT INTO Booking_new (id,user_id,listing_id,check_in,check_out,guests,total,status,ref_code,created_at) " +
+                "SELECT id,user_id,listing_id,check_in,check_out,guests,total,status,ref_code,created_at FROM Booking " +
+                "WHERE " + okUser + " AND " + okListing);
+        db.execSQL("INSERT INTO Favorite_new (user_id,listing_id) SELECT user_id,listing_id FROM Favorite " +
+                "WHERE " + okUser + " AND " + okListing);
+        db.execSQL("INSERT OR IGNORE INTO Review_new (id,user_id,listing_id,rating,content,created_at) " +
+                "SELECT id,user_id,listing_id,rating,content,created_at FROM Review " +
+                "WHERE " + okUser + " AND " + okListing + " ORDER BY id");
+        db.execSQL("INSERT INTO Notification_new (id,user_id,title,content,created_at) " +
+                "SELECT id,user_id,title,content,created_at FROM Notification WHERE " + okUser);
+        db.execSQL("INSERT INTO HostRequest_new (id,user_id,full_name,phone,address,description,status,reason," +
+                "created_at,reviewed_at,reviewed_by) " +
+                "SELECT id,user_id,full_name,phone,address,description,status,reason,created_at,reviewed_at," +
+                "CASE WHEN reviewed_by IN (SELECT id FROM User) THEN reviewed_by ELSE NULL END " +
+                "FROM HostRequest WHERE " + okUser);
+        db.execSQL("INSERT INTO BlockedDate_new (id,listing_id,date_from,date_to) " +
+                "SELECT id,listing_id,date_from,date_to FROM BlockedDate WHERE " + okListing);
+
+        String[] tables = {"Booking", "Favorite", "Review", "Notification", "HostRequest", "BlockedDate", "Listing"};
+        for (String t : tables) db.execSQL("DROP TABLE " + t);
+        for (String t : tables) db.execSQL("ALTER TABLE " + t + "_new RENAME TO " + t);
+        createIndexes(db);
     }
 
     @Override
@@ -171,6 +244,17 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE Listing ADD COLUMN hidden INTEGER DEFAULT 0");
             createHostTables(db);
             seedRoles(db);
+        }
+        // Bản 6 -> 7: khoá ngoại, ràng buộc duy nhất, chỉ mục (giữ dữ liệu hợp lệ).
+        if (oldVersion < 7) {
+            migrateToConstraints(db);
+        }
+        // Bản 7 -> 8: thêm cột refund. Đơn đã huỷ từ trước coi như hoàn đủ (không còn dữ liệu để biết).
+        if (oldVersion < 8) {
+            if (!hasColumn(db, "Booking", "refund")) {
+                db.execSQL("ALTER TABLE Booking ADD COLUMN refund REAL DEFAULT 0");
+            }
+            db.execSQL("UPDATE Booking SET refund = total WHERE status='CANCELLED'");
         }
     }
 
@@ -329,7 +413,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("UPDATE User SET role='ADMIN' WHERE email='admin@gmail.com'");
 
         db.execSQL("UPDATE User SET role='HOST', phone='0901234567' WHERE email='john@gmail.com'");
-        db.execSQL("UPDATE Listing SET host_id=(SELECT id FROM User WHERE email='john@gmail.com') WHERE host_id=0");
+        db.execSQL("UPDATE Listing SET host_id=(SELECT id FROM User WHERE email='john@gmail.com') WHERE host_id IS NULL OR host_id=0");
         db.execSQL("UPDATE User SET phone='0912345678' WHERE email='jennifer@gmail.com'");
 
         addHostRequest(db, "john@gmail.com", "John King", "0901234567", "Bali, Indonesia",
@@ -391,6 +475,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         v.put("status", status);
         v.put("ref_code", refCode);
         v.put("created_at", DateUtil.nowText());
+        if (Constants.STATUS_CANCELLED.equals(status)) v.put("refund", total);   // đơn mẫu đã huỷ: hoàn đủ
         db.insert("Booking", null, v);
     }
 
@@ -666,9 +751,20 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return overlap;
     }
 
-    // Trả về id đơn mới
+    // Trả về id đơn mới, hoặc -1 nếu không hợp lệ. DB tự kiểm tra lại mọi quy tắc
+    // (không chỉ dựa vào giao diện): tài khoản, chỗ ở, ngày, sức chứa, trùng ngày.
     public long insertBooking(int userId, int listingId, String checkIn, String checkOut,
                               int guests, double total, String status, String refCode) {
+        User u = getUser(userId);
+        Listing l = getListing(listingId);
+        if (u == null || u.locked || l == null) return -1;
+        if (Constants.ROLE_ADMIN.equals(u.role)) return -1;          // Admin không đặt phòng
+        if (l.hidden || l.hostId == userId) return -1;                // chỗ ở bị ẩn / của chính mình
+        if (guests < 1 || guests > l.guestsMax) return -1;
+        if (checkIn == null || checkOut == null || checkIn.compareTo(DateUtil.addDays(0)) < 0) return -1;
+        if (DateUtil.nights(checkIn, checkOut) <= 0) return -1;
+        if (!isAvailable(listingId, checkIn, checkOut)) return -1;
+        if (hasOverlappingBooking(userId, checkIn, checkOut)) return -1;
         ContentValues v = new ContentValues();
         v.put("user_id", userId);
         v.put("listing_id", listingId);
@@ -684,6 +780,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // status = null -> lấy tất cả
     public ArrayList<Booking> getBookings(int userId, String status) {
+        completePastBookings(userId);
         String sql = "SELECT b.id, b.listing_id, l.name, b.check_in, b.check_out, " +
                 "b.guests, b.total, b.status, b.ref_code " +
                 "FROM Booking b JOIN Listing l ON l.id = b.listing_id WHERE b.user_id=?";
@@ -714,15 +811,35 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return list;
     }
 
-    public void updateBookingStatus(int bookingId, String status) {
+    // Huỷ đơn của chính khách này. Chỉ huỷ được đơn PAID chưa tới ngày nhận phòng.
+    // Trả về số tiền hoàn (theo chính sách) hoặc -1 nếu không huỷ được (sai chủ đơn, đã huỷ, đã qua ngày...).
+    public double cancelBooking(int userId, int bookingId) {
+        SQLiteDatabase w = getWritableDatabase();
+        Cursor c = w.rawQuery("SELECT total, check_in FROM Booking WHERE id=? AND user_id=? AND status='PAID'",
+                new String[]{String.valueOf(bookingId), String.valueOf(userId)});
+        double total = 0;
+        String checkIn = null;
+        if (c.moveToFirst()) {
+            total = c.getDouble(0);
+            checkIn = c.getString(1);
+        }
+        c.close();
+        if (checkIn == null) return -1;
+        int days = DateUtil.daysUntil(checkIn);
+        if (days < 0) return -1;
+        double refund = PricingUtil.refund(total, days);
         ContentValues v = new ContentValues();
-        v.put("status", status);
-        getWritableDatabase().update("Booking", v, "id=?",
-                new String[]{String.valueOf(bookingId)});
+        v.put("status", Constants.STATUS_CANCELLED);
+        v.put("refund", refund);
+        // Điều kiện status='PAID' trong câu lệnh: bấm huỷ 2 lần cũng chỉ huỷ 1 lần
+        int n = w.update("Booking", v, "id=? AND user_id=? AND status='PAID'",
+                new String[]{String.valueOf(bookingId), String.valueOf(userId)});
+        return n > 0 ? refund : -1;
     }
 
     // Khách có đơn đã hoàn tất ở chỗ này không? (điều kiện để được viết đánh giá)
     public boolean hasCompletedBooking(int userId, int listingId) {
+        completePastBookings(userId);
         Cursor c = getReadableDatabase().rawQuery(
                 "SELECT 1 FROM Booking WHERE user_id=? AND listing_id=? AND status='COMPLETED'",
                 new String[]{String.valueOf(userId), String.valueOf(listingId)});
@@ -732,17 +849,20 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // ===================== ĐÁNH GIÁ =====================
-    public void insertReview(int userId, int listingId, int rating, String content) {
+    // Trả về true nếu lưu được. DB tự kiểm tra: phải có đơn COMPLETED, chưa đánh giá, 1-5 sao, có nội dung.
+    public boolean insertReview(int userId, int listingId, int rating, String content) {
+        if (rating < 1 || rating > 5 || content == null || content.trim().isEmpty()) return false;
+        if (!hasCompletedBooking(userId, listingId) || hasReviewed(userId, listingId)) return false;
         ContentValues v = new ContentValues();
         v.put("user_id", userId);
         v.put("listing_id", listingId);
         v.put("rating", rating);
-        v.put("content", content);
+        v.put("content", content.trim());
         v.put("created_at", DateUtil.nowText());
         SQLiteDatabase w = getWritableDatabase();
-        w.insert("Review", null, v);
-
+        if (w.insert("Review", null, v) == -1) return false;
         recalcRating(w, listingId);
+        return true;
     }
 
     // Điểm của chỗ ở = trung bình các review thật (làm tròn 1 chữ số).
@@ -789,13 +909,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // Đơn đã trả phòng (check_out < hôm nay) thì tự chuyển PAID -> COMPLETED.
-    // Gọi mỗi lần mở tab Bookings. So sánh chuỗi "yyyy-MM-dd" được vì cùng định dạng.
+    // Áp dụng cho MỌI đơn (không chỉ của userId) để khách, chủ nhà và nút đánh giá luôn thấy cùng trạng thái.
+    // So sánh chuỗi "yyyy-MM-dd" được vì cùng định dạng.
     public void completePastBookings(int userId) {
         ContentValues v = new ContentValues();
-        v.put("status", "COMPLETED");
+        v.put("status", Constants.STATUS_COMPLETED);
         getWritableDatabase().update("Booking", v,
-                "user_id=? AND status='PAID' AND check_out < ?",
-                new String[]{String.valueOf(userId), DateUtil.addDays(0)});
+                "status='PAID' AND check_out < ?", new String[]{DateUtil.addDays(0)});
     }
 
     // ===================== HỒ SƠ =====================
@@ -1080,13 +1200,17 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return getWritableDatabase().insert("BlockedDate", null, v) != -1;
     }
 
-    public void removeBlockedDate(int blockedId) {
-        getWritableDatabase().delete("BlockedDate", "id=?", new String[]{String.valueOf(blockedId)});
+    // Chỉ xoá được lịch bận thuộc chỗ ở của chính chủ nhà này
+    public boolean removeBlockedDate(int hostId, int blockedId) {
+        return getWritableDatabase().delete("BlockedDate",
+                "id=? AND listing_id IN (SELECT id FROM Listing WHERE host_id=?)",
+                new String[]{String.valueOf(blockedId), String.valueOf(hostId)}) > 0;
     }
 
     // ===================== CHỦ NHÀ: ĐƠN, DOANH THU, ĐÁNH GIÁ =====================
     // Đơn đặt vào các chỗ ở của chủ nhà này
     public ArrayList<Booking> getBookingsForHost(int hostId) {
+        completePastBookings(hostId);
         Cursor c = getReadableDatabase().rawQuery(
                 "SELECT b.id, b.listing_id, l.name, b.check_in, b.check_out, b.guests, b.total, " +
                         "b.status, b.ref_code, u.name FROM Booking b " +
@@ -1112,13 +1236,17 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return list;
     }
 
-    // Doanh thu theo tháng nhận phòng (chỉ tính đơn PAID và COMPLETED, đơn huỷ không tính).
+    // Doanh thu theo tháng nhận phòng: đơn PAID, COMPLETED, cộng phần không hoàn của đơn đã huỷ.
     // Mỗi phần tử: {tháng "yyyy-MM", tổng tiền, số đơn}
     public ArrayList<String[]> getRevenueByMonth(int hostId) {
+        completePastBookings(hostId);
+        // Đơn huỷ: chủ nhà giữ phần không hoàn (tổng - hoàn). Đơn huỷ hoàn đủ thì = 0, không tính.
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT substr(b.check_in, 1, 7), SUM(b.total), COUNT(*) FROM Booking b " +
-                        "JOIN Listing l ON l.id = b.listing_id " +
-                        "WHERE l.host_id=? AND b.status IN ('PAID','COMPLETED') " +
+                "SELECT substr(b.check_in, 1, 7), " +
+                        "SUM(CASE WHEN b.status='CANCELLED' THEN b.total - b.refund ELSE b.total END), COUNT(*) " +
+                        "FROM Booking b JOIN Listing l ON l.id = b.listing_id " +
+                        "WHERE l.host_id=? AND (b.status IN ('PAID','COMPLETED') " +
+                        "OR (b.status='CANCELLED' AND b.total - b.refund > 0)) " +
                         "GROUP BY substr(b.check_in, 1, 7) ORDER BY 1 DESC",
                 new String[]{String.valueOf(hostId)});
         ArrayList<String[]> list = new ArrayList<>();

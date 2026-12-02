@@ -110,7 +110,7 @@ public class DetailActivity extends AppCompatActivity {
                 + listing.bedrooms + " phòng ngủ · " + listing.beds + " giường · " + listing.baths + " phòng tắm");
         ((TextView) findViewById(R.id.tvAmenities)).setText(ViText.amenities(listing.amenities));
         ((TextView) findViewById(R.id.tvDescription)).setText(listing.description);
-        ((TextView) findViewById(R.id.tvPolicy)).setText(PricingUtil.policyText());
+        ((TextView) findViewById(R.id.tvPolicy)).setText(getString(R.string.cancel_policy));
         ((TextView) findViewById(R.id.tvPrice)).setText(getString(R.string.detail_price_from, listing.price));
     }
 
@@ -195,7 +195,10 @@ public class DetailActivity extends AppCompatActivity {
                         Toast.makeText(this, getString(R.string.err_review_stars), Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    db.insertReview(userId, listing.id, stars, content);
+                    if (!db.insertReview(userId, listing.id, stars, content)) {
+                        Toast.makeText(this, getString(R.string.err_review_failed), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     Toast.makeText(this, getString(R.string.review_thanks), Toast.LENGTH_SHORT).show();
                     showReviews();   // vẽ lại danh sách, nút đánh giá tự ẩn
                 })

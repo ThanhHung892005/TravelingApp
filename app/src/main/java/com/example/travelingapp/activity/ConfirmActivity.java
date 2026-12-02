@@ -71,11 +71,25 @@ public class ConfirmActivity extends AppCompatActivity {
                 Toast.makeText(this, getString(R.string.err_overlap_other_booking), Toast.LENGTH_SHORT).show();
                 return;
             }
+            // Chủ nhà có thể vừa đổi giá trong lúc khách đang xem: báo và tính lại, không thu giá cũ
+            Listing fresh = db.getListing(listing.id);
+            if (fresh != null && fresh.price != listing.price) {
+                listing = fresh;
+                total = PricingUtil.total(listing.price, nights);
+                showSummary();
+                Toast.makeText(this, getString(R.string.err_price_changed), Toast.LENGTH_LONG).show();
+                return;
+            }
             String ref = makeRefCode();
-            db.insertBooking(userId, listing.id, checkIn, checkOut, guests,
+            // DB kiểm tra lại mọi quy tắc; trả -1 thì không báo thành công giả
+            long bookingId = db.insertBooking(userId, listing.id, checkIn, checkOut, guests,
                     total, Constants.STATUS_PAID, ref);
-            db.insertNotification(userId, "Đặt phòng thành công",
-                    listing.name + " (" + checkIn + " → " + checkOut + "), mã " + ref);
+            if (bookingId < 0) {
+                Toast.makeText(this, getString(R.string.err_booking_failed), Toast.LENGTH_LONG).show();
+                return;
+            }
+            db.insertNotification(userId, getString(R.string.notif_booked_title),
+                    getString(R.string.notif_booked_msg, listing.name, checkIn, checkOut, ref));
             // Báo cho chủ nhà biết có đơn mới (hiện ở tab Hộp thư của họ)
             if (listing.hostId > 0 && listing.hostId != userId) {
                 db.insertNotification(listing.hostId, getString(R.string.host_new_booking_title),
@@ -95,9 +109,8 @@ public class ConfirmActivity extends AppCompatActivity {
         String nightText = ViText.nights(nights);
         ((TextView) findViewById(R.id.tvTrip)).setText(getString(R.string.confirm_trip, checkIn, checkOut, nightText, guests));
         ((TextView) findViewById(R.id.tvPriceDetail)).setText(
-                "$" + listing.price + " x " + nightText + " = $" + (listing.price * nights)
-                        + "\nPhí thuyền kayak + đỗ xe: $" + Constants.EXTRA_FEES
-                        + "\nTổng cộng (USD): " + PricingUtil.money(total));
+                getString(R.string.confirm_price_detail, listing.price, nightText,
+                        listing.price * nights, Constants.EXTRA_FEES, PricingUtil.money(total)));
     }
 
     // Đếm ngược 10 phút giữ chỗ; hết giờ thì thoát màn này

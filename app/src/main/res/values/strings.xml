@@ -144,6 +144,16 @@
     <string name="profile_saved">Đã lưu hồ sơ</string>
     <string name="booking_in_progress">Đơn đang diễn ra, không thể huỷ</string>
     <string name="cancel_title">Huỷ đặt phòng?</string>
+    <string name="cancel_policy">Huỷ trước 3 ngày: hoàn 100%. Huỷ trước 1-2 ngày: hoàn 50%. Huỷ sát ngày: không hoàn.</string>
+    <string name="err_price_changed">Chủ nhà vừa đổi giá, tổng tiền đã được cập nhật. Vui lòng xem lại rồi đặt tiếp</string>
+    <string name="err_booking_failed">Không đặt được phòng. Ngày có thể đã có người đặt hoặc chỗ ở không còn khả dụng</string>
+    <string name="err_cancel_failed">Không huỷ được đơn này (đã huỷ hoặc đã qua ngày nhận phòng)</string>
+    <string name="err_review_failed">Không gửi được đánh giá. Bạn cần có đơn đã hoàn tất và chưa đánh giá chỗ ở này</string>
+    <string name="confirm_price_detail">$%1$d x %2$s = $%3$d\nPhí thuyền kayak + đỗ xe: $%4$d\nTổng cộng (USD): %5$s</string>
+    <string name="notif_booked_title">Đặt phòng thành công</string>
+    <string name="notif_booked_msg">%1$s (%2$s → %3$s), mã %4$s</string>
+    <string name="notif_cancel_title">Đã huỷ đặt phòng</string>
+    <string name="notif_cancel_msg">%1$s - hoàn %2$s</string>
     <string name="cancel_message">Số tiền được hoàn: %1$s\n%2$s</string>
     <string name="cancel_confirm">Huỷ phòng</string>
     <string name="cancel_keep">Giữ lại</string>

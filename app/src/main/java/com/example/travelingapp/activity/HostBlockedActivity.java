@@ -58,7 +58,7 @@ public class HostBlockedActivity extends AppCompatActivity {
                     .setTitle(R.string.blocked_remove_title)
                     .setMessage(getString(R.string.blocked_line, row[1], row[2]))
                     .setPositiveButton(R.string.btn_delete, (d, w) -> {
-                        db.removeBlockedDate(Integer.parseInt(row[0]));
+                        db.removeBlockedDate(hostId, Integer.parseInt(row[0]));
                         loadData();
                     })
                     .setNegativeButton(R.string.otp_cancel, null)

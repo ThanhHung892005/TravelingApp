@@ -118,15 +118,21 @@ public class BookingsFragment extends Fragment {
     }
 
     private void askCancel(Booking b) {
-        double refund = PricingUtil.refund(b.total, DateUtil.daysUntil(b.checkIn));
+        double expected = PricingUtil.refund(b.total, DateUtil.daysUntil(b.checkIn));
 
         new AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.cancel_title))
-                .setMessage(getString(R.string.cancel_message, PricingUtil.money(refund), PricingUtil.policyText()))
+                .setMessage(getString(R.string.cancel_message, PricingUtil.money(expected), getString(R.string.cancel_policy)))
                 .setPositiveButton(getString(R.string.cancel_confirm), (d, which) -> {
-                    db.updateBookingStatus(b.id, Constants.STATUS_CANCELLED);
-                    db.insertNotification(userId, "Đã huỷ đặt phòng",
-                            b.refCode + " - hoàn " + PricingUtil.money(refund));
+                    // DB tự kiểm tra: đúng chủ đơn, còn PAID, chưa qua ngày nhận phòng
+                    double refund = db.cancelBooking(userId, b.id);
+                    if (refund < 0) {
+                        Toast.makeText(requireContext(), getString(R.string.err_cancel_failed), Toast.LENGTH_SHORT).show();
+                        loadData();
+                        return;
+                    }
+                    db.insertNotification(userId, getString(R.string.notif_cancel_title),
+                            getString(R.string.notif_cancel_msg, b.refCode, PricingUtil.money(refund)));
                     Listing l = db.getListing(b.listingId);
                     if (l != null && l.hostId > 0) {
                         db.insertNotification(l.hostId, getString(R.string.host_cancel_title),

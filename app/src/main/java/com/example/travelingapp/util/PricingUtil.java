@@ -23,8 +23,4 @@ public class PricingUtil {
         if (amount == Math.floor(amount)) return "$" + (long) amount;
         return String.format(java.util.Locale.US, "$%.2f", amount);
     }
-
-    public static String policyText() {
-        return "Huỷ trước 3 ngày: hoàn 100%. Huỷ trước 1-2 ngày: hoàn 50%. Huỷ sát ngày: không hoàn.";
-    }
 }
