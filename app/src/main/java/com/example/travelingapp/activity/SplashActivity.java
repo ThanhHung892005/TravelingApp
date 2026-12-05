@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.travelingapp.R;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.User;
+import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.RoleUtil;
 import com.example.travelingapp.util.SessionManager;
 
@@ -20,6 +21,8 @@ public class SplashActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
+        Anim.pop(findViewById(R.id.imgLogo));
+        Anim.riseIn(findViewById(R.id.tvBrand), 4);
 
         final SessionManager session = new SessionManager(this);
 

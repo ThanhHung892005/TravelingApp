@@ -9,6 +9,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
+import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PricingUtil;
@@ -23,6 +24,9 @@ public class SuccessActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_success);
+        Anim.pop(findViewById(R.id.imgSuccess));
+        int[] rows = {R.id.tvRef, R.id.tvTime, R.id.tvMethod, R.id.tvAmount, R.id.btnReceipt, R.id.btnViewBooking};
+        for (int i = 0; i < rows.length; i++) Anim.riseIn(findViewById(rows[i]), i + 3);
 
         final String ref = getIntent().getStringExtra(Constants.EXTRA_REF);
         final double amount = getIntent().getDoubleExtra(Constants.EXTRA_AMOUNT, 0);

@@ -1,12 +1,14 @@
 package com.example.travelingapp.fragment;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -83,20 +85,74 @@ public class BookingsFragment extends Fragment {
 
     private void style(Button b, boolean selected) {
         b.setBackgroundResource(selected ? R.drawable.btn_solid : R.drawable.btn_outline);
-        b.setTextColor(0xFFFFFFFF);
+        b.setTextColor(selected ? 0xFFFFFFFF : b.getContext().getColor(R.color.tv_text));
     }
 
     private void loadData() {
         bookings = db.getBookings(userId, currentStatus);
-        ArrayList<String> lines = new ArrayList<>();
-        for (Booking b : bookings) {
-            lines.add(b.listingName + "\n" + b.checkIn + " → " + b.checkOut
-                    + "\n" + PricingUtil.money(b.total) + " · " + b.guests + " khách\nMã " + b.refCode);
+        lv.setAdapter(new BookingAdapter());
+        lv.scheduleLayoutAnimation();   // thẻ trượt vào lại khi đổi nhóm
+        tvEmpty.setVisibility(bookings.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    // Đổ từng đơn vào thẻ item_booking
+    private class BookingAdapter extends BaseAdapter {
+        @Override public int getCount() { return bookings.size(); }
+        @Override public Object getItem(int position) { return bookings.get(position); }
+        @Override public long getItemId(int position) { return bookings.get(position).id; }
+
+        @Override
+        public View getView(int position, View view, ViewGroup parent) {
+            if (view == null) {
+                view = getLayoutInflater().inflate(R.layout.item_booking, parent, false);
+            }
+            Booking b = bookings.get(position);
+
+            Listing l = db.getListing(b.listingId);
+            int image = l == null ? 0 : getResources().getIdentifier(l.image, "drawable",
+                    requireContext().getPackageName());
+            ((ImageView) view.findViewById(R.id.imgBooking)).setImageResource(image);
+
+            text(view, R.id.tvBookingName, b.listingName);
+            text(view, R.id.tvBookingDates, getString(R.string.booking_nights,
+                    shortDate(b.checkIn), shortDate(b.checkOut), DateUtil.nights(b.checkIn, b.checkOut)));
+            text(view, R.id.tvBookingGuests, getString(R.string.booking_guests, b.guests));
+            text(view, R.id.tvBookingRef, getString(R.string.booking_ref, b.refCode));
+            text(view, R.id.tvBookingTotal, PricingUtil.money(b.total));
+
+            // Huy hiệu trạng thái và dòng gợi ý thao tác
+            int label = R.string.booking_status_paid;
+            int color = 0xFF00838F;
+            int action = R.string.booking_tap_cancel;
+            if (b.status.equals(Constants.STATUS_COMPLETED)) {
+                label = R.string.booking_status_done;
+                color = 0xFF2E7D32;
+                action = R.string.booking_tap_review;
+            } else if (b.status.equals(Constants.STATUS_CANCELLED)) {
+                label = R.string.booking_status_cancelled;
+                color = 0xFFC62828;
+                action = 0;
+            }
+            TextView badge = view.findViewById(R.id.tvStatus);
+            badge.setText(label);
+            badge.setTextColor(color);
+            badge.setBackgroundTintList(ColorStateList.valueOf((color & 0x00FFFFFF) | 0x1F000000));
+
+            TextView hint = view.findViewById(R.id.tvBookingAction);
+            hint.setVisibility(action == 0 ? View.GONE : View.VISIBLE);
+            if (action != 0) hint.setText(action);
+            return view;
         }
-        // Dùng ArrayAdapter đơn giản (xem DemoListViewCoBan.pdf)
-        lv.setAdapter(new ArrayAdapter<>(requireContext(),
-                R.layout.item_text_card, lines));
-        tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
+
+        private void text(View root, int id, String value) {
+            ((TextView) root.findViewById(id)).setText(value);
+        }
+    }
+
+    // "2026-12-05" -> "05/12/2026"
+    private String shortDate(String date) {
+        String[] p = date.split("-");
+        return p.length == 3 ? p[2] + "/" + p[1] + "/" + p[0] : date;
     }
 
     private void onBookingClick(Booking b) {

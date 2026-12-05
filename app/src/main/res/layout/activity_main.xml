@@ -17,12 +17,10 @@
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginVertical="10dp"
-        app:cardBackgroundColor="#E63C1C5C"
-        app:cardCornerRadius="26dp"
+        app:cardBackgroundColor="@color/tv_nav"
+        app:cardCornerRadius="0dp"
         app:cardElevation="0dp"
-        app:strokeColor="#2EFFFFFF"
+        app:strokeColor="@color/tv_border"
         app:strokeWidth="1dp">
 
         <com.google.android.material.bottomnavigation.BottomNavigationView

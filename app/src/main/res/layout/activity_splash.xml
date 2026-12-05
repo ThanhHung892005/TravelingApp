@@ -15,9 +15,11 @@
             android:layout_width="96dp"
             android:layout_height="96dp"
             android:contentDescription="@string/logo_traveling"
+            android:id="@+id/imgLogo"
             android:src="@drawable/ic_logo" />
 
         <TextView
+            android:id="@+id/tvBrand"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"

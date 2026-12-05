@@ -176,6 +176,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="16dp"
             android:background="@drawable/btn_solid"
+        android:stateListAnimator="@animator/press"
             android:text="@string/btn_save"
             android:textColor="@android:color/white"
             app:backgroundTint="@null" />

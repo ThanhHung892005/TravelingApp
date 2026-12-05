@@ -22,8 +22,10 @@
         <!-- Các màn hình còn lại: phải khai báo, nếu không startActivity sẽ crash -->
         <activity android:name=".activity.LoginActivity" />
         <activity android:name=".activity.MainActivity" />
-        <activity android:name=".activity.SearchActivity" />
-        <activity android:name=".activity.FilterActivity" />
+        <activity android:name=".activity.SearchActivity"
+            android:theme="@style/Theme.TravelingApp.Sheet" />
+        <activity android:name=".activity.FilterActivity"
+            android:theme="@style/Theme.TravelingApp.Sheet" />
         <activity android:name=".activity.DetailActivity" />
         <activity android:name=".activity.ConfirmActivity" />
         <activity android:name=".activity.SuccessActivity" />

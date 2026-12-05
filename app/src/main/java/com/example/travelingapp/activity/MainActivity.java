@@ -61,6 +61,9 @@ public class MainActivity extends AppCompatActivity {
             public void onPageSelected(int position) {
                 bottomNav.getMenu().getItem(position).setChecked(true);
                 moveDot(position, true);
+                viewPager.setAlpha(0.3f);
+                viewPager.setTranslationY(24f);
+                viewPager.animate().alpha(1f).translationY(0f).setDuration(260).start();
             }
         });
         // Đặt chấm ngay khi thanh tab đã đo xong kích thước

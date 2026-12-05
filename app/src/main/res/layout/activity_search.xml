@@ -9,6 +9,7 @@
     <!-- Quầng sáng hoàng hôn ở góc trên, thở nhẹ (SearchActivity chạy animation) -->
     <View
         android:id="@+id/glowTop"
+        android:visibility="gone"
         android:layout_width="320dp"
         android:layout_height="320dp"
         android:layout_gravity="top|end"
@@ -234,6 +235,7 @@
                 android:layout_height="54dp"
                 android:layout_marginTop="26dp"
                 android:background="@drawable/btn_solid"
+        android:stateListAnimator="@animator/press"
                 android:text="@string/search"
                 android:textColor="@android:color/white"
                 app:backgroundTint="@null" />

@@ -32,6 +32,7 @@
         android:visibility="gone" />
 
     <ListView
+        android:layoutAnimation="@anim/list_rise"
         android:id="@+id/lvItems"
         android:layout_width="match_parent"
         android:layout_height="0dp"

@@ -113,6 +113,7 @@
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:background="@drawable/btn_solid"
+        android:stateListAnimator="@animator/press"
             android:text="@string/view_results"
             android:textColor="@android:color/white"
             app:backgroundTint="@null" />

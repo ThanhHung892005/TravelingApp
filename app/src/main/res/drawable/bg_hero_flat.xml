@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Nền hoàng hôn của phần đầu trang chủ; sóng phía dưới sẽ hoà vào màu nền -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="270" android:startColor="@color/tv_sunset_top"
-        android:centerColor="@color/tv_sunset_mid" android:endColor="@color/tv_sunset_low" />
-</shape>

@@ -30,13 +30,31 @@
         android:layout_marginTop="4dp"
         android:textColor="@color/tv_accent" />
 
-    <TextView
-        android:id="@+id/tvName"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:textColor="@color/tv_text"
-        android:textStyle="bold" />
+        android:background="@drawable/btn_outline"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/tvName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/tv_text"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/imgThumb"
+            android:layout_width="96dp"
+            android:layout_height="80dp"
+            android:layout_marginStart="12dp"
+            android:contentDescription="@string/vung"
+            android:scaleType="centerCrop" />
+    </LinearLayout>
 
     <TextView
         android:layout_width="wrap_content"
@@ -108,6 +126,7 @@
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:background="@drawable/btn_solid"
+        android:stateListAnimator="@animator/press"
         android:text="@string/book_now"
         android:textColor="@android:color/white"
         app:backgroundTint="@null" />

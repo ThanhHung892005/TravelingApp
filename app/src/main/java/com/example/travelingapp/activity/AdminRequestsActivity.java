@@ -94,7 +94,7 @@ public class AdminRequestsActivity extends AppCompatActivity {
 
     private void style(Button b, boolean selected) {
         b.setBackgroundResource(selected ? R.drawable.btn_solid : R.drawable.btn_outline);
-        b.setTextColor(0xFFFFFFFF);
+        b.setTextColor(selected ? 0xFFFFFFFF : b.getContext().getColor(R.color.tv_text));
     }
 
     // ----- Duyệt / từ chối đơn -----

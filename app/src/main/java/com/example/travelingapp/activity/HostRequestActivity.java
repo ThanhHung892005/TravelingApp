@@ -54,7 +54,6 @@ public class HostRequestActivity extends AppCompatActivity {
     private void showTerms() {
         TextView tv = new TextView(this);
         tv.setText(R.string.host_terms_body);
-        tv.setTextColor(0xFFFFFFFF);
         tv.setTextSize(14);
         tv.setPadding(48, 24, 48, 24);
         ScrollView sv = new ScrollView(this);

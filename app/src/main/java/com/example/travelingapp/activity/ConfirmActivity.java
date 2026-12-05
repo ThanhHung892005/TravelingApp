@@ -106,6 +106,8 @@ public class ConfirmActivity extends AppCompatActivity {
 
     private void showSummary() {
         ((TextView) findViewById(R.id.tvName)).setText(getString(R.string.confirm_name_price, listing.name, listing.price));
+        ((android.widget.ImageView) findViewById(R.id.imgThumb)).setImageResource(
+                getResources().getIdentifier(listing.image, "drawable", getPackageName()));
         String nightText = ViText.nights(nights);
         ((TextView) findViewById(R.id.tvTrip)).setText(getString(R.string.confirm_trip, checkIn, checkOut, nightText, guests));
         ((TextView) findViewById(R.id.tvPriceDetail)).setText(

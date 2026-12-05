@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bảng màu "Hoàng hôn": nền tím đậm, nhấn cam hồng và vàng (theo mẫu trang chủ số 1) -->
+<!-- Bảng màu theo thiết kế PDF: nền trắng, nhấn xanh ngọc -->
 <resources>
-    <color name="tv_primary">#E8466C</color>        <!-- hồng san hô: nút chính, chữ trắng đọc rõ -->
-    <color name="tv_primary_dark">#2B1745</color>
-    <color name="tv_primary_light">#40FFD36B</color> <!-- nền ô đang chọn (vàng trong suốt) -->
-    <color name="tv_accent">#FFD36B</color>          <!-- vàng: tab đang chọn, giá, điểm nhấn -->
-    <color name="tv_sunset_top">#FFB26B</color>
-    <color name="tv_sunset_mid">#FF6F8E</color>
-    <color name="tv_sunset_low">#A24FC4</color>
-    <color name="tv_bg">#2B1745</color>
-    <color name="tv_card">#3A2360</color>
-    <color name="tv_nav">#3C1C5C</color>
-    <color name="tv_text">#FFFFFF</color>
-    <color name="tv_hint">#BBA9D8</color>
-    <color name="tv_border">#4F3780</color>
-    <color name="tv_glass">#1FFFFFFF</color>         <!-- kính mờ: trắng trong suốt -->
-    <color name="tv_glass_line">#40FFFFFF</color>
+    <color name="tv_primary">#00BCD4</color>
+    <color name="tv_primary_dark">#007C8C</color>
+    <color name="tv_primary_light">#2600BCD4</color>
+    <color name="tv_accent">#00838F</color>
+    <color name="tv_header">#E8FCFE</color>
+    <color name="tv_bg">#FFFFFF</color>
+    <color name="tv_card">#FFFFFF</color>
+    <color name="tv_nav">#FFFFFF</color>
+    <color name="tv_text">#17181C</color>
+    <color name="tv_hint">#7C838D</color>
+    <color name="tv_border">#E3E6E9</color>
+    <color name="tv_glass">#FFFFFF</color>
+    <color name="tv_glass_line">#D6D9DD</color>
+    <color name="tv_soft">#F7F9FA</color>
+    <color name="tv_page">#F2F5F6</color>
 </resources>

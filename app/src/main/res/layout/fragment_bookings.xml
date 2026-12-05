@@ -28,6 +28,7 @@
             android:layout_weight="1"
             android:text="@string/upcoming"
             app:backgroundTint="@null"
+            android:stateListAnimator="@null"
             android:maxLines="1"
             android:textSize="12sp" />
 
@@ -39,6 +40,7 @@
             android:layout_marginHorizontal="8dp"
             android:text="@string/past"
             app:backgroundTint="@null"
+            android:stateListAnimator="@null"
             android:maxLines="1"
             android:textSize="12sp" />
 
@@ -49,6 +51,7 @@
             android:layout_weight="1"
             android:text="@string/cancelled"
             app:backgroundTint="@null"
+            android:stateListAnimator="@null"
             android:maxLines="1"
             android:textSize="12sp" />
     </LinearLayout>
@@ -64,6 +67,7 @@
         android:visibility="gone" />
 
     <ListView
+        android:layoutAnimation="@anim/list_rise"
         android:id="@+id/lvItems"
         android:layout_width="match_parent"
         android:layout_height="0dp"

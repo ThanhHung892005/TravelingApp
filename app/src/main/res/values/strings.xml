@@ -159,8 +159,6 @@
     <string name="cancel_confirm">Huỷ phòng</string>
     <string name="cancel_keep">Giữ lại</string>
     <string name="listing_rating">★ %1$s</string>
-    <string name="listing_info">%1$d phòng ngủ · %2$s</string>
-    <string name="listing_price">$%1$d/đêm</string>
 
     <!-- ===== Vai trò Chủ nhà / Admin ===== -->
     <string name="host_manage_btn">Quản lý chỗ ở của tôi</string>
@@ -307,4 +305,23 @@
     <string name="chip_europe">Châu Âu</string>
     <string name="featured">Nổi bật</string>
     <string name="weekend">Cuối tuần này</string>
+    <string name="booking_nights">%1$s → %2$s · %3$d đêm</string>
+    <string name="booking_guests">%1$d khách</string>
+    <string name="booking_ref">Mã %1$s</string>
+    <string name="booking_status_paid">Đã thanh toán</string>
+    <string name="booking_status_done">Hoàn tất</string>
+    <string name="booking_status_cancelled">Đã huỷ</string>
+    <string name="booking_tap_cancel">Chạm để huỷ đơn</string>
+    <string name="booking_tap_review">Chạm để xem và đánh giá</string>
+    <string name="inbox_empty">Chưa có thông báo nào</string>
+    <string name="search_title">Chuyến đi tiếp theo của bạn</string>
+    <string name="search_hint_sub">Bất cứ đâu · Chọn ngày · Số khách</string>
+    <string name="per_night">/ đêm</string>
+    <string name="view_room">Xem phòng</string>
+    <string name="listing_guests">👤 %1$d khách</string>
+    <string name="listing_bedrooms">🛏 %1$d phòng ngủ</string>
+    <string name="listing_location">📍 %1$s</string>
+    <string name="result_count">%1$d chỗ ở</string>
+    <string name="sort_title">Sắp xếp theo</string>
+    <string name="sort_button">⇅  %1$s  ▾</string>
 </resources>

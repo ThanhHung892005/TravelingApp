@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RatingBar;
@@ -20,6 +21,7 @@ import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.fragment.ImageSliderAdapter;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
+import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
@@ -59,6 +61,8 @@ public class DetailActivity extends AppCompatActivity {
         showListing();
         setupGallery();
         showReviews();
+        ViewGroup content = findViewById(R.id.detailContent);
+        for (int i = 0; i < 6; i++) Anim.riseIn(content.getChildAt(i), i);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
 
@@ -122,6 +126,11 @@ public class DetailActivity extends AppCompatActivity {
         final TextView tvCount = findViewById(R.id.tvImageCount);
 
         pager.setAdapter(new ImageSliderAdapter(this, names));
+        pager.setPageTransformer((page, position) -> {
+            float scale = 1f - 0.12f * Math.min(1f, Math.abs(position));
+            page.setScaleX(scale);
+            page.setScaleY(scale);
+        });
         tvCount.setText("1/" + names.length);
 
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {

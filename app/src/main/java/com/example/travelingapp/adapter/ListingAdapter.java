@@ -12,6 +12,7 @@ import android.widget.TextView;
 import com.example.travelingapp.R;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.Listing;
+import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
@@ -51,14 +52,20 @@ public class ListingAdapter extends BaseAdapter {
         ImageView img = convertView.findViewById(R.id.imgListing);
         TextView tvName = convertView.findViewById(R.id.tvName);
         TextView tvRating = convertView.findViewById(R.id.tvRating);
-        TextView tvInfo = convertView.findViewById(R.id.tvInfo);
+        TextView tvType = convertView.findViewById(R.id.tvType);
+        TextView tvLocation = convertView.findViewById(R.id.tvLocation);
+        TextView tvBedrooms = convertView.findViewById(R.id.tvBedrooms);
+        TextView tvGuests = convertView.findViewById(R.id.tvGuests);
         TextView tvPrice = convertView.findViewById(R.id.tvPrice);
         final ImageButton btnHeart = convertView.findViewById(R.id.btnHeart);
 
         tvName.setText(l.name);
         tvRating.setText(context.getString(R.string.listing_rating, String.valueOf(l.rating)));
-        tvInfo.setText(context.getString(R.string.listing_info, l.bedrooms, ViText.type(l.type)));
-        tvPrice.setText(context.getString(R.string.listing_price, l.price));
+        tvType.setText(ViText.type(l.type));
+        tvLocation.setText(context.getString(R.string.listing_location, ViText.location(l.location)));
+        tvBedrooms.setText(context.getString(R.string.listing_bedrooms, l.bedrooms));
+        tvGuests.setText(context.getString(R.string.listing_guests, l.guestsMax));
+        tvPrice.setText("$" + l.price);
 
         // Tìm ảnh trong drawable theo tên; không có thì dùng ảnh mặc định
         int resId = context.getResources().getIdentifier(l.image, "drawable", context.getPackageName());
@@ -69,6 +76,7 @@ public class ListingAdapter extends BaseAdapter {
         btnHeart.setOnClickListener(v -> {
             boolean nowFav = db.toggleFavorite(userId, l.id);
             setHeart(btnHeart, nowFav);
+            Anim.pop(btnHeart);
         });
         return convertView;
     }
