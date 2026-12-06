@@ -31,8 +31,9 @@ import java.util.Random;
 public class HostListingActivity extends AppCompatActivity {
 
     // Giá trị lưu trong DB giữ tiếng Anh (để lọc), chữ hiển thị là tiếng Việt qua ViText
-    private static final String[] REGIONS = {"Asia", "Europe", "USA"};
-    private static final String[] REGION_LABELS = {"Châu Á", "Châu Âu", "Mỹ"};
+    // Phần đuôi của location; Việt Nam lồng trong Châu Á nên lọc "Châu Á" vẫn thấy
+    private static final String[] REGIONS = {"Vietnam, Asia", "Asia", "Europe", "USA", "Africa"};
+    private static final String[] REGION_LABELS = {"Việt Nam", "Châu Á", "Châu Âu", "Mỹ", "Châu Phi"};
     private static final String[] CATEGORIES = {"Beach", "Mountain", "Camping"};
     private static final String[] TYPES = {"Entire place", "Private room", "Dormitory"};
     private static final String[] AMENITIES = {"Wifi", "Kitchen", "Pool", "Gym", "Outdoor space",
@@ -123,10 +124,17 @@ public class HostListingActivity extends AppCompatActivity {
     // location lưu dạng "Thành phố, Quốc gia, Khu vực" (khu vực là từ cuối để lọc "Where to?")
     private void fillForm(Listing l) {
         edName.setText(l.name);
-        int comma = l.location.lastIndexOf(", ");
-        String region = comma >= 0 ? l.location.substring(comma + 2) : "";
-        edCity.setText(comma >= 0 ? l.location.substring(0, comma) : l.location);
-        spRegion.setSelection(indexOf(REGIONS, region));
+        String city = l.location;
+        int region = 1;   // không khớp vùng nào thì để Châu Á
+        for (int i = 0; i < REGIONS.length; i++) {
+            if (l.location.endsWith(", " + REGIONS[i])) {
+                city = l.location.substring(0, l.location.length() - REGIONS[i].length() - 2);
+                region = i;
+                break;
+            }
+        }
+        edCity.setText(city);
+        spRegion.setSelection(region);
         spCategory.setSelection(indexOf(CATEGORIES, l.category));
         spType.setSelection(indexOf(TYPES, l.type));
         edPrice.setText(String.valueOf(l.price));

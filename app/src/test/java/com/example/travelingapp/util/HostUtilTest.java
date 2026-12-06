@@ -77,4 +77,15 @@ public class HostUtilTest {
         assertEquals("", HostUtil.monthOf("12-07"));
         assertEquals("", HostUtil.monthOf(null));
     }
+
+    @Test
+    public void stayLimits() {
+        String today = "2026-01-01";
+        assertTrue(HostUtil.isValidStay("2026-01-01", "2026-01-31", today));    // đúng 30 đêm
+        assertFalse(HostUtil.isValidStay("2026-01-01", "2026-02-01", today));   // 31 đêm
+        assertFalse(HostUtil.isValidStay("2025-12-31", "2026-01-02", today));   // quá khứ
+        assertFalse(HostUtil.isValidStay("2026-12-31", "2027-01-05", today));   // quá 1 năm
+        assertTrue(HostUtil.isValidBlock("2026-01-01", "2026-04-01", today));   // đúng 90 ngày
+        assertFalse(HostUtil.isValidBlock("2026-01-01", "2026-04-02", today));  // 91 ngày
+    }
 }

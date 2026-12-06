@@ -649,6 +649,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // ===================== CHỖ Ở =====================
+    // Điều kiện bỏ chỗ ở của chủ nhà đang bị khoá (không ai đón khách)
+    private static final String HOST_ACTIVE =
+            "(host_id IS NULL OR host_id NOT IN (SELECT id FROM User WHERE locked=1))";
+
     // Tìm kiếm + lọc + sắp xếp. Tham số nào rỗng/0 thì bỏ qua điều kiện đó.
     // amenities: chuỗi tiện nghi cần có, cách nhau dấu phẩy, ví dụ "Wifi,Pool" (rỗng = không lọc)
     // guests   : số khách; chỉ lấy chỗ ở chứa được ít nhất ngần này người (0 = không lọc)
@@ -657,7 +661,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                                           int maxPrice, String type, String amenities,
                                           int guests, String checkIn, String checkOut,
                                           String orderBy, String query) {
-        StringBuilder where = new StringBuilder("hidden=0");   // chỗ ở bị chủ nhà ẩn thì không hiện
+        StringBuilder where = new StringBuilder("hidden=0 AND " + HOST_ACTIVE);   // bỏ chỗ đã ẩn / chủ bị khoá
         ArrayList<String> args = new ArrayList<>();
 
         if (category != null && !category.isEmpty()) {
@@ -777,7 +781,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public ArrayList<Listing> getFavorites(int userId) {
         Cursor c = getReadableDatabase().rawQuery(
                 "SELECT l.* FROM Listing l JOIN Favorite f ON l.id = f.listing_id " +
-                        "WHERE f.user_id=? AND l.hidden=0", new String[]{String.valueOf(userId)});
+                        "WHERE f.user_id=? AND l.hidden=0 AND " + HOST_ACTIVE, new String[]{String.valueOf(userId)});
         return readListings(c);
     }
 
@@ -817,18 +821,24 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return overlap;
     }
 
+    // Chỗ ở còn nhận đặt: chưa bị ẩn và chủ nhà không bị khoá
+    public boolean isBookable(Listing l) {
+        if (l == null || l.hidden) return false;
+        User host = getUser(l.hostId);
+        return host == null || !host.locked;
+    }
+
     // Trả về id đơn mới, hoặc -1 nếu không hợp lệ. DB tự kiểm tra lại mọi quy tắc
     // (không chỉ dựa vào giao diện): tài khoản, chỗ ở, ngày, sức chứa, trùng ngày.
     public long insertBooking(int userId, int listingId, String checkIn, String checkOut,
-                              int guests, double total, String status, String refCode) {
+                              int guests, String refCode) {
         User u = getUser(userId);
         Listing l = getListing(listingId);
         if (u == null || u.locked || l == null) return -1;
         if (Constants.ROLE_ADMIN.equals(u.role)) return -1;          // Admin không đặt phòng
-        if (l.hidden || l.hostId == userId) return -1;                // chỗ ở bị ẩn / của chính mình
+        if (!isBookable(l) || l.hostId == userId) return -1;          // ẩn, chủ bị khoá, của chính mình
         if (guests < 1 || guests > l.guestsMax) return -1;
-        if (checkIn == null || checkOut == null || checkIn.compareTo(DateUtil.addDays(0)) < 0) return -1;
-        if (DateUtil.nights(checkIn, checkOut) <= 0) return -1;
+        if (!HostUtil.isValidStay(checkIn, checkOut, DateUtil.addDays(0))) return -1;
         if (!isAvailable(listingId, checkIn, checkOut)) return -1;
         if (hasOverlappingBooking(userId, checkIn, checkOut)) return -1;
         ContentValues v = new ContentValues();
@@ -837,8 +847,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         v.put("check_in", checkIn);
         v.put("check_out", checkOut);
         v.put("guests", guests);
-        v.put("total", total);
-        v.put("status", status);
+        // Giá và trạng thái do DB quyết định, không nhận từ màn hình
+        v.put("total", PricingUtil.total(l.price, DateUtil.nights(checkIn, checkOut)));
+        v.put("status", Constants.STATUS_PAID);
         v.put("ref_code", refCode);
         v.put("created_at", DateUtil.nowText());
         return getWritableDatabase().insert("Booking", null, v);
@@ -1169,11 +1180,38 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     // Khoá / mở khoá. Không bao giờ khoá được Admin.
+    // Khoá chủ nhà thì huỷ luôn các đơn sắp tới ở chỗ của họ, hoàn 100% (mở khoá không khôi phục đơn).
     public boolean setLocked(int userId, boolean locked) {
-        ContentValues v = new ContentValues();
-        v.put("locked", locked ? 1 : 0);
-        return getWritableDatabase().update("User", v, "id=? AND role<>'ADMIN'",
-                new String[]{String.valueOf(userId)}) > 0;
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            ContentValues v = new ContentValues();
+            v.put("locked", locked ? 1 : 0);
+            int n = w.update("User", v, "id=? AND role<>'ADMIN'", new String[]{String.valueOf(userId)});
+            if (n > 0 && locked) cancelUpcomingOfHost(w, userId);
+            w.setTransactionSuccessful();
+            return n > 0;
+        } finally {
+            w.endTransaction();
+        }
+    }
+
+    // Đơn PAID chưa qua ngày nhận phòng (kể cả nhận hôm nay). Khách đang ở thì giữ nguyên.
+    private void cancelUpcomingOfHost(SQLiteDatabase w, int hostId) {
+        Cursor c = w.rawQuery("SELECT b.id, b.user_id, b.total, b.ref_code, l.name FROM Booking b " +
+                        "JOIN Listing l ON l.id = b.listing_id " +
+                        "WHERE l.host_id=? AND b.status='PAID' AND b.check_in >= ?",
+                new String[]{String.valueOf(hostId), DateUtil.addDays(0)});
+        while (c.moveToNext()) {
+            ContentValues v = new ContentValues();
+            v.put("status", Constants.STATUS_CANCELLED);
+            v.put("refund", c.getDouble(2));   // lỗi không phải do khách nên hoàn đủ
+            w.update("Booking", v, "id=?", new String[]{String.valueOf(c.getInt(0))});
+            insertNotification(c.getInt(1), "Đơn đặt phòng đã bị huỷ",
+                    "Chủ nhà của \"" + c.getString(4) + "\" đã bị khoá. Đơn " + c.getString(3)
+                            + " được hoàn " + PricingUtil.money(c.getDouble(2)) + ".");
+        }
+        c.close();
     }
 
     // ===================== CHỦ NHÀ: CHỖ Ở =====================
@@ -1207,7 +1245,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                               int price, int bedrooms, int beds, int baths, int guestsMax,
                               String image, String desc, String amenities) {
         User u = getUser(hostId);
-        if (u == null || !Constants.ROLE_HOST.equals(u.role)) return -1;
+        if (u == null || u.locked || !Constants.ROLE_HOST.equals(u.role)) return -1;
         ContentValues v = listingValues(name, location, category, type, price, bedrooms, beds,
                 baths, guestsMax, desc, amenities);
         v.put("image", image);
@@ -1249,7 +1287,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Chặn khoảng ngày [from, to). Không chặn được nếu đã có khách đặt trong khoảng đó.
     public boolean addBlockedDate(int hostId, int listingId, String from, String to) {
-        if (!HostUtil.isValidRange(from, to)) return false;
+        if (!HostUtil.isValidBlock(from, to, DateUtil.addDays(0))) return false;
+        if (isBlocked(listingId, from, to)) return false;   // chồng lên lịch bận đã có
         Listing l = getListing(listingId);
         if (l == null || l.hostId != hostId) return false;
         Cursor c = getReadableDatabase().rawQuery(

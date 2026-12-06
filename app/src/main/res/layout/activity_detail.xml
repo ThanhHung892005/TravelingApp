@@ -118,6 +118,19 @@
         </LinearLayout>
     </ScrollView>
 
+    <!-- Ngày và số khách đang chọn, bấm để đổi -->
+    <TextView
+        android:id="@+id/tvTripDates"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_sort_button"
+        android:gravity="center"
+        android:stateListAnimator="@animator/press"
+        android:textColor="@color/tv_accent"
+        android:textStyle="bold" />
+
     <!-- Thanh dưới cùng cố định: giá + nút Book now -->
     <LinearLayout
         android:layout_width="match_parent"

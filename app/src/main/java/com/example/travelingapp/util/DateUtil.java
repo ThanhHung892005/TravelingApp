@@ -45,6 +45,12 @@ public class DateUtil {
         return nights(addDays(0), date);
     }
 
+    // "2026-12-07" -> "07/12/2026" để HIỂN THỊ (lưu và so sánh vẫn dùng yyyy-MM-dd)
+    public static String display(String date) {
+        if (date == null || !date.matches("\\d{4}-\\d{2}-\\d{2}")) return date;
+        return date.substring(8, 10) + "/" + date.substring(5, 7) + "/" + date.substring(0, 4);
+    }
+
     // Chuỗi thời gian hiện tại để lưu created_at
     public static String nowText() {
         return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());

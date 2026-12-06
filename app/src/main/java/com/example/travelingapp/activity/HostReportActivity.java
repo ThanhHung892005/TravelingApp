@@ -14,6 +14,7 @@ import com.example.travelingapp.model.Booking;
 import com.example.travelingapp.model.Review;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
+import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.ViText;
@@ -69,7 +70,7 @@ public class HostReportActivity extends AppCompatActivity {
             tvHeader.setText(R.string.report_bookings_title);
             for (Booking b : db.getBookingsForHost(hostId)) {
                 lines.add(getString(R.string.host_booking_line, b.listingName, b.guestName, b.guests,
-                        b.checkIn, b.checkOut, PricingUtil.money(b.total), ViText.bookingStatus(b.status)));
+                        DateUtil.display(b.checkIn), DateUtil.display(b.checkOut), PricingUtil.money(b.total), ViText.bookingStatus(b.status)));
             }
         }
         if (lines.isEmpty()) lines.add(getString(R.string.report_empty));

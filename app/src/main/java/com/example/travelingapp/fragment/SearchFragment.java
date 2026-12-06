@@ -184,7 +184,9 @@ public class SearchFragment extends Fragment {
     private void loadData() {
         paintTabs();
         ArrayList<Listing> result = db.getListings(category, location, maxPrice, type,
-                amenities, guests, checkIn, checkOut, orderBy, query);
+                amenities,
+                searched ? guests : 0, searched ? checkIn : "", searched ? checkOut : "",
+                orderBy, query);   // chưa chọn ngày/khách thì không lọc theo chúng
         tvNoResult.setVisibility(result.isEmpty() ? View.VISIBLE : View.GONE);
         paintSearchBar();
         btnSort.setText(getString(R.string.sort_button, sortLabels[sortIndex]));

@@ -82,8 +82,7 @@ public class ConfirmActivity extends AppCompatActivity {
             }
             String ref = makeRefCode();
             // DB kiểm tra lại mọi quy tắc; trả -1 thì không báo thành công giả
-            long bookingId = db.insertBooking(userId, listing.id, checkIn, checkOut, guests,
-                    total, Constants.STATUS_PAID, ref);
+            long bookingId = db.insertBooking(userId, listing.id, checkIn, checkOut, guests, ref);
             if (bookingId < 0) {
                 Toast.makeText(this, getString(R.string.err_booking_failed), Toast.LENGTH_LONG).show();
                 return;
@@ -109,7 +108,7 @@ public class ConfirmActivity extends AppCompatActivity {
         ((android.widget.ImageView) findViewById(R.id.imgThumb)).setImageResource(
                 getResources().getIdentifier(listing.image, "drawable", getPackageName()));
         String nightText = ViText.nights(nights);
-        ((TextView) findViewById(R.id.tvTrip)).setText(getString(R.string.confirm_trip, checkIn, checkOut, nightText, guests));
+        ((TextView) findViewById(R.id.tvTrip)).setText(getString(R.string.confirm_trip, DateUtil.display(checkIn), DateUtil.display(checkOut), nightText, guests));
         ((TextView) findViewById(R.id.tvPriceDetail)).setText(
                 getString(R.string.confirm_price_detail, listing.price, nightText,
                         listing.price * nights, Constants.EXTRA_FEES, PricingUtil.money(total)));

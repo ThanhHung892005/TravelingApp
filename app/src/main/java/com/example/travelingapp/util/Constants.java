@@ -41,6 +41,11 @@ public class Constants {
     public static final String REPORT_REVENUE  = "revenue";
     public static final String REPORT_REVIEWS  = "reviews";
 
+    // Giới hạn đặt phòng và lịch bận
+    public static final int MAX_NIGHTS       = 30;    // một đơn tối đa 30 đêm
+    public static final int MAX_DAYS_AHEAD   = 365;   // chỉ nhận ngày trong vòng 1 năm tới
+    public static final int MAX_BLOCK_DAYS   = 90;    // một lần chặn lịch tối đa 90 ngày
+
     // Phí phụ cố định (theo thiết kế: Kayak fee + Street parking fee)
     public static final int EXTRA_FEES = 10;
 

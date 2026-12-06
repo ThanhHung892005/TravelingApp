@@ -34,6 +34,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.travelingapp.R;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.HostUtil;
 import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
@@ -133,6 +134,15 @@ public class SearchActivity extends AppCompatActivity {
         showRecent();
         refresh();
         playIntro();
+
+        // Mở từ trang chi tiết / thanh toán: chỉ đổi ngày và số khách, ẩn phần chọn nơi
+        if (getIntent().hasExtra(Constants.EXTRA_CHECK_IN)) {
+            edQuery.setVisibility(View.GONE);
+            boxRecent.setVisibility(View.GONE);
+            gridRegion.setVisibility(View.GONE);
+            ((TextView) findViewById(R.id.tvTitle)).setText(R.string.change_trip_title);
+            btnSearch.setText(R.string.btn_apply);
+        }
     }
 
     private void doSearch() {
@@ -142,6 +152,11 @@ public class SearchActivity extends AppCompatActivity {
         }
         if (DateUtil.nights(checkIn, checkOut) <= 0) {
             Toast.makeText(this, getString(R.string.err_checkout_after), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!HostUtil.isValidStay(checkIn, checkOut, DateUtil.addDays(0))) {
+            Toast.makeText(this, getString(R.string.err_stay_limit,
+                    Constants.MAX_NIGHTS, Constants.MAX_DAYS_AHEAD), Toast.LENGTH_LONG).show();
             return;
         }
         String query = edQuery.getText().toString().trim();

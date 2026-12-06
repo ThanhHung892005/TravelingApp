@@ -217,6 +217,7 @@
     <string name="admin_unlock_title">Mở khoá tài khoản?</string>
     <string name="admin_lock_msg">%1$s sẽ không thể đăng nhập cho tới khi được mở khoá.</string>
     <string name="admin_unlock_msg">%1$s sẽ đăng nhập lại được.</string>
+    <string name="admin_lock_host_msg">%1$s sẽ không thể đăng nhập cho tới khi được mở khoá. Mọi đơn sắp tới ở chỗ ở của người này sẽ bị huỷ, hoàn 100%% cho khách, và không khôi phục được.</string>
     <string name="btn_lock">Khoá</string>
     <string name="btn_unlock">Mở khoá</string>
 
@@ -268,7 +269,7 @@
     <string name="blocked_line">%1$s → %2$s</string>
     <string name="blocked_pick_from">Chọn ngày bắt đầu bận</string>
     <string name="blocked_pick_to">Chọn ngày kết thúc (khách trả phòng)</string>
-    <string name="blocked_conflict">Không thêm được: đã có khách đặt hoặc ngày không hợp lệ</string>
+    <string name="blocked_conflict">Không chặn được: trùng đơn hoặc lịch bận đã có, ngày đã qua, quá 90 ngày hoặc quá 1 năm tới</string>
     <string name="blocked_added">Đã thêm lịch bận</string>
     <string name="blocked_remove_title">Xoá lịch bận này?</string>
 
@@ -324,4 +325,8 @@
     <string name="result_count">%1$d chỗ ở</string>
     <string name="sort_title">Sắp xếp theo</string>
     <string name="sort_button">⇅  %1$s  ▾</string>
+    <string name="detail_trip">%1$s → %2$s · %3$d khách  ·  Đổi ▾</string>
+    <string name="err_stay_limit">Tối đa %1$d đêm một đơn và trong vòng %2$d ngày tới</string>
+    <string name="change_trip_title">Đổi ngày và số khách</string>
+    <string name="btn_apply">Áp dụng</string>
 </resources>

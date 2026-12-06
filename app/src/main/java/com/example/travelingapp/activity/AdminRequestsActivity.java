@@ -148,7 +148,9 @@ public class AdminRequestsActivity extends AppCompatActivity {
         final boolean willLock = !u.locked;
         new AlertDialog.Builder(this)
                 .setTitle(willLock ? R.string.admin_lock_title : R.string.admin_unlock_title)
-                .setMessage(getString(willLock ? R.string.admin_lock_msg : R.string.admin_unlock_msg, u.email))
+                .setMessage(getString(!willLock ? R.string.admin_unlock_msg
+                        : Constants.ROLE_HOST.equals(u.role) ? R.string.admin_lock_host_msg
+                        : R.string.admin_lock_msg, u.email))
                 .setPositiveButton(willLock ? R.string.btn_lock : R.string.btn_unlock, (d, w) -> {
                     db.setLocked(u.id, willLock);
                     loadData();

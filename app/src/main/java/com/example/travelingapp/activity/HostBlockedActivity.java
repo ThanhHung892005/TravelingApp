@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.travelingapp.R;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.util.Constants;
+import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
 
 import java.util.ArrayList;
@@ -56,7 +57,7 @@ public class HostBlockedActivity extends AppCompatActivity {
             final String[] row = blocked.get(position);
             new AlertDialog.Builder(this)
                     .setTitle(R.string.blocked_remove_title)
-                    .setMessage(getString(R.string.blocked_line, row[1], row[2]))
+                    .setMessage(getString(R.string.blocked_line, DateUtil.display(row[1]), DateUtil.display(row[2])))
                     .setPositiveButton(R.string.btn_delete, (d, w) -> {
                         db.removeBlockedDate(hostId, Integer.parseInt(row[0]));
                         loadData();
@@ -70,7 +71,7 @@ public class HostBlockedActivity extends AppCompatActivity {
     private void loadData() {
         blocked = db.getBlockedDates(listingId);
         ArrayList<String> lines = new ArrayList<>();
-        for (String[] row : blocked) lines.add(getString(R.string.blocked_line, row[1], row[2]));
+        for (String[] row : blocked) lines.add(getString(R.string.blocked_line, DateUtil.display(row[1]), DateUtil.display(row[2])));
         lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
         tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
     }

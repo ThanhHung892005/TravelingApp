@@ -3,6 +3,7 @@ package com.example.travelingapp.util;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import static org.junit.Assert.assertNull;
 import org.junit.Test;
 
 // Kiểm tra hàm ngày: đếm đêm, đếm ngày tới ngày nhận phòng, định dạng yyyy-MM-dd.
@@ -43,5 +44,12 @@ public class DateUtilTest {
         assertTrue(homNay.matches("\\d{4}-\\d{2}-\\d{2}"));
         // Cùng định dạng nên so sánh chuỗi = so sánh thời gian
         assertTrue(DateUtil.addDays(1).compareTo(homNay) > 0);
+    }
+
+    @Test
+    public void displayFormat() {
+        assertEquals("07/12/2026", DateUtil.display("2026-12-07"));
+        assertEquals("abc", DateUtil.display("abc"));
+        assertNull(DateUtil.display(null));
     }
 }

@@ -51,6 +51,21 @@ public class HostUtil {
         return from != null && to != null && !from.isEmpty() && from.compareTo(to) < 0;
     }
 
+    // Kỳ ở hợp lệ: không ở quá khứ, 1..30 đêm, trả phòng trong vòng 1 năm ("today" truyền vào để test)
+    public static boolean isValidStay(String checkIn, String checkOut, String today) {
+        if (!isValidRange(checkIn, checkOut) || checkIn.compareTo(today) < 0) return false;
+        int nights = DateUtil.nights(checkIn, checkOut);
+        return nights >= 1 && nights <= Constants.MAX_NIGHTS
+                && DateUtil.nights(today, checkOut) <= Constants.MAX_DAYS_AHEAD;
+    }
+
+    // Lịch bận hợp lệ: như trên nhưng tối đa 90 ngày một lần
+    public static boolean isValidBlock(String from, String to, String today) {
+        if (!isValidRange(from, to) || from.compareTo(today) < 0) return false;
+        return DateUtil.nights(from, to) <= Constants.MAX_BLOCK_DAYS
+                && DateUtil.nights(today, to) <= Constants.MAX_DAYS_AHEAD;
+    }
+
     // "2025-03-15" -> "2025-03" (gom doanh thu theo tháng)
     public static String monthOf(String date) {
         return date != null && date.length() >= 7 ? date.substring(0, 7) : "";

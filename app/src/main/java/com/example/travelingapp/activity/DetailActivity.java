@@ -35,6 +35,8 @@ public class DetailActivity extends AppCompatActivity {
     private DatabaseHelper db;
     private Listing listing;
     private int userId;
+    private String checkIn, checkOut;   // đổi được ngay tại màn này
+    private int guests;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,9 +48,9 @@ public class DetailActivity extends AppCompatActivity {
 
         // Nhận dữ liệu từ màn trước
         int listingId = getIntent().getIntExtra(Constants.EXTRA_LISTING_ID, -1);
-        final String checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
-        final String checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
-        final int guests = getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1);
+        checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
+        checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
+        guests = getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1);
 
         listing = db.getListing(listingId);
         if (listing == null) {
@@ -66,6 +68,16 @@ public class DetailActivity extends AppCompatActivity {
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
 
+        // Đổi ngày / số khách: mở SearchActivity (điền sẵn) rồi nhận kết quả
+        showTrip();
+        findViewById(R.id.tvTripDates).setOnClickListener(v -> {
+            Intent i = new Intent(this, SearchActivity.class);
+            i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
+            i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
+            i.putExtra(Constants.EXTRA_GUESTS, guests);
+            startActivityForResult(i, Constants.REQ_SEARCH);
+        });
+
         // "View map": mở Google Maps ngoài app (đơn giản nhất). Muốn dùng WebView xem DemoWebView.docx
         findViewById(R.id.btnViewMap).setOnClickListener(v -> {
             Uri uri = Uri.parse("geo:0,0?q=" + Uri.encode(ViText.location(listing.location)));
@@ -81,7 +93,7 @@ public class DetailActivity extends AppCompatActivity {
                 Toast.makeText(this, getString(R.string.err_own_listing), Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (listing.hidden) {   // chủ nhà đã ẩn: khách cũ mở lại từ đơn đã qua cũng không đặt được
+            if (!db.isBookable(listing)) {   // đã ẩn hoặc chủ bị khoá: mở từ đơn cũ cũng không đặt được
                 Toast.makeText(this, getString(R.string.err_listing_hidden), Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -105,6 +117,26 @@ public class DetailActivity extends AppCompatActivity {
             i.putExtra(Constants.EXTRA_GUESTS, guests);
             startActivity(i);
         });
+    }
+
+    // "Ngày 07/12 → 08/12 · 2 khách"
+    private void showTrip() {
+        ((TextView) findViewById(R.id.tvTripDates)).setText(getString(R.string.detail_trip,
+                shortDate(checkIn), shortDate(checkOut), guests));
+    }
+
+    private String shortDate(String date) {
+        return date.substring(8, 10) + "/" + date.substring(5, 7);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != Constants.REQ_SEARCH || resultCode != RESULT_OK || data == null) return;
+        checkIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
+        checkOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);
+        guests = data.getIntExtra(Constants.EXTRA_GUESTS, guests);
+        showTrip();
     }
 
     private void showListing() {
@@ -190,28 +222,33 @@ public class DetailActivity extends AppCompatActivity {
         final RatingBar rbStars = dialogView.findViewById(R.id.rbStars);
         final EditText edReview = dialogView.findViewById(R.id.edReview);
 
-        new AlertDialog.Builder(this)
+        final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.review_title, listing.name))
                 .setView(dialogView)
-                .setPositiveButton(getString(R.string.btn_send), (d, which) -> {
-                    String content = edReview.getText().toString().trim();
-                    if (content.isEmpty()) {
-                        Toast.makeText(this, getString(R.string.err_review_empty), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    int stars = (int) rbStars.getRating();
-                    if (stars < 1) {
-                        Toast.makeText(this, getString(R.string.err_review_stars), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (!db.insertReview(userId, listing.id, stars, content)) {
-                        Toast.makeText(this, getString(R.string.err_review_failed), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    Toast.makeText(this, getString(R.string.review_thanks), Toast.LENGTH_SHORT).show();
-                    showReviews();   // vẽ lại danh sách, nút đánh giá tự ẩn
-                })
+                .setPositiveButton(getString(R.string.btn_send), null)   // gán sự kiện sau show()
                 .setNegativeButton(getString(R.string.btn_cancel), null)
-                .show();
+                .create();
+        dialog.show();
+
+        // Gán click SAU show() để thiếu nội dung/sao thì hộp thoại không đóng, giữ chữ đã gõ
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String content = edReview.getText().toString().trim();
+            if (content.isEmpty()) {
+                edReview.setError(getString(R.string.err_review_empty));
+                return;
+            }
+            int stars = (int) rbStars.getRating();
+            if (stars < 1) {
+                Toast.makeText(this, getString(R.string.err_review_stars), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!db.insertReview(userId, listing.id, stars, content)) {
+                Toast.makeText(this, getString(R.string.err_review_failed), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            dialog.dismiss();
+            Toast.makeText(this, getString(R.string.review_thanks), Toast.LENGTH_SHORT).show();
+            showReviews();   // vẽ lại danh sách, nút đánh giá tự ẩn
+        });
     }
 }
