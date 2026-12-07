@@ -1,52 +1,51 @@
 package com.example.travelingapp.util;
 
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
-// Các hàm xử lý ngày. Ngày luôn lưu dạng "yyyy-MM-dd" để so sánh chuỗi được.
 public class DateUtil {
+    private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.US);
+    private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+    private static final DateTimeFormatter FULL_DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
 
-    private static final SimpleDateFormat FORMAT =
-            new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-
-    // Ngày hôm nay + offset ngày, ví dụ addDays(1) = ngày mai
     public static String addDays(int offset) {
-        Calendar c = Calendar.getInstance();
-        c.add(Calendar.DAY_OF_YEAR, offset);
-        return FORMAT.format(c.getTime());
+        return LocalDate.now().plusDays(offset).toString();
     }
 
-    // Format riêng để ĐẾM NGÀY: dùng múi giờ UTC (không có giờ mùa hè) nên mỗi ngày đúng 24 giờ.
-    // Nếu dùng múi giờ máy, ngày chuyển giờ mùa hè chỉ có 23 giờ -> bị tính thiếu 1 đêm.
-    private static final SimpleDateFormat UTC_FORMAT = createUtcFormat();
-
-    private static SimpleDateFormat createUtcFormat() {
-        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-        return f;
-    }
-
-    // Số đêm giữa 2 ngày (check-out - check-in). Sai định dạng thì trả 0.
     public static int nights(String checkIn, String checkOut) {
+        if (checkIn == null || checkOut == null) return 0;
         try {
-            Date a = UTC_FORMAT.parse(checkIn);
-            Date b = UTC_FORMAT.parse(checkOut);
-            long diff = b.getTime() - a.getTime();
-            return (int) (diff / (24L * 60 * 60 * 1000));
-        } catch (Exception e) {
+            long days = ChronoUnit.DAYS.between(LocalDate.parse(checkIn), LocalDate.parse(checkOut));
+            return days < Integer.MIN_VALUE || days > Integer.MAX_VALUE ? 0 : (int) days;
+        } catch (DateTimeParseException error) {
             return 0;
         }
     }
 
-    // Số ngày từ hôm nay đến ngày nhận phòng (dùng tính hoàn tiền khi huỷ)
     public static int daysUntil(String date) {
         return nights(addDays(0), date);
     }
 
-    // Chuỗi thời gian hiện tại để lưu created_at
     public static String nowText() {
-        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+        return LocalDateTime.now().format(TIMESTAMP);
+    }
+
+    public static String stayDates(String checkIn, String checkOut) {
+        if (checkIn == null || checkOut == null) return "Dates unavailable";
+        try {
+            LocalDate from = LocalDate.parse(checkIn);
+            LocalDate to = LocalDate.parse(checkOut);
+            if (from.getYear() == to.getYear() && from.getMonth() == to.getMonth()) {
+                return from.getDayOfMonth() + "–" + to.format(FULL_DATE);
+            }
+            DateTimeFormatter start = from.getYear() == to.getYear() ? SHORT_DATE : FULL_DATE;
+            return from.format(start) + " – " + to.format(FULL_DATE);
+        } catch (DateTimeParseException error) {
+            return "Dates unavailable";
+        }
     }
 }

@@ -1,202 +1,224 @@
 package com.example.travelingapp.fragment;
 
-import android.content.Intent;
-import android.content.res.ColorStateList;
+import android.content.Context;
+import android.database.sqlite.SQLiteException;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.BaseAdapter;
-import android.widget.Button;
 import android.widget.ImageView;
-import android.widget.ListView;
-import android.widget.TextView;
-import android.widget.Toast;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
-import com.example.travelingapp.R;
-import com.example.travelingapp.activity.DetailActivity;
+import com.example.travelingapp.activity.BookingDetailsActivity;
+import com.example.travelingapp.activity.MainActivity;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.Booking;
-import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Constants;
-import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.view.SpecScreen;
+import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-// Tab Bookings: 3 nhóm Upcoming (PAID) / Past (COMPLETED) / Cancelled (CANCELLED).
-//  - Bấm đơn Upcoming  -> hỏi huỷ, hiện số tiền hoàn
-//  - Bấm đơn Past      -> mở chi tiết chỗ ở để viết đánh giá
 public class BookingsFragment extends Fragment {
+    private static final int PAGE_SIZE = 12;
+    private String status = Constants.STATUS_PAID;
+    private final ArrayList<Booking> bookings = new ArrayList<>();
+    private SpecScreen screen;
+    private LinearLayout cards;
+    private ExecutorService reader;
+    private int revision;
+    private boolean loading;
+    private boolean more;
+    private int restoredScroll;
+    private int requestedCount = PAGE_SIZE;
 
-    private DatabaseHelper db;
-    private int userId;
-    private ListView lv;
-    private TextView tvEmpty;
-    private Button btnUpcoming, btnPast, btnCancelled;
-
-    private String currentStatus = Constants.STATUS_PAID;   // nhóm đang xem
-    private ArrayList<Booking> bookings = new ArrayList<>();
-
-    @Nullable
-    @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_bookings, container, false);
-
-        db = new DatabaseHelper(requireContext());
-        userId = new SessionManager(requireContext()).getUserId();
-
-        lv = view.findViewById(R.id.lvItems);
-        tvEmpty = view.findViewById(R.id.tvEmpty);
-        btnUpcoming = view.findViewById(R.id.btnUpcoming);
-        btnPast = view.findViewById(R.id.btnPast);
-        btnCancelled = view.findViewById(R.id.btnCancelled);
-
-        btnUpcoming.setOnClickListener(v -> selectTab(Constants.STATUS_PAID));
-        btnPast.setOnClickListener(v -> selectTab(Constants.STATUS_COMPLETED));
-        btnCancelled.setOnClickListener(v -> selectTab(Constants.STATUS_CANCELLED));
-
-        lv.setOnItemClickListener((parent, v, position, id) -> onBookingClick(bookings.get(position)));
-        return view;
+    @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
+            @Nullable ViewGroup parent, @Nullable Bundle state) {
+        if (state != null) {
+            status = state.getString("tab", Constants.STATUS_PAID);
+            requestedCount = state.getInt("count", PAGE_SIZE);
+            restoredScroll = state.getInt("scroll");
+        }
+        Context context = requireContext();
+        screen = new SpecScreen(context, "", null, new RefreshScroll(context));
+        reader = Executors.newSingleThreadExecutor();
+        return screen.root;
     }
 
-    @Override
-    public void onResume() {
+    @Override public void onResume() {
         super.onResume();
-        db.completePastBookings(userId);   // đơn đã qua ngày trả phòng -> COMPLETED
-        selectTab(currentStatus);
+        int scrollY = restoredScroll == 0 ? screen.scroll.getScrollY() : restoredScroll;
+        restoredScroll = 0;
+        refresh(scrollY);
     }
 
-    // Đổi nhóm đang xem: tô đậm nút được chọn rồi nạp lại danh sách
-    private void selectTab(String status) {
-        currentStatus = status;
-        style(btnUpcoming, status.equals(Constants.STATUS_PAID));
-        style(btnPast, status.equals(Constants.STATUS_COMPLETED));
-        style(btnCancelled, status.equals(Constants.STATUS_CANCELLED));
-        loadData();
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        state.putString("tab", status);
+        state.putInt("count", requestedCount);
+        state.putInt("scroll", screen == null ? restoredScroll : screen.scroll.getScrollY());
+        super.onSaveInstanceState(state);
     }
 
-    private void style(Button b, boolean selected) {
-        b.setBackgroundResource(selected ? R.drawable.btn_solid : R.drawable.btn_outline);
-        b.setTextColor(selected ? 0xFFFFFFFF : b.getContext().getColor(R.color.tv_text));
+    @Override public void onDestroyView() {
+        restoredScroll = screen.scroll.getScrollY();
+        revision++;
+        reader.shutdownNow();
+        screen = null;
+        cards = null;
+        super.onDestroyView();
     }
 
-    private void loadData() {
-        bookings = db.getBookings(userId, currentStatus);
-        lv.setAdapter(new BookingAdapter());
-        lv.scheduleLayoutAnimation();   // thẻ trượt vào lại khi đổi nhóm
-        tvEmpty.setVisibility(bookings.isEmpty() ? View.VISIBLE : View.GONE);
+    private void refresh(int scrollY) {
+        bookings.clear();
+        screen.body.removeAllViews();
+        screen.heading("Your trips");
+        LinearLayout tabs = new LinearLayout(requireContext());
+        addTab(tabs, "Upcoming", Constants.STATUS_PAID);
+        addTab(tabs, "Past", Constants.STATUS_COMPLETED);
+        addTab(tabs, "Cancelled", Constants.STATUS_CANCELLED);
+        screen.body.addView(tabs, -1, -2);
+        screen.body.addView(screen.button("Refresh bookings", () -> refresh(screen.scroll.getScrollY()), false));
+        cards = screen.column();
+        screen.body.addView(cards, -1, -2);
+        load(scrollY);
     }
 
-    // Đổ từng đơn vào thẻ item_booking
-    private class BookingAdapter extends BaseAdapter {
-        @Override public int getCount() { return bookings.size(); }
-        @Override public Object getItem(int position) { return bookings.get(position); }
-        @Override public long getItemId(int position) { return bookings.get(position).id; }
-
-        @Override
-        public View getView(int position, View view, ViewGroup parent) {
-            if (view == null) {
-                view = getLayoutInflater().inflate(R.layout.item_booking, parent, false);
+    private void load(int scrollY) {
+        int request = ++revision;
+        Context context = requireContext().getApplicationContext();
+        int user = new SessionManager(context).getUserId();
+        String tab = status;
+        int offset = bookings.size();
+        int limit = requestedCount;
+        loading = true;
+        render(null);
+        SpecScreen activeScreen = screen;
+        reader.execute(() -> {
+            ArrayList<Booking> loaded = new ArrayList<>();
+            boolean hasMore = false;
+            boolean failed = false;
+            try (DatabaseHelper db = new DatabaseHelper(context)) {
+                while (offset + loaded.size() < limit) {
+                    ArrayList<Booking> page = db.getBookingsPage(user, tab, offset + loaded.size(), PAGE_SIZE + 1);
+                    hasMore = page.size() > PAGE_SIZE;
+                    loaded.addAll(hasMore ? page.subList(0, PAGE_SIZE) : page);
+                    if (!hasMore) break;
+                }
+            } catch (SQLiteException error) {
+                failed = true;
             }
-            Booking b = bookings.get(position);
+            boolean next = hasMore;
+            String failure = failed ? "Bookings could not be loaded." : null;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (screen != activeScreen || request != revision) return;
+                if (user != new SessionManager(context).getUserId()) {
+                    refresh(0);
+                    return;
+                }
+                loading = false;
+                bookings.addAll(loaded);
+                more = next;
+                render(failure);
+                activeScreen.scroll.post(() -> activeScreen.scroll.scrollTo(0, scrollY));
+            });
+        });
+    }
 
-            Listing l = db.getListing(b.listingId);
-            int image = l == null ? 0 : getResources().getIdentifier(l.image, "drawable",
-                    requireContext().getPackageName());
-            ((ImageView) view.findViewById(R.id.imgBooking)).setImageResource(image);
-
-            text(view, R.id.tvBookingName, b.listingName);
-            text(view, R.id.tvBookingDates, getString(R.string.booking_nights,
-                    shortDate(b.checkIn), shortDate(b.checkOut), DateUtil.nights(b.checkIn, b.checkOut)));
-            text(view, R.id.tvBookingGuests, getString(R.string.booking_guests, b.guests));
-            text(view, R.id.tvBookingRef, getString(R.string.booking_ref, b.refCode));
-            text(view, R.id.tvBookingTotal, PricingUtil.money(b.total));
-
-            // Huy hiệu trạng thái và dòng gợi ý thao tác
-            int label = R.string.booking_status_paid;
-            int color = 0xFF00838F;
-            int action = R.string.booking_tap_cancel;
-            if (b.status.equals(Constants.STATUS_COMPLETED)) {
-                label = R.string.booking_status_done;
-                color = 0xFF2E7D32;
-                action = R.string.booking_tap_review;
-            } else if (b.status.equals(Constants.STATUS_CANCELLED)) {
-                label = R.string.booking_status_cancelled;
-                color = 0xFFC62828;
-                action = 0;
+    private void render(String error) {
+        cards.removeAllViews();
+        for (Booking booking : bookings) {
+            LinearLayout card = screen.card(cards, booking.listingName,
+                    BookingDetailsActivity.status(booking) + "\n" + BookingDetailsActivity.dates(booking)
+                            + "\n#" + Booking.displayId(booking.id) + " · " + PricingUtil.money(booking.total));
+            if (booking.image != null) {
+                int resource = getResources().getIdentifier(booking.image, "drawable", requireContext().getPackageName());
+                if (resource != 0) {
+                    ImageView photo = new ImageView(requireContext());
+                    photo.setImageResource(resource);
+                    photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    photo.setBackground(screen.shape(SpecScreen.PALE, 0, 9));
+                    photo.setClipToOutline(true);
+                    photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    card.addView(photo, 0, new LinearLayout.LayoutParams(-1, screen.dp(120)));
+                }
             }
-            TextView badge = view.findViewById(R.id.tvStatus);
-            badge.setText(label);
-            badge.setTextColor(color);
-            badge.setBackgroundTintList(ColorStateList.valueOf((color & 0x00FFFFFF) | 0x1F000000));
-
-            TextView hint = view.findViewById(R.id.tvBookingAction);
-            hint.setVisibility(action == 0 ? View.GONE : View.VISIBLE);
-            if (action != 0) hint.setText(action);
-            return view;
+            Runnable open = () -> startActivity(BookingDetailsActivity.open(requireContext(), booking.id));
+            card.setOnClickListener(view -> open.run());
+            MaterialButton details = screen.button("View details", open, false);
+            details.setContentDescription("View details for " + Booking.displayId(booking.id));
+            card.addView(details, -1, -2);
         }
-
-        private void text(View root, int id, String value) {
-            ((TextView) root.findViewById(id)).setText(value);
+        if (loading) {
+            ProgressBar progress = new ProgressBar(requireContext());
+            progress.setContentDescription("Loading bookings");
+            cards.addView(progress, screen.dp(32), screen.dp(32));
+        } else if (error != null) {
+            cards.addView(screen.text(error, 15, SpecScreen.MUTED, false));
+            cards.addView(screen.button("Retry", () -> load(screen.scroll.getScrollY()), false));
+        } else if (bookings.isEmpty()) {
+            String group = Constants.STATUS_PAID.equals(status) ? "upcoming"
+                    : Constants.STATUS_COMPLETED.equals(status) ? "past" : "cancelled";
+            cards.addView(screen.text("No " + group + " bookings.", 15, SpecScreen.MUTED, false));
+            cards.addView(screen.button("Explore stays", () -> ((MainActivity) requireActivity()).openTab(0), true));
+        } else if (more) {
+            cards.addView(screen.button("Load more bookings", () -> {
+                requestedCount = bookings.size() + PAGE_SIZE;
+                load(screen.scroll.getScrollY());
+            }, false));
         }
     }
 
-    // "2026-12-05" -> "05/12/2026"
-    private String shortDate(String date) {
-        String[] p = date.split("-");
-        return p.length == 3 ? p[2] + "/" + p[1] + "/" + p[0] : date;
+    private void addTab(LinearLayout tabs, String label, String value) {
+        MaterialButton button = screen.button(label, () -> {
+            if (status.equals(value)) return;
+            status = value;
+            requestedCount = PAGE_SIZE;
+            refresh(0);
+        }, status.equals(value));
+        button.setSelected(status.equals(value));
+        button.setPadding(screen.dp(4), 0, screen.dp(4), 0);
+        tabs.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
-    private void onBookingClick(Booking b) {
-        if (b.status.equals(Constants.STATUS_PAID)) {
-            if (DateUtil.daysUntil(b.checkIn) < 0) {   // đã qua ngày nhận phòng: đang ở, không huỷ được
-                Toast.makeText(requireContext(), getString(R.string.booking_in_progress), Toast.LENGTH_SHORT).show();
-                return;
+    private final class RefreshScroll extends ScrollView {
+        private boolean armed;
+        private float downX;
+        private float downY;
+
+        RefreshScroll(Context context) { super(context); }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                armed = !canScrollVertically(-1);
+                downX = event.getX();
+                downY = event.getY();
+            } else if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN
+                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                armed = false;
             }
-            askCancel(b);
-        } else if (b.status.equals(Constants.STATUS_COMPLETED)) {
-            // Mở chi tiết chỗ ở: tại đó có nút "Viết đánh giá"
-            Intent i = new Intent(getActivity(), DetailActivity.class);
-            i.putExtra(Constants.EXTRA_LISTING_ID, b.listingId);
-            i.putExtra(Constants.EXTRA_CHECK_IN, DateUtil.addDays(1));
-            i.putExtra(Constants.EXTRA_CHECK_OUT, DateUtil.addDays(2));
-            i.putExtra(Constants.EXTRA_GUESTS, b.guests);
-            startActivity(i);
+            if (armed && event.getActionMasked() == MotionEvent.ACTION_UP && !loading) {
+                float pull = event.getY() - downY;
+                if (pull >= screen.dp(72) && pull > Math.abs(event.getX() - downX) * 2) {
+                    MotionEvent cancel = MotionEvent.obtain(event);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    refresh(0);
+                    return true;
+                }
+            }
+            return super.dispatchTouchEvent(event);
         }
-    }
-
-    private void askCancel(Booking b) {
-        double expected = PricingUtil.refund(b.total, DateUtil.daysUntil(b.checkIn));
-
-        new AlertDialog.Builder(requireContext())
-                .setTitle(getString(R.string.cancel_title))
-                .setMessage(getString(R.string.cancel_message, PricingUtil.money(expected), getString(R.string.cancel_policy)))
-                .setPositiveButton(getString(R.string.cancel_confirm), (d, which) -> {
-                    // DB tự kiểm tra: đúng chủ đơn, còn PAID, chưa qua ngày nhận phòng
-                    double refund = db.cancelBooking(userId, b.id);
-                    if (refund < 0) {
-                        Toast.makeText(requireContext(), getString(R.string.err_cancel_failed), Toast.LENGTH_SHORT).show();
-                        loadData();
-                        return;
-                    }
-                    db.insertNotification(userId, getString(R.string.notif_cancel_title),
-                            getString(R.string.notif_cancel_msg, b.refCode, PricingUtil.money(refund)));
-                    Listing l = db.getListing(b.listingId);
-                    if (l != null && l.hostId > 0) {
-                        db.insertNotification(l.hostId, getString(R.string.host_cancel_title),
-                                getString(R.string.host_cancel_msg, b.listingName, b.refCode));
-                    }
-                    loadData();
-                })
-                .setNegativeButton(getString(R.string.cancel_keep), null)
-                .show();
     }
 }

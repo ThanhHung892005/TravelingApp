@@ -13,6 +13,7 @@ import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.util.RoleUtil;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 // Màn hình chính: BottomNavigationView + ViewPager2 + 5 Fragment
@@ -28,11 +29,19 @@ public class MainActivity extends AppCompatActivity {
 
         // Tài khoản bị khoá giữa chừng -> về màn đăng nhập; Admin không dùng màn này
         SessionManager session = new SessionManager(this);
-        User me = new DatabaseHelper(this).getUser(session.getUserId());
-        if (me == null || me.locked || Constants.ROLE_ADMIN.equals(me.role)) {
-            boolean admin = me != null && !me.locked;
-            if (!admin) session.logout();
-            startActivity(new Intent(this, admin ? AdminRequestsActivity.class : LoginActivity.class));
+        User me;
+        try (DatabaseHelper db = new DatabaseHelper(this)) {
+            me = db.getUser(session.getUserId());
+        }
+        int openTab = Math.max(0, Math.min(4, getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0)));
+        if (me == null || me.locked) {
+            session.logout();
+            startActivity(new Intent(this, PhoneAuthActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
+            finish();
+            return;
+        }
+        if (Constants.ROLE_ADMIN.equals(me.role) || RoleUtil.needsProfile(me)) {
+            startActivity(RoleUtil.sessionHome(this, me, openTab));
             finish();
             return;
         }
@@ -70,8 +79,21 @@ public class MainActivity extends AppCompatActivity {
         bottomNav.post(() -> moveDot(viewPager.getCurrentItem(), false));
 
         // Nếu được mở từ màn "Payment success" thì nhảy tới tab Bookings
-        int openTab = getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0);
         viewPager.setCurrentItem(openTab, false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (bottomNav != null) {
+            int userId = new SessionManager(this).getUserId();
+            if (ChatActivity.welcomeUnread(this, userId)) bottomNav.getOrCreateBadge(R.id.nav_inbox).setNumber(1);
+            else bottomNav.removeBadge(R.id.nav_inbox);
+        }
+    }
+
+    public void openTab(int position) {
+        viewPager.setCurrentItem(position, false);
     }
 
     // Chấm vàng nằm giữa tab thứ position (5 tab chia đều chiều rộng thanh)

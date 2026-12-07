@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width='match_parent' android:layout_height='match_parent' android:fillViewport='true'>
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -91,15 +93,11 @@
         android:textSize="20sp"
         android:textStyle="bold" />
 
-    <RadioGroup
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+    <Button android:id="@+id/btnPaymentMethod" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="48dp" />
 
-        <RadioButton android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:checked="true" android:text="@string/pay_in_full" />
-        <RadioButton android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:enabled="false" android:text="@string/pay_a_part_now_coming_soon" />
-    </RadioGroup>
+    <Button android:id="@+id/btnPolicies" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="48dp" />
 
     <TextView
         android:layout_width="wrap_content"
@@ -116,6 +114,12 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp" />
 
+    <TextView
+        android:id="@+id/checkoutFeedback"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -124,10 +128,12 @@
     <Button
         android:id="@+id/btnBook"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="wrap_content"
+        android:minHeight="52dp"
         android:background="@drawable/btn_solid"
         android:stateListAnimator="@animator/press"
         android:text="@string/book_now"
         android:textColor="@android:color/white"
         app:backgroundTint="@null" />
 </LinearLayout>
+</ScrollView>

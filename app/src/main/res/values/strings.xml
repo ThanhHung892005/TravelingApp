@@ -60,7 +60,7 @@
     <string name="logo_traveling">Logo Traveling</string>
     <string name="traveling">Traveling</string>
     <string name="text_4">✔</string>
-    <string name="payment_success">Thanh toán thành công!</string>
+    <string name="payment_success">Đặt chỗ mô phỏng thành công!</string>
     <string name="get_receipt">Nhận biên lai</string>
     <string name="view_booking">Xem đơn đặt</string>
     <string name="chia_se_trai_nghiem_cua_ban">Chia sẻ trải nghiệm của bạn</string>
@@ -145,7 +145,7 @@
     <string name="profile_saved">Đã lưu hồ sơ</string>
     <string name="booking_in_progress">Đơn đang diễn ra, không thể huỷ</string>
     <string name="cancel_title">Huỷ đặt phòng?</string>
-    <string name="cancel_policy">Huỷ trước 3 ngày: hoàn 100%. Huỷ trước 1-2 ngày: hoàn 50%. Huỷ sát ngày: không hoàn.</string>
+    <string name="cancel_policy" formatted="false">Huỷ trước 3 ngày: hoàn 100%. Huỷ trước 1-2 ngày: hoàn 50%. Huỷ sát ngày: không hoàn.</string>
     <string name="err_price_changed">Chủ nhà vừa đổi giá, tổng tiền đã được cập nhật. Vui lòng xem lại rồi đặt tiếp</string>
     <string name="err_booking_failed">Không đặt được phòng. Ngày có thể đã có người đặt hoặc chỗ ở không còn khả dụng</string>
     <string name="err_cancel_failed">Không huỷ được đơn này (đã huỷ hoặc đã qua ngày nhận phòng)</string>
@@ -184,7 +184,7 @@
     <string name="host_terms_read">Đọc điều khoản dành cho chủ nhà</string>
     <string name="host_terms_title">Điều khoản dành cho chủ nhà</string>
     <string name="host_terms_close">Đã hiểu</string>
-    <string name="host_terms_body">1. Thông tin chính xác\nBạn cam kết thông tin cá nhân, số điện thoại và địa chỉ chỗ ở cung cấp là thật và thuộc quyền sử dụng hợp pháp của bạn (sở hữu hoặc được chủ sở hữu cho phép cho thuê).\n\n2. Mô tả đúng thực tế\nTên, ảnh, giá, tiện nghi và sức chứa của chỗ ở phải đúng với thực tế. Không đăng nội dung sai lệch, gây hiểu nhầm cho khách.\n\n3. Giá và phí\nGiá niêm yết là giá mỗi đêm. Bạn không được thu thêm khoản nào ngoài các khoản đã hiển thị trên ứng dụng.\n\n4. Nhận và xử lý đơn đặt\nBạn cần giữ lịch phòng luôn chính xác (dùng chức năng Lịch bận khi không thể đón khách). Đơn đã thanh toán thì bạn phải đón khách đúng ngày. Không tự ý từ chối hoặc đổi ngày của khách.\n\n5. Chính sách huỷ\nKhi khách huỷ, hệ thống hoàn tiền theo quy định chung: huỷ trước 3 ngày hoàn 100%, huỷ trước 1 đến 2 ngày hoàn 50%, sát ngày không hoàn. Nếu bạn huỷ đơn của khách, khách được hoàn 100%.\n\n6. An toàn và pháp luật\nChỗ ở phải đảm bảo an toàn, vệ sinh và tuân thủ quy định về lưu trú, phòng cháy chữa cháy, đăng ký tạm trú tại địa phương. Bạn chịu trách nhiệm về các vấn đề phát sinh trong thời gian khách lưu trú.\n\n7. Đối xử công bằng\nKhông phân biệt đối xử với khách vì giới tính, quốc tịch, tôn giáo hay bất kỳ lý do nào khác.\n\n8. Bảo mật thông tin khách\nThông tin của khách chỉ dùng để phục vụ việc lưu trú, không được chia sẻ hay sử dụng cho mục đích khác.\n\n9. Duyệt đơn và khoá tài khoản\nĐơn đăng ký được quản trị viên xem xét và có thể bị từ chối kèm lý do. Tài khoản chủ nhà có thể bị khoá nếu vi phạm các điều khoản trên hoặc bị khách phản ánh nhiều lần.\n\n10. Lưu ý\nĐây là ứng dụng đồ án học tập: việc duyệt, thanh toán và thông báo chỉ mang tính mô phỏng.</string>
+    <string name="host_terms_body" formatted="false">1. Thông tin chính xác\nBạn cam kết thông tin cá nhân, số điện thoại và địa chỉ chỗ ở cung cấp là thật và thuộc quyền sử dụng hợp pháp của bạn (sở hữu hoặc được chủ sở hữu cho phép cho thuê).\n\n2. Mô tả đúng thực tế\nTên, ảnh, giá, tiện nghi và sức chứa của chỗ ở phải đúng với thực tế. Không đăng nội dung sai lệch, gây hiểu nhầm cho khách.\n\n3. Giá và phí\nGiá niêm yết là giá mỗi đêm. Bạn không được thu thêm khoản nào ngoài các khoản đã hiển thị trên ứng dụng.\n\n4. Nhận và xử lý đơn đặt\nBạn cần giữ lịch phòng luôn chính xác (dùng chức năng Lịch bận khi không thể đón khách). Đơn đã thanh toán thì bạn phải đón khách đúng ngày. Không tự ý từ chối hoặc đổi ngày của khách.\n\n5. Chính sách huỷ\nKhi khách huỷ, hệ thống hoàn tiền theo quy định chung: huỷ trước 3 ngày hoàn 100%, huỷ trước 1 đến 2 ngày hoàn 50%, sát ngày không hoàn. Nếu bạn huỷ đơn của khách, khách được hoàn 100%.\n\n6. An toàn và pháp luật\nChỗ ở phải đảm bảo an toàn, vệ sinh và tuân thủ quy định về lưu trú, phòng cháy chữa cháy, đăng ký tạm trú tại địa phương. Bạn chịu trách nhiệm về các vấn đề phát sinh trong thời gian khách lưu trú.\n\n7. Đối xử công bằng\nKhông phân biệt đối xử với khách vì giới tính, quốc tịch, tôn giáo hay bất kỳ lý do nào khác.\n\n8. Bảo mật thông tin khách\nThông tin của khách chỉ dùng để phục vụ việc lưu trú, không được chia sẻ hay sử dụng cho mục đích khác.\n\n9. Duyệt đơn và khoá tài khoản\nĐơn đăng ký được quản trị viên xem xét và có thể bị từ chối kèm lý do. Tài khoản chủ nhà có thể bị khoá nếu vi phạm các điều khoản trên hoặc bị khách phản ánh nhiều lần.\n\n10. Lưu ý\nĐây là ứng dụng đồ án học tập: việc duyệt, thanh toán và thông báo chỉ mang tính mô phỏng.</string>
     <string name="host_submit">Gửi đơn</string>
     <string name="err_phone">Số điện thoại gồm 10 chữ số, bắt đầu bằng 0</string>
     <string name="err_address">Địa chỉ từ 5 đến 120 ký tự</string>

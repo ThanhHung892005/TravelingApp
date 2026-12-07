@@ -313,7 +313,9 @@ public class LoginActivity extends AppCompatActivity {
     // Admin vào màn quản trị riêng; Khách và Chủ nhà vào MainActivity (xem RoleUtil)
     private void goHome() {
         User me = db.getUser(session.getUserId());
-        startActivity(new Intent(this, RoleUtil.homeActivity(me == null ? null : me.role)));
+        int tab = getIntent().getIntExtra(com.example.travelingapp.util.Constants.EXTRA_OPEN_TAB, 0);
+        Intent destination = me == null ? new Intent(this, MainActivity.class) : RoleUtil.sessionHome(this, me, tab);
+        startActivity(destination.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         finish();
     }
 }

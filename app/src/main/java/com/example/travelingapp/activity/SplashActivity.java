@@ -16,6 +16,7 @@ import com.example.travelingapp.util.SessionManager;
 
 // Màn hình chào: hiện logo 2 giây rồi chuyển màn hình tuỳ theo đã đăng nhập hay chưa.
 public class SplashActivity extends AppCompatActivity {
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,19 +27,28 @@ public class SplashActivity extends AppCompatActivity {
 
         final SessionManager session = new SessionManager(this);
 
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            Class<?> target = LoginActivity.class;
+        handler.postDelayed(() -> {
+            Intent target = new Intent(this, OnboardingActivity.completed(this)
+                    ? PhoneAuthActivity.class : OnboardingActivity.class);
             if (session.isLoggedIn()) {
-                // Đọc vai trò từ DB: Admin vào màn riêng; tài khoản bị khoá hoặc đã xoá thì đăng xuất
-                User u = new DatabaseHelper(this).getUser(session.getUserId());
-                if (u == null || u.locked) {
-                    session.logout();
-                } else {
-                    target = RoleUtil.homeActivity(u.role);
+                try (DatabaseHelper db = new DatabaseHelper(this)) {
+                    User user = db.getUser(session.getUserId());
+                    if (user == null || user.locked) {
+                        session.logout();
+                        target = new Intent(this, PhoneAuthActivity.class);
+                    } else {
+                        target = RoleUtil.sessionHome(this, user, 0);
+                    }
                 }
             }
-            startActivity(new Intent(SplashActivity.this, target));
+            startActivity(target);
             finish(); // đóng Splash để nhấn Back không quay lại
         }, 2000);
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }

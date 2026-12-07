@@ -32,6 +32,10 @@ public class ImageFragment extends Fragment {
         iv.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setContentDescription("Open photos");
+        if (requireActivity() instanceof com.example.travelingapp.activity.DetailActivity) {
+            iv.setOnClickListener(v -> ((com.example.travelingapp.activity.DetailActivity) requireActivity()).openGallery());
+        }
 
         String name = getArguments() != null ? getArguments().getString(ARG_NAME) : "";
         int resId = getResources().getIdentifier(name, "drawable", requireContext().getPackageName());

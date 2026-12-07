@@ -21,6 +21,8 @@ public class Constants {
     public static final int REQ_FILTER = 101;
 
     // Trạng thái đơn đặt phòng
+    public static final String STATUS_PAYMENT_PENDING = "PAYMENT_PENDING";
+    public static final String STATUS_PAYMENT_FAILED = "PAYMENT_FAILED";
     public static final String STATUS_PAID      = "PAID";
     public static final String STATUS_COMPLETED = "COMPLETED";
     public static final String STATUS_CANCELLED = "CANCELLED";

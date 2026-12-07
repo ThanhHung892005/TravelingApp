@@ -1,0 +1,178 @@
+package com.example.travelingapp.activity;
+
+import android.content.Intent;
+import android.database.sqlite.SQLiteException;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.view.SpecScreen;
+
+import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class NotificationsActivity extends AppCompatActivity {
+    private final ExecutorService reader = Executors.newSingleThreadExecutor();
+    private SpecScreen screen;
+    private int userId;
+    private int restoreScroll;
+    private int revision;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        userId = new SessionManager(this).getUserId();
+        if (state != null) restoreScroll = state.getInt("scroll");
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (!currentSession()) {
+            finish();
+            return;
+        }
+        refresh(screen == null ? restoreScroll : screen.scroll.getScrollY(), null);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("scroll", screen == null ? restoreScroll : screen.scroll.getScrollY());
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected void onDestroy() {
+        reader.shutdownNow();
+        super.onDestroy();
+    }
+
+    private boolean currentSession() {
+        return userId > 0 && new SessionManager(this).getUserId() == userId;
+    }
+
+    private void refresh(int scrollY, String message) {
+        int request = ++revision;
+        int accountId = userId;
+        SpecScreen loading = new SpecScreen(this, "Notifications", this::finish);
+        loading.heading("Updates");
+        ProgressBar progress = new ProgressBar(this);
+        progress.setContentDescription("Loading notifications");
+        loading.body.addView(progress, loading.dp(32), loading.dp(32));
+        setContentView(loading.root);
+        reader.execute(() -> {
+            try (DatabaseHelper db = new DatabaseHelper(getApplicationContext())) {
+                ArrayList<DatabaseHelper.FeedItem> items = db.getFeed(accountId);
+                runOnUiThread(() -> {
+                    if (canRender(request)) showFeed(items, scrollY, message);
+                });
+            } catch (SQLiteException error) {
+                runOnUiThread(() -> {
+                    if (canRender(request)) showReadError(scrollY, message);
+                });
+            }
+        });
+    }
+
+    private boolean canRender(int request) {
+        return !isDestroyed() && !isFinishing() && request == revision && currentSession();
+    }
+
+    private void showReadError(int scrollY, String message) {
+        screen = new SpecScreen(this, "Notifications", this::finish);
+        screen.heading("Could not load notifications");
+        screen.body.addView(screen.button("Retry", () -> refresh(scrollY, message), false));
+        setContentView(screen.root);
+    }
+
+    private void showFeed(ArrayList<DatabaseHelper.FeedItem> items, int scrollY, String message) {
+        screen = new SpecScreen(this, "Notifications", this::finish);
+        screen.heading("Updates");
+        long unread = items.stream().filter(item -> item.unread).count();
+        screen.paragraph(unread + " unread");
+        if (message != null) {
+            TextView feedback = screen.text(message, 15, SpecScreen.INK, false);
+            feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            screen.body.addView(feedback);
+        }
+        if (items.isEmpty()) screen.paragraph("You have no notifications.");
+        if (unread > 0) {
+            screen.body.addView(screen.button("Mark all as read", () -> markRead(null), false));
+        }
+        String today = DateUtil.addDays(0);
+        String lastGroup = null;
+        for (DatabaseHelper.FeedItem item : items) {
+            String group = item.time != null && item.time.startsWith(today) ? "Today" : "Earlier";
+            if (!group.equals(lastGroup)) {
+                TextView section = screen.text(group, 16, SpecScreen.INK, true);
+                section.setAccessibilityHeading(true);
+                screen.body.addView(section);
+                lastGroup = group;
+            }
+            addItem(item, group.equals("Today"));
+        }
+        setContentView(screen.root);
+        SpecScreen active = screen;
+        active.scroll.post(() -> active.scroll.scrollTo(0, scrollY));
+    }
+
+    private void addItem(DatabaseHelper.FeedItem item, boolean today) {
+        LinearLayout row = new LinearLayout(this);
+        row.setMinimumHeight(screen.dp(56));
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(screen.dp(12), screen.dp(10), screen.dp(12), screen.dp(10));
+        row.setBackground(screen.shape(item.unread ? SpecScreen.PALE : 0xffffffff, 0xffdce4e7, 12));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, screen.dp(8), 0, screen.dp(6));
+
+        boolean cancellation = item.eventKey != null && item.eventKey.contains("cancelled:");
+        TextView icon = screen.text(cancellation ? "×" : item.bookingId > 0 ? "✓" : "•", 18, SpecScreen.TEAL, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(screen.shape(0xffd4eef0, 0, 18));
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(icon, screen.dp(36), screen.dp(36));
+
+        LinearLayout text = screen.column();
+        text.setPadding(screen.dp(12), 0, 0, 0);
+        text.addView(screen.text(item.title, 15, SpecScreen.INK, true));
+        text.addView(screen.text(item.body, 14, SpecScreen.MUTED, false));
+        String timestamp = item.time == null ? "" : today && item.time.length() >= 16 ? item.time.substring(11, 16) : item.time;
+        text.addView(screen.text(timestamp + (item.unread ? " · Unread" : ""), 12, SpecScreen.TEAL, false));
+        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+        if (item.unread || item.bookingId > 0) {
+            row.setOnClickListener(view -> markRead(item));
+            row.setFocusable(true);
+            row.setContentDescription(item.title + ". " + item.body + ". " + timestamp
+                    + (item.unread ? ". Unread." : ". Read.")
+                    + (item.bookingId > 0 ? " Open booking." : " Mark as read."));
+            text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+        screen.body.addView(row, params);
+    }
+
+    private void markRead(DatabaseHelper.FeedItem item) {
+        if (!currentSession()) return;
+        int scrollY = screen.scroll.getScrollY();
+        try (DatabaseHelper db = new DatabaseHelper(this)) {
+            db.markFeedRead(userId, item == null ? -1 : item.id);
+            if (item != null && item.bookingId > 0) {
+                if (db.getOwnedBooking(userId, item.bookingId) != null) {
+                    Intent target = BookingDetailsActivity.open(this, item.bookingId);
+                    startActivity(target);
+                    return;
+                }
+                refresh(scrollY, "The booking for this notification is no longer available.");
+                return;
+            }
+        } catch (SQLiteException error) {
+            refresh(scrollY, "Could not update the read status. Try again.");
+            return;
+        }
+        refresh(scrollY, null);
+    }
+}

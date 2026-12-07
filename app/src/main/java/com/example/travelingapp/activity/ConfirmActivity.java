@@ -1,8 +1,12 @@
 package com.example.travelingapp.activity;
 
 import android.content.Intent;
+import android.database.sqlite.SQLiteException;
 import android.os.Bundle;
 import android.os.CountDownTimer;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -11,116 +15,178 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.travelingapp.R;
 import com.example.travelingapp.db.DatabaseHelper;
 import com.example.travelingapp.model.Listing;
+import com.example.travelingapp.util.BookingAlerts;
+import com.example.travelingapp.util.CancellationPolicy;
+import com.example.travelingapp.util.CheckoutQuote;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.DemoCard;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
-import com.example.travelingapp.util.ViText;
 
-import java.util.Random;
+import java.util.Objects;
+import java.util.UUID;
 
-// Màn "Xác nhận và thanh toán": tính tiền, đếm ngược giữ chỗ, thanh toán MÔ PHỎNG, ghi đơn vào SQLite.
 public class ConfirmActivity extends AppCompatActivity {
-
+    private static final int REQUEST_PAYMENT = 40;
+    private static final int REQUEST_POLICY = 41;
     private DatabaseHelper db;
+    private int listingId;
     private Listing listing;
-    private String checkIn, checkOut;
-    private int guests, nights, userId;
-    private double total;
+    private String checkIn;
+    private String checkOut;
+    private int guests;
+    private int userId;
+    private CheckoutQuote quote;
+    private DemoCard payment;
+    private DemoCard sessionCard;
     private CountDownTimer holdTimer;
+    private boolean policyReviewed;
+    private long holdUntil;
+    private String requestKey;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
         setContentView(R.layout.activity_confirm);
-
         db = new DatabaseHelper(this);
         userId = new SessionManager(this).getUserId();
-
-        int listingId = getIntent().getIntExtra(Constants.EXTRA_LISTING_ID, -1);
+        if (userId <= 0) {
+            finish();
+            return;
+        }
+        listingId = getIntent().getIntExtra(Constants.EXTRA_LISTING_ID, -1);
         checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
         checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
         guests = getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1);
+        holdUntil = SystemClock.elapsedRealtime() + Constants.HOLD_MILLIS;
+        requestKey = UUID.randomUUID().toString();
+        if (state != null) {
+            checkIn = state.getString("checkIn");
+            checkOut = state.getString("checkOut");
+            guests = state.getInt("guests");
+            quote = (CheckoutQuote) state.getSerializable(CheckoutQuote.EXTRA);
+            policyReviewed = state.getBoolean("policyReviewed");
+            payment = DemoCard.fromId(state.getString("payment"));
+            sessionCard = DemoCard.fromId(state.getString("sessionCard"));
+            holdUntil = state.getLong("holdUntil");
+            requestKey = state.getString("requestKey");
+            feedback(state.getString("feedback", ""));
+        }
 
-        listing = db.getListing(listingId);
-        nights = DateUtil.nights(checkIn, checkOut);
-        total = PricingUtil.total(listing.price, nights);   // đủ số đêm, không còn lỗi "x 1 night"
-
-        showSummary();
+        findViewById(R.id.btnBack).setOnClickListener(view -> finish());
+        findViewById(R.id.btnEdit).setOnClickListener(view -> startActivityForResult(new Intent(this, SearchActivity.class)
+                .putExtra(Constants.EXTRA_CHECK_IN, checkIn).putExtra(Constants.EXTRA_CHECK_OUT, checkOut)
+                .putExtra(Constants.EXTRA_GUESTS, guests), Constants.REQ_SEARCH));
+        findViewById(R.id.btnPaymentMethod).setOnClickListener(view -> {
+            if (quote == null) return;
+            startActivityForResult(new Intent(this, PaymentMethodActivity.class)
+                    .putExtra(CheckoutQuote.EXTRA, quote)
+                    .putExtra(PaymentMethodActivity.METHOD, payment == null ? null : payment.id)
+                    .putExtra(PaymentMethodActivity.SESSION_CARD, sessionCard == null ? null : sessionCard.id), REQUEST_PAYMENT);
+        });
+        findViewById(R.id.btnPolicies).setOnClickListener(view -> {
+            Intent policy = quote == null ? StayInformationActivity.open(this, listingId, checkIn, false)
+                    : StayInformationActivity.openCheckoutPolicy(this, quote);
+            startActivityForResult(policy, REQUEST_POLICY);
+        });
+        findViewById(R.id.btnBook).setOnClickListener(this::confirm);
         startHoldTimer();
+    }
 
-        findViewById(R.id.btnBack).setOnClickListener(v -> finish());
-
-        // Sửa ngày/khách: mở lại SearchActivity (điền sẵn giá trị hiện tại) rồi nhận kết quả
-        findViewById(R.id.btnEdit).setOnClickListener(v -> {
-            Intent i = new Intent(this, SearchActivity.class);
-            i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
-            i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
-            i.putExtra(Constants.EXTRA_GUESTS, guests);
-            startActivityForResult(i, Constants.REQ_SEARCH);
-        });
-        // "Trả một phần trước" là chức năng giai đoạn 2: RadioButton đang bị vô hiệu hoá
-
-        findViewById(R.id.btnBook).setOnClickListener(v -> {
-            // Kiểm tra lại lần cuối vì có thể người khác vừa đặt
-            if (!db.isAvailable(listing.id, checkIn, checkOut)) {
-                Toast.makeText(this, getString(R.string.err_date_just_booked), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (db.hasOverlappingBooking(userId, checkIn, checkOut)) {
-                Toast.makeText(this, getString(R.string.err_overlap_other_booking), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            // Chủ nhà có thể vừa đổi giá trong lúc khách đang xem: báo và tính lại, không thu giá cũ
-            Listing fresh = db.getListing(listing.id);
-            if (fresh != null && fresh.price != listing.price) {
-                listing = fresh;
-                total = PricingUtil.total(listing.price, nights);
-                showSummary();
-                Toast.makeText(this, getString(R.string.err_price_changed), Toast.LENGTH_LONG).show();
-                return;
-            }
-            String ref = makeRefCode();
-            // DB kiểm tra lại mọi quy tắc; trả -1 thì không báo thành công giả
-            long bookingId = db.insertBooking(userId, listing.id, checkIn, checkOut, guests,
-                    total, Constants.STATUS_PAID, ref);
-            if (bookingId < 0) {
-                Toast.makeText(this, getString(R.string.err_booking_failed), Toast.LENGTH_LONG).show();
-                return;
-            }
-            db.insertNotification(userId, getString(R.string.notif_booked_title),
-                    getString(R.string.notif_booked_msg, listing.name, checkIn, checkOut, ref));
-            // Báo cho chủ nhà biết có đơn mới (hiện ở tab Hộp thư của họ)
-            if (listing.hostId > 0 && listing.hostId != userId) {
-                db.insertNotification(listing.hostId, getString(R.string.host_new_booking_title),
-                        getString(R.string.host_new_booking_msg, listing.name, checkIn, checkOut, ref));
-            }
-
-            Intent i = new Intent(this, SuccessActivity.class);
-            i.putExtra(Constants.EXTRA_REF, ref);
-            i.putExtra(Constants.EXTRA_AMOUNT, total);
-            startActivity(i);
+    @Override protected void onResume() {
+        super.onResume();
+        if (db == null || isFinishing()) return;
+        if (new SessionManager(this).getUserId() != userId) {
             finish();
-        });
+            return;
+        }
+        reloadQuote();
+    }
+
+    private void reloadQuote() {
+        try {
+            listing = db.getListing(listingId);
+            CheckoutQuote current = CheckoutQuote.from(listing, checkIn, checkOut, guests);
+            if (!Objects.equals(quote, current)) {
+                if (quote != null || policyReviewed) feedback("Checkout changed. Review the current policy and total.");
+                quote = current;
+                policyReviewed = false;
+                payment = null;
+                requestKey = UUID.randomUUID().toString();
+            }
+            if (listing == null || CancellationPolicy.forStay(listing) == null) feedback("A booking policy is required.");
+            showSummary();
+        } catch (SQLiteException error) {
+            feedback("Could not load the checkout. Go back and try again.");
+            quote = null;
+            showSummary();
+        }
+    }
+
+    private void confirm(View button) {
+        if (!button.isEnabled() || isFinishing()) return;
+        CheckoutQuote reviewed = quote;
+        reloadQuote();
+        if (reviewed == null || !reviewed.equals(quote) || !policyReviewed || payment == null
+                || payment.expired() || SystemClock.elapsedRealtime() >= holdUntil
+                || new SessionManager(this).getUserId() != userId || !button.isEnabled()) return;
+        button.setEnabled(false);
+        feedback("Confirming demo payment…");
+        long bookingId;
+        try {
+            String ref = requestKey.replace("-", "").substring(0, 14).toUpperCase(java.util.Locale.ROOT);
+            bookingId = db.confirmDemoBooking(userId, reviewed, payment, requestKey, ref);
+        } catch (SQLiteException error) {
+            bookingId = -1;
+        }
+        if (bookingId <= 0) {
+            reloadQuote();
+            if (bookingId == DatabaseHelper.DEMO_PAYMENT_DECLINED) {
+                payment = null;
+                feedback("Demo payment declined. Choose another demo card.");
+            } else {
+                feedback("Booking could not be confirmed. Review availability and try again.");
+            }
+            showSummary();
+            return;
+        }
+        BookingAlerts.show(this, userId, (int) bookingId, "confirmed", "Booking confirmed");
+        startActivity(new Intent(this, SuccessActivity.class)
+                .putExtra(BookingDetailsActivity.BOOKING_ID, (int) bookingId));
+        finish();
     }
 
     private void showSummary() {
-        ((TextView) findViewById(R.id.tvName)).setText(getString(R.string.confirm_name_price, listing.name, listing.price));
-        ((android.widget.ImageView) findViewById(R.id.imgThumb)).setImageResource(
-                getResources().getIdentifier(listing.image, "drawable", getPackageName()));
-        String nightText = ViText.nights(nights);
-        ((TextView) findViewById(R.id.tvTrip)).setText(getString(R.string.confirm_trip, checkIn, checkOut, nightText, guests));
-        ((TextView) findViewById(R.id.tvPriceDetail)).setText(
-                getString(R.string.confirm_price_detail, listing.price, nightText,
-                        listing.price * nights, Constants.EXTRA_FEES, PricingUtil.money(total)));
+        TextView pay = findViewById(R.id.btnPaymentMethod);
+        pay.setText(payment == null ? "Choose demo payment method" : payment.label());
+        pay.setEnabled(quote != null);
+        TextView policy = findViewById(R.id.btnPolicies);
+        policy.setText(policyReviewed ? "Policies reviewed" : "Review cancellation policy");
+        policy.setEnabled(listing != null);
+        TextView book = findViewById(R.id.btnBook);
+        book.setText(quote == null ? "Confirm demo booking" : "Confirm demo booking · " + PricingUtil.money(quote.total));
+        book.setEnabled(quote != null && policyReviewed && payment != null && !payment.expired());
+        if (listing != null) {
+            ((TextView) findViewById(R.id.tvName)).setText(getString(R.string.confirm_name_price, listing.name, listing.price));
+            if (listing.image != null) ((ImageView) findViewById(R.id.imgThumb)).setImageResource(
+                    getResources().getIdentifier(listing.image, "drawable", getPackageName()));
+        }
+        ((TextView) findViewById(R.id.tvTrip)).setText(DateUtil.stayDates(checkIn, checkOut) + " · " + guests + " guests");
+        ((TextView) findViewById(R.id.tvPriceDetail)).setText(quote == null ? "Quote unavailable"
+                : PricingUtil.money(quote.nightlyRate) + " × " + quote.nights + " nights · " + PricingUtil.money(quote.roomTotal)
+                + "\nService fee · " + PricingUtil.money(quote.fee) + "\nDemo tax · $0"
+                + "\nTotal · " + PricingUtil.money(quote.total) + " USD");
     }
 
-    // Đếm ngược 10 phút giữ chỗ; hết giờ thì thoát màn này
+    private void feedback(String text) {
+        ((TextView) findViewById(R.id.checkoutFeedback)).setText(text);
+    }
+
     private void startHoldTimer() {
-        final TextView tvTimer = findViewById(R.id.tvTimer);
-        holdTimer = new CountDownTimer(Constants.HOLD_MILLIS, 1000) {
-            @Override public void onTick(long ms) {
-                tvTimer.setText(getString(R.string.hold_remaining, ms / 60000, (ms / 1000) % 60));
+        TextView timer = findViewById(R.id.tvTimer);
+        holdTimer = new CountDownTimer(Math.max(1, holdUntil - SystemClock.elapsedRealtime()), 1000) {
+            @Override public void onTick(long left) {
+                timer.setText(getString(R.string.hold_remaining, left / 60000, (left / 1000) % 60));
             }
             @Override public void onFinish() {
                 Toast.makeText(ConfirmActivity.this, getString(R.string.hold_expired), Toast.LENGTH_SHORT).show();
@@ -129,49 +195,65 @@ public class ConfirmActivity extends AppCompatActivity {
         }.start();
     }
 
-    // Mã tham chiếu 14 chữ số như thiết kế (00000072697027)
-    private String makeRefCode() {
-        return String.format("%014d", (long) (new Random().nextDouble() * 1e13));
-    }
-
-    // Nhận ngày/khách mới từ SearchActivity, kiểm tra hợp lệ rồi tính lại tiền
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != Constants.REQ_SEARCH || resultCode != RESULT_OK || data == null) return;
-
+    @Override protected void onActivityResult(int request, int resultCode, Intent data) {
+        super.onActivityResult(request, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || db == null) return;
+        if (request == REQUEST_POLICY || request == REQUEST_PAYMENT) {
+            reloadQuote();
+            CheckoutQuote reviewed = (CheckoutQuote) data.getSerializableExtra(CheckoutQuote.EXTRA);
+            if (quote == null || !quote.equals(reviewed)) return;
+            if (request == REQUEST_POLICY) {
+                policyReviewed = true;
+            } else {
+                DemoCard selected = DemoCard.fromId(data.getStringExtra(PaymentMethodActivity.METHOD));
+                if (selected == null || selected.expired()) return;
+                sessionCard = selected;
+                payment = selected;
+            }
+            feedback("");
+            showSummary();
+            return;
+        }
+        if (request != Constants.REQ_SEARCH) return;
         String newIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
         String newOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);
         int newGuests = data.getIntExtra(Constants.EXTRA_GUESTS, guests);
-
-        if (newIn.compareTo(DateUtil.addDays(0)) < 0) {
-            Toast.makeText(this, getString(R.string.err_checkin_past), Toast.LENGTH_SHORT).show();
+        if (listing == null || newIn == null || newOut == null || DateUtil.nights(newIn, newOut) <= 0
+                || newIn.compareTo(DateUtil.addDays(0)) < 0) {
+            feedback("Choose valid check-in and check-out dates.");
             return;
         }
-        if (newGuests > listing.guestsMax) {
-            Toast.makeText(this, getString(R.string.err_max_guests, listing.guestsMax),
-                    Toast.LENGTH_SHORT).show();
+        if (newGuests < 1 || newGuests > listing.guestsMax) {
+            feedback(getString(R.string.err_max_guests, listing.guestsMax));
             return;
         }
-        if (!db.isAvailable(listing.id, newIn, newOut)) {
-            Toast.makeText(this, getString(R.string.err_new_date_booked), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (db.hasOverlappingBooking(userId, newIn, newOut)) {
-            Toast.makeText(this, getString(R.string.err_overlap_new_date), Toast.LENGTH_SHORT).show();
+        if (!db.isAvailable(listingId, newIn, newOut) || db.hasOverlappingBooking(userId, newIn, newOut)) {
+            feedback("Those dates are no longer available for this checkout.");
             return;
         }
         checkIn = newIn;
         checkOut = newOut;
         guests = newGuests;
-        nights = DateUtil.nights(checkIn, checkOut);
-        total = PricingUtil.total(listing.price, nights);
-        showSummary();
+        reloadQuote();
     }
 
-    @Override
-    protected void onDestroy() {
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("checkIn", checkIn);
+        state.putString("checkOut", checkOut);
+        state.putInt("guests", guests);
+        state.putSerializable(CheckoutQuote.EXTRA, quote);
+        state.putBoolean("policyReviewed", policyReviewed);
+        state.putString("payment", payment == null ? null : payment.id);
+        state.putString("sessionCard", sessionCard == null ? null : sessionCard.id);
+        state.putLong("holdUntil", holdUntil);
+        state.putString("requestKey", requestKey);
+        state.putString("feedback", ((TextView) findViewById(R.id.checkoutFeedback)).getText().toString());
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected void onDestroy() {
+        if (holdTimer != null) holdTimer.cancel();
+        if (db != null) db.close();
         super.onDestroy();
-        if (holdTimer != null) holdTimer.cancel();  // nhớ huỷ timer khi Activity bị đóng (vòng đời)
     }
 }

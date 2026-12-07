@@ -35,10 +35,58 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     //   7 = khoá ngoại (FOREIGN KEY), Review duy nhất theo (user, chỗ ở), thêm chỉ mục; host_id trống = NULL
     //   8 = Booking.refund (tiền đã hoàn khi huỷ) để doanh thu chủ nhà giữ đúng phần không hoàn
     //   9 = thêm 10 chỗ ở mẫu: 5 ở Việt Nam, 5 ở Châu Phi
-    private static final int DB_VERSION = 9;
+    private static final int DB_VERSION = 14;
+    public static final long DEMO_PAYMENT_DECLINED = -2;
+    private final Context context;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
+        this.context = context.getApplicationContext();
+    }
+
+    private void addStayPolicyMetadata(SQLiteDatabase db) {
+        addColumn(db, "Listing", "policy_version", "TEXT DEFAULT 'local-demo-v1'");
+        addColumn(db, "Listing", "policy_zone", "TEXT");
+        addColumn(db, "Booking", "policy_zone", "TEXT");
+        addColumn(db, "Booking", "device_policy_zone", "INTEGER NOT NULL DEFAULT 0");
+        db.execSQL("UPDATE Listing SET policy_version=?, policy_zone=? WHERE name=? AND location=?",
+                new Object[]{com.example.travelingapp.util.CancellationPolicy.BALI_VERSION,
+                        "Asia/Makassar", "Nhà trên cây Balian", "Bali, Indonesia, Asia"});
+    }
+
+    private void addPaymentSnapshot(SQLiteDatabase db) {
+        addColumn(db, "Booking", "nightly_rate", "INTEGER");
+        addColumn(db, "Booking", "service_fee", "REAL");
+        addColumn(db, "Booking", "payment_method", "TEXT");
+    }
+
+    private void addBookingEventMetadata(SQLiteDatabase db) {
+        addColumn(db, "Booking", "request_key", "TEXT");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_booking_request ON Booking(user_id, request_key)");
+        addColumn(db, "Notification", "event_key", "TEXT");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_notification_event ON Notification(user_id, event_key)");
+    }
+
+    private void addSpecMetadata(SQLiteDatabase db) {
+        addColumn(db, "User", "demo_mobile", "TEXT");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_user_demo_mobile ON User(demo_mobile)");
+        addColumn(db, "User", "contact_email", "TEXT");
+        addColumn(db, "User", "avatar_file", "TEXT");
+        addColumn(db, "Listing", "gallery_images", "TEXT");
+        addColumn(db, "Booking", "policy_version", "TEXT NOT NULL DEFAULT 'local-demo-v1'");
+        addColumn(db, "Booking", "cancel_reason", "TEXT");
+        addColumn(db, "Booking", "stay_name", "TEXT");
+        addColumn(db, "Notification", "booking_id", "INTEGER");
+        addColumn(db, "Notification", "read_at", "TEXT");
+        db.execSQL("CREATE TABLE IF NOT EXISTS DemoMessage (user_id INTEGER NOT NULL REFERENCES User(id) ON DELETE CASCADE, "
+                + "thread_id INTEGER NOT NULL, message_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, "
+                + "PRIMARY KEY (user_id, thread_id, message_id))");
+    }
+
+    private void addColumn(SQLiteDatabase db, String table, String column, String definition) {
+        if (!hasColumn(db, table, column)) {
+            db.execSQL("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+        }
     }
 
     // ===================== TẠO BẢNG =====================
@@ -51,7 +99,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         createTables(db, "");
         createIndexes(db);
+        addSpecMetadata(db);
+        addBookingEventMetadata(db);
+        addPaymentSnapshot(db);
         seedData(db);
+        addStayPolicyMetadata(db);
     }
 
     // Bật khoá ngoại sau khi tạo/nâng cấp xong (lúc tạo bảng và dựng lại bảng thì để tắt cho dễ).
@@ -264,6 +316,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("UPDATE Listing SET host_id=(SELECT id FROM User WHERE email='john@gmail.com') " +
                     "WHERE host_id IS NULL");
         }
+        if (oldVersion < 11) addSpecMetadata(db);
+        if (oldVersion < 12) addBookingEventMetadata(db);
+        if (oldVersion < 13) addPaymentSnapshot(db);
+        if (oldVersion < 14) addStayPolicyMetadata(db);
     }
 
     // Bảng cho vai trò chủ nhà: đơn xin làm chủ nhà và lịch bận của từng chỗ ở.
@@ -739,6 +795,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             l.baths = c.getInt(c.getColumnIndexOrThrow("baths"));
             l.guestsMax = c.getInt(c.getColumnIndexOrThrow("guests_max"));
             l.image = c.getString(c.getColumnIndexOrThrow("image"));
+            l.galleryImages = c.getString(c.getColumnIndexOrThrow("gallery_images"));
+            l.policyVersion = c.getString(c.getColumnIndexOrThrow("policy_version"));
+            l.policyZone = c.getString(c.getColumnIndexOrThrow("policy_zone"));
             l.description = c.getString(c.getColumnIndexOrThrow("description"));
             l.amenities = c.getString(c.getColumnIndexOrThrow("amenities"));
             l.rating = c.getDouble(c.getColumnIndexOrThrow("rating"));
@@ -819,45 +878,118 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Trả về id đơn mới, hoặc -1 nếu không hợp lệ. DB tự kiểm tra lại mọi quy tắc
     // (không chỉ dựa vào giao diện): tài khoản, chỗ ở, ngày, sức chứa, trùng ngày.
-    public long insertBooking(int userId, int listingId, String checkIn, String checkOut,
-                              int guests, double total, String status, String refCode) {
-        User u = getUser(userId);
-        Listing l = getListing(listingId);
-        if (u == null || u.locked || l == null) return -1;
-        if (Constants.ROLE_ADMIN.equals(u.role)) return -1;          // Admin không đặt phòng
-        if (l.hidden || l.hostId == userId) return -1;                // chỗ ở bị ẩn / của chính mình
-        if (guests < 1 || guests > l.guestsMax) return -1;
-        if (checkIn == null || checkOut == null || checkIn.compareTo(DateUtil.addDays(0)) < 0) return -1;
-        if (DateUtil.nights(checkIn, checkOut) <= 0) return -1;
-        if (!isAvailable(listingId, checkIn, checkOut)) return -1;
-        if (hasOverlappingBooking(userId, checkIn, checkOut)) return -1;
+    public long confirmDemoBooking(int userId, com.example.travelingapp.util.CheckoutQuote reviewed,
+                                   com.example.travelingapp.util.DemoCard method, String requestKey, String refCode) {
+        if (reviewed == null || method == null || requestKey == null || requestKey.isEmpty()) return -1;
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            User user = getUser(userId);
+            if (user == null || user.locked || Constants.ROLE_ADMIN.equals(user.role)) return -1;
+            try (Cursor existing = db.rawQuery(
+                    "SELECT id FROM Booking WHERE user_id=? AND request_key=?",
+                    new String[]{String.valueOf(userId), requestKey})) {
+                if (existing.moveToFirst()) {
+                    db.setTransactionSuccessful();
+                    return existing.getLong(0);
+                }
+            }
+            Listing stay = getListing(reviewed.stayId);
+            String checkIn = reviewed.checkIn;
+            String checkOut = reviewed.checkOut;
+            com.example.travelingapp.util.CheckoutQuote current =
+                    com.example.travelingapp.util.CheckoutQuote.from(stay, checkIn, checkOut, reviewed.guests);
+            if (!reviewed.equals(current) || stay.hostId == userId || method.expired()
+                    || !isAvailable(reviewed.stayId, checkIn, checkOut)
+                    || hasOverlappingBooking(userId, checkIn, checkOut)) return -1;
+            if (method.declines) return DEMO_PAYMENT_DECLINED;
+            long id = insertDemoBooking(db, userId, stay, current, method, requestKey, refCode);
+            insertBookingEvent(db, userId, (int) id, "confirmed",
+                    context.getString(com.example.travelingapp.R.string.notif_booked_title),
+                    context.getString(com.example.travelingapp.R.string.notif_booked_msg, stay.name, checkIn, checkOut, refCode));
+            if (stay.hostId > 0) {
+                insertBookingEvent(db, stay.hostId, -1, "host-confirmed:" + id,
+                        context.getString(com.example.travelingapp.R.string.host_new_booking_title),
+                        context.getString(com.example.travelingapp.R.string.host_new_booking_msg, stay.name, checkIn, checkOut, refCode));
+            }
+            db.setTransactionSuccessful();
+            return id;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private long insertDemoBooking(SQLiteDatabase db, int userId, Listing stay,
+                                   com.example.travelingapp.util.CheckoutQuote quote,
+                                   com.example.travelingapp.util.DemoCard method, String requestKey, String refCode) {
         ContentValues v = new ContentValues();
         v.put("user_id", userId);
-        v.put("listing_id", listingId);
-        v.put("check_in", checkIn);
-        v.put("check_out", checkOut);
-        v.put("guests", guests);
-        v.put("total", total);
-        v.put("status", status);
+        v.put("listing_id", stay.id);
+        v.put("check_in", quote.checkIn);
+        v.put("check_out", quote.checkOut);
+        v.put("guests", quote.guests);
+        v.put("total", quote.total);
+        v.put("status", Constants.STATUS_PAID);
         v.put("ref_code", refCode);
+        v.put("stay_name", stay.name);
+        v.put("request_key", requestKey);
+        v.put("nightly_rate", quote.nightlyRate);
+        v.put("service_fee", quote.fee);
+        v.put("payment_method", method.label());
+        v.put("policy_version", quote.policyVersion);
+        v.put("policy_zone", quote.policyZone);
+        v.put("device_policy_zone", quote.devicePolicyZone ? 1 : 0);
         v.put("created_at", DateUtil.nowText());
-        return getWritableDatabase().insert("Booking", null, v);
+        return db.insertOrThrow("Booking", null, v);
     }
 
     // status = null -> lấy tất cả
     public ArrayList<Booking> getBookings(int userId, String status) {
+        return readBookings(userId, status, -1, 0, 0);
+    }
+
+    public ArrayList<Booking> getBookingsPage(int userId, String status, int offset, int size) {
+        if (offset < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Invalid booking page");
+        return readBookings(userId, status, -1, offset, size);
+    }
+
+    public Booking getOwnedBooking(int userId, int bookingId) {
+        if (bookingId <= 0) return null;
+        ArrayList<Booking> rows = readBookings(userId, null, bookingId, 0, 1);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    private ArrayList<Booking> readBookings(int userId, String status, int bookingId, int offset, int size) {
+        User user = getUser(userId);
+        if (user == null || user.locked) return new ArrayList<>();
         completePastBookings(userId);
-        String sql = "SELECT b.id, b.listing_id, l.name, b.check_in, b.check_out, " +
-                "b.guests, b.total, b.status, b.ref_code " +
+        String sql = "SELECT b.id, b.listing_id, COALESCE(b.stay_name, l.name), b.check_in, b.check_out, " +
+                "b.guests, b.total, b.status, b.ref_code, l.image, b.created_at, b.policy_version, b.refund, "
+                + "b.nightly_rate, b.service_fee, b.payment_method, b.policy_zone, b.device_policy_zone " +
                 "FROM Booking b JOIN Listing l ON l.id = b.listing_id WHERE b.user_id=?";
         ArrayList<String> args = new ArrayList<>();
         args.add(String.valueOf(userId));
-        if (status != null) {
+        if (Constants.STATUS_PAID.equals(status)) {
+            sql += " AND b.status IN (?, ?, ?)";
+            args.add(Constants.STATUS_PAID);
+            args.add(Constants.STATUS_PAYMENT_PENDING);
+            args.add(Constants.STATUS_PAYMENT_FAILED);
+        } else if (status != null) {
             sql += " AND b.status=?";
             args.add(status);
         }
-        sql += " ORDER BY b.check_in DESC";
+        if (bookingId > 0) {
+            sql += " AND b.id=?";
+            args.add(String.valueOf(bookingId));
+        }
+        sql += Constants.STATUS_PAID.equals(status) ? " ORDER BY b.check_in ASC, b.id ASC"
+                : " ORDER BY b.check_in DESC, b.id DESC";
 
+        if (size > 0) {
+            sql += " LIMIT ? OFFSET ?";
+            args.add(String.valueOf(size));
+            args.add(String.valueOf(offset));
+        }
         Cursor c = getReadableDatabase().rawQuery(sql, args.toArray(new String[0]));
         ArrayList<Booking> list = new ArrayList<>();
         while (c.moveToNext()) {
@@ -871,6 +1003,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             b.total = c.getDouble(6);
             b.status = c.getString(7);
             b.refCode = c.getString(8);
+            b.image = c.getString(9);
+            b.createdAt = c.getString(10);
+            b.policyVersion = c.getString(11);
+            b.refund = c.getDouble(12);
+            b.nightlyRate = c.isNull(13) ? null : c.getInt(13);
+            b.serviceFee = c.isNull(14) ? null : c.getDouble(14);
+            b.paymentMethod = c.getString(15);
+            b.policyZone = c.getString(16);
+            b.devicePolicyZone = c.getInt(17) != 0;
             list.add(b);
         }
         c.close();
@@ -879,28 +1020,51 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Huỷ đơn của chính khách này. Chỉ huỷ được đơn PAID chưa tới ngày nhận phòng.
     // Trả về số tiền hoàn (theo chính sách) hoặc -1 nếu không huỷ được (sai chủ đơn, đã huỷ, đã qua ngày...).
-    public double cancelBooking(int userId, int bookingId) {
-        SQLiteDatabase w = getWritableDatabase();
-        Cursor c = w.rawQuery("SELECT total, check_in FROM Booking WHERE id=? AND user_id=? AND status='PAID'",
-                new String[]{String.valueOf(bookingId), String.valueOf(userId)});
-        double total = 0;
-        String checkIn = null;
-        if (c.moveToFirst()) {
-            total = c.getDouble(0);
-            checkIn = c.getString(1);
+    public double cancelBooking(int userId, com.example.travelingapp.util.CancellationPolicy.Quote displayed, String reason) {
+        int bookingId = displayed.bookingId;
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            Booking booking = getOwnedBooking(userId, bookingId);
+            if (booking == null) return -1;
+            long now = android.os.SystemClock.elapsedRealtime();
+            com.example.travelingapp.util.CancellationPolicy.Quote current =
+                    com.example.travelingapp.util.CancellationPolicy.quote(booking, now);
+            if (!displayed.matches(current, now)) return -1;
+            double refund = displayed.refund;
+            ContentValues values = new ContentValues();
+            values.put("cancel_reason", reason);
+            values.put("status", Constants.STATUS_CANCELLED);
+            values.put("refund", refund);
+            int changed = db.update("Booking", values, "id=? AND user_id=? AND status='PAID'",
+                    new String[]{String.valueOf(bookingId), String.valueOf(userId)});
+            if (changed != 1) return -1;
+            insertBookingEvent(db, userId, bookingId, "cancelled",
+                    context.getString(com.example.travelingapp.R.string.notif_cancel_title),
+                    context.getString(com.example.travelingapp.R.string.notif_cancel_msg, booking.refCode, PricingUtil.money(refund)));
+            Listing stay = getListing(booking.listingId);
+            if (stay != null && stay.hostId > 0) {
+                insertBookingEvent(db, stay.hostId, -1, "host-cancelled:" + bookingId,
+                        context.getString(com.example.travelingapp.R.string.host_cancel_title),
+                        context.getString(com.example.travelingapp.R.string.host_cancel_msg, booking.listingName, booking.refCode));
+            }
+            db.setTransactionSuccessful();
+            return refund;
+        } finally {
+            db.endTransaction();
         }
-        c.close();
-        if (checkIn == null) return -1;
-        int days = DateUtil.daysUntil(checkIn);
-        if (days < 0) return -1;
-        double refund = PricingUtil.refund(total, days);
-        ContentValues v = new ContentValues();
-        v.put("status", Constants.STATUS_CANCELLED);
-        v.put("refund", refund);
-        // Điều kiện status='PAID' trong câu lệnh: bấm huỷ 2 lần cũng chỉ huỷ 1 lần
-        int n = w.update("Booking", v, "id=? AND user_id=? AND status='PAID'",
-                new String[]{String.valueOf(bookingId), String.valueOf(userId)});
-        return n > 0 ? refund : -1;
+    }
+
+    private void insertBookingEvent(SQLiteDatabase db, int userId, int bookingId, String event,
+                                    String title, String message) {
+        ContentValues values = new ContentValues();
+        values.put("user_id", userId);
+        values.put("event_key", bookingId > 0 ? event + ":" + bookingId : event);
+        if (bookingId > 0) values.put("booking_id", bookingId);
+        values.put("title", title);
+        values.put("content", message);
+        values.put("created_at", DateUtil.nowText());
+        db.insertOrThrow("Notification", null, values);
     }
 
     // Khách có đơn đã hoàn tất ở chỗ này không? (điều kiện để được viết đánh giá)
@@ -984,6 +1148,214 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "status='PAID' AND check_out < ?", new String[]{DateUtil.addDays(0)});
     }
 
+    public static final String DEMO_MOBILE = com.example.travelingapp.util.DemoPhoneNumber.SAMPLE;
+
+    public int openVerifiedDemoProfile(String mobile) {
+        if (!DEMO_MOBILE.equals(mobile)) return -1;
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues v = new ContentValues();
+        v.put("demo_mobile", mobile);
+        v.put("name", "");
+        db.insertWithOnConflict("User", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+        try (Cursor c = db.rawQuery("SELECT id FROM User WHERE demo_mobile=? AND locked=0",
+                new String[]{mobile})) {
+            return c.moveToFirst() ? c.getInt(0) : -1;
+        }
+    }
+
+    public static final class ProfileDetails {
+        public String mobile;
+        public String email;
+        public String avatar;
+    }
+
+    public ProfileDetails getProfileDetails(int userId) {
+        ProfileDetails result = new ProfileDetails();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT demo_mobile, contact_email, avatar_file FROM User WHERE id=? AND locked=0",
+                new String[]{String.valueOf(userId)})) {
+            if (c.moveToFirst()) {
+                result.mobile = c.getString(0);
+                result.email = c.getString(1);
+                result.avatar = c.getString(2);
+            }
+        }
+        return result;
+    }
+
+    public boolean saveProfileChanges(int userId, String name, String email, boolean changeAvatar,
+                                      String previousAvatar, String avatarFile) {
+        ContentValues values = new ContentValues();
+        if (name != null) {
+            name = com.example.travelingapp.util.ProfileFields.normalize(name);
+            if (!com.example.travelingapp.util.ProfileFields.validName(name)) return false;
+            values.put("name", name);
+        }
+        if (email != null) {
+            email = email.trim();
+            if (!email.isEmpty() && !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return false;
+            values.put("contact_email", email);
+        }
+        String selection = "id=? AND locked=0";
+        ArrayList<String> args = new ArrayList<>();
+        args.add(String.valueOf(userId));
+        if (changeAvatar) {
+            values.put("avatar_file", avatarFile);
+            if (previousAvatar == null) selection += " AND avatar_file IS NULL";
+            else {
+                selection += " AND avatar_file=?";
+                args.add(previousAvatar);
+            }
+        }
+        return values.size() > 0
+                && getWritableDatabase().update("User", values, selection, args.toArray(new String[0])) == 1;
+    }
+
+    public static final class FeedItem {
+        public int id;
+        public int bookingId;
+        public String title;
+        public String body;
+        public String time;
+        public boolean unread;
+        public String eventKey;
+    }
+
+    public ArrayList<FeedItem> getFeed(int userId) {
+        ArrayList<FeedItem> result = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id, booking_id, title, content, created_at, read_at, event_key FROM Notification "
+                        + "WHERE user_id=? AND EXISTS (SELECT 1 FROM User WHERE id=user_id AND locked=0) "
+                        + "ORDER BY created_at DESC, id DESC",
+                new String[]{String.valueOf(userId)})) {
+            while (c.moveToNext()) {
+                FeedItem item = new FeedItem();
+                item.id = c.getInt(0);
+                item.bookingId = c.getInt(1);
+                item.title = c.getString(2);
+                item.body = c.getString(3);
+                item.time = c.getString(4);
+                item.unread = c.isNull(5);
+                item.eventKey = c.getString(6);
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
+    public int unreadFeedCount(int userId) {
+        try (Cursor cursor = getReadableDatabase().rawQuery(
+                "SELECT COUNT(*) FROM Notification WHERE user_id=? AND read_at IS NULL "
+                        + "AND EXISTS (SELECT 1 FROM User WHERE id=user_id AND locked=0)",
+                new String[]{String.valueOf(userId)})) {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        }
+    }
+
+    public void markBookingAlertRead(int userId, int bookingId, String event) {
+        if (!"confirmed".equals(event) && !"cancelled".equals(event)) return;
+        ContentValues values = new ContentValues();
+        values.put("read_at", DateUtil.nowText());
+        getWritableDatabase().update("Notification", values,
+                "user_id=? AND booking_id=? AND event_key=? AND read_at IS NULL "
+                        + "AND EXISTS (SELECT 1 FROM User WHERE id=user_id AND locked=0)",
+                new String[]{String.valueOf(userId), String.valueOf(bookingId), event + ":" + bookingId});
+    }
+
+    public void markFeedRead(int userId, int itemId) {
+        ContentValues v = new ContentValues();
+        v.put("read_at", DateUtil.nowText());
+        String where = "user_id=? AND read_at IS NULL "
+                + "AND EXISTS (SELECT 1 FROM User WHERE id=user_id AND locked=0)";
+        String[] args = itemId > 0
+                ? new String[]{String.valueOf(userId), String.valueOf(itemId)}
+                : new String[]{String.valueOf(userId)};
+        getWritableDatabase().update("Notification", v, where + (itemId > 0 ? " AND id=?" : ""), args);
+    }
+
+    public static final class DemoMessage {
+        public final long rowId;
+        public final String text;
+        public final String time;
+
+        DemoMessage(long rowId, String text, String time) {
+            this.rowId = rowId;
+            this.text = text;
+            this.time = time;
+        }
+    }
+
+    public static final class DemoConversation {
+        public final int bookingId;
+        public final String subject;
+        public final String preview;
+        public final String time;
+
+        DemoConversation(int bookingId, String subject, String preview, String time) {
+            this.bookingId = bookingId;
+            this.subject = subject;
+            this.preview = preview;
+            this.time = time;
+        }
+    }
+
+    public ArrayList<DemoConversation> getDemoConversations(int userId) {
+        ArrayList<DemoConversation> result = new ArrayList<>();
+        if (!hasDemoThread(userId, 0)) return result;
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT m.thread_id, COALESCE(b.stay_name, l.name), substr(m.body,1,90), m.created_at "
+                        + "FROM DemoMessage m LEFT JOIN Booking b ON b.id=m.thread_id AND b.user_id=m.user_id "
+                        + "LEFT JOIN Listing l ON l.id=b.listing_id WHERE m.user_id=? "
+                        + "AND (m.thread_id=0 OR b.id IS NOT NULL) AND m.rowid IN "
+                        + "(SELECT MAX(rowid) FROM DemoMessage WHERE user_id=? GROUP BY thread_id) "
+                        + "ORDER BY m.rowid DESC",
+                new String[]{String.valueOf(userId), String.valueOf(userId)})) {
+            boolean general = false;
+            while (c.moveToNext()) {
+                int threadId = c.getInt(0);
+                String subject = threadId == 0 ? "General support" : c.getString(1) + " · #"
+                        + Booking.displayId(threadId);
+                result.add(new DemoConversation(threadId, subject, c.getString(2), c.getString(3)));
+                if (threadId == 0) general = true;
+            }
+            if (!general) result.add(new DemoConversation(0, "General support", "Ask a question about your trip", ""));
+        }
+        return result;
+    }
+
+    public ArrayList<DemoMessage> getDemoMessages(int userId, int bookingId, long beforeRowId, int size) {
+        ArrayList<DemoMessage> result = new ArrayList<>();
+        if (size < 1 || size > 100 || !hasDemoThread(userId, bookingId)) return result;
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT rowid, body, created_at FROM DemoMessage WHERE user_id=? AND thread_id=? "
+                        + "AND rowid < ? ORDER BY rowid DESC LIMIT ?",
+                new String[]{String.valueOf(userId), String.valueOf(bookingId), String.valueOf(beforeRowId), String.valueOf(size)})) {
+            while (c.moveToNext()) result.add(new DemoMessage(c.getLong(0), c.getString(1), c.getString(2)));
+        }
+        return result;
+    }
+
+    public boolean hasDemoThread(int userId, int bookingId) {
+        User me = getUser(userId);
+        return me != null && !me.locked && (bookingId == 0 || getOwnedBooking(userId, bookingId) != null);
+    }
+
+    public boolean saveDemoMessage(int userId, int bookingId, String messageId, String text) {
+        if (!hasDemoThread(userId, bookingId) || text.isEmpty() || text.length() > 2000) return false;
+        ContentValues v = new ContentValues();
+        v.put("user_id", userId);
+        v.put("thread_id", bookingId);
+        v.put("message_id", messageId);
+        v.put("body", text);
+        v.put("created_at", DateUtil.nowText());
+        SQLiteDatabase db = getWritableDatabase();
+        if (db.insertWithOnConflict("DemoMessage", null, v, SQLiteDatabase.CONFLICT_IGNORE) >= 0) return true;
+        try (Cursor c = db.rawQuery("SELECT 1 FROM DemoMessage WHERE user_id=? AND thread_id=? AND message_id=?",
+                new String[]{String.valueOf(userId), String.valueOf(bookingId), messageId})) {
+            return c.moveToFirst();
+        }
+    }
+
     // ===================== HỒ SƠ =====================
     public User getUser(int userId) {
         Cursor c = getReadableDatabase().rawQuery(
@@ -1000,7 +1372,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // ===================== THÔNG BÁO (Inbox) =====================
     public void insertNotification(int userId, String title, String content) {
+        insertNotification(userId, title, content, -1);
+    }
+
+    public void insertNotification(int userId, String title, String content, int bookingId) {
         ContentValues v = new ContentValues();
+        if (bookingId > 0) v.put("booking_id", bookingId);
         v.put("user_id", userId);
         v.put("title", title);
         v.put("content", content);
