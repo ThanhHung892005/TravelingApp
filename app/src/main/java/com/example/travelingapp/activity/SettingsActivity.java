@@ -1,5 +1,7 @@
 package com.example.travelingapp.activity;
 
+import com.example.travelingapp.R;
+
 import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -45,7 +47,7 @@ public class SettingsActivity extends AppCompatActivity {
                     persist(BookingAlerts.ENABLED, true);
                 } else {
                     updateControls();
-                    say("Android notifications are off. You can still read updates in the app.");
+                    say("Thông báo Android đang tắt. Bạn vẫn xem được cập nhật trong app.");
                 }
             });
 
@@ -65,28 +67,28 @@ public class SettingsActivity extends AppCompatActivity {
             enableOnReturn = state.getBoolean("enableOnReturn");
         }
         SpecScreen screen = new SpecScreen(this, "Settings", this::finish);
-        screen.scroll.setId(1701);
+        screen.scroll.setId(R.id.settings_scroll);
         screen.heading("Preferences");
-        screen.card("Language", "App default");
-        screen.card("Display currency", "USD");
-        LinearLayout notifications = screen.card("Notifications", "Booking updates stay available in the app.");
+        screen.card("Language", "Mặc định của app");
+        screen.card("Tiền tệ hiển thị", "USD");
+        LinearLayout notifications = screen.card("Notifications", "Cập nhật đặt chỗ vẫn xem được trong app.");
         alerts = new MaterialSwitch(this);
         alerts.setShowText(false);
-        alerts.setText("Booking alerts on this device");
+        alerts.setText("Báo đặt chỗ trên máy này");
         alerts.setMinHeight(screen.dp(48));
         alerts.setOnCheckedChangeListener((control, enabled) -> changeAlerts(enabled));
         notifications.addView(alerts);
-        openAndroid = screen.button("Open Android notification settings", this::openSystemSettings, false);
+        openAndroid = screen.button("Mở cài đặt thông báo Android", this::openSystemSettings, false);
         notifications.addView(openAndroid);
         email = new MaterialSwitch(this);
         email.setShowText(false);
-        email.setText("Email offers");
+        email.setText("Ưu đãi qua email");
         email.setMinHeight(screen.dp(48));
         email.setOnCheckedChangeListener((control, enabled) -> {
             if (!updating && activeSession()) persist(EMAIL_OFFERS, enabled);
         });
         notifications.addView(email);
-        notifications.addView(screen.text("Email preference is stored on this device.", 14, SpecScreen.MUTED, false));
+        notifications.addView(screen.text("Lựa chọn email được lưu trên máy này.", 14, SpecScreen.MUTED, false));
 
         feedback = screen.text("", 14, SpecScreen.TEAL, false);
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -95,11 +97,11 @@ public class SettingsActivity extends AppCompatActivity {
 
         LinearLayout about = screen.card("About", appVersion());
         about.addView(screen.button("Privacy", () -> showInfo("Privacy",
-                "Profile details, preferences and bookings are stored on this device. "
-                        + "A selected profile photo is copied to private app storage."), false));
-        about.addView(screen.button("Terms", () -> showInfo("Demo terms",
-                "Demo bookings and payments do not reserve actual accommodation or charge money."), false));
-        about.addView(screen.button("View introduction", () ->
+                "Hồ sơ, tuỳ chọn và đặt chỗ được lưu trên máy này. "
+                        + "Ảnh đại diện đã chọn được sao chép vào bộ nhớ riêng của app."), false));
+        about.addView(screen.button("Terms", () -> showInfo("Điều khoản demo",
+                "Đặt chỗ và thanh toán demo không giữ chỗ thật và không trừ tiền."), false));
+        about.addView(screen.button("Xem giới thiệu", () ->
                 startActivity(new Intent(this, OnboardingActivity.class).putExtra(OnboardingActivity.REPLAY, true)), false));
         setContentView(screen.root);
         updateControls();
@@ -145,7 +147,7 @@ public class SettingsActivity extends AppCompatActivity {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
         } else {
             updateControls();
-            say("Allow notifications in Android settings to enable booking alerts.");
+            say("Hãy cho phép thông báo trong cài đặt Android để bật báo đặt chỗ.");
         }
     }
 
@@ -153,10 +155,10 @@ public class SettingsActivity extends AppCompatActivity {
         boolean before = preferences.getBoolean(key, false);
         if (preferences.edit().putBoolean(key, enabled).commit()) {
             if (BookingAlerts.ENABLED.equals(key) && !enabled) BookingAlerts.clear(this);
-            say("Preference saved.");
+            say("Đã lưu tuỳ chọn.");
         } else {
             preferences.edit().putBoolean(key, before).apply();
-            say("Could not save this preference. Your previous setting was restored.");
+            say("Không lưu được tuỳ chọn. Đã khôi phục cài đặt trước.");
         }
         updateControls();
     }

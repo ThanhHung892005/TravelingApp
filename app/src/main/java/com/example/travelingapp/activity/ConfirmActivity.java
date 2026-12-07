@@ -42,6 +42,7 @@ public class ConfirmActivity extends AppCompatActivity {
     private DemoCard sessionCard;
     private CountDownTimer holdTimer;
     private boolean policyReviewed;
+    private String shownHint = "";   // gợi ý đang hiện ở ô thông báo
     private long holdUntil;
     private String requestKey;
 
@@ -108,16 +109,16 @@ public class ConfirmActivity extends AppCompatActivity {
             listing = db.getListing(listingId);
             CheckoutQuote current = CheckoutQuote.from(listing, checkIn, checkOut, guests);
             if (!Objects.equals(quote, current)) {
-                if (quote != null || policyReviewed) feedback("Checkout changed. Review the current policy and total.");
+                if (quote != null || policyReviewed) feedback("Thanh toán đã thay đổi. Hãy xem lại chính sách và tổng tiền.");
                 quote = current;
                 policyReviewed = false;
                 payment = null;
                 requestKey = UUID.randomUUID().toString();
             }
-            if (listing == null || CancellationPolicy.forStay(listing) == null) feedback("A booking policy is required.");
+            if (listing == null || CancellationPolicy.forStay(listing) == null) feedback("Cần có chính sách đặt chỗ.");
             showSummary();
         } catch (SQLiteException error) {
-            feedback("Could not load the checkout. Go back and try again.");
+            feedback("Không tải được thanh toán. Quay lại và thử lại.");
             quote = null;
             showSummary();
         }
@@ -131,7 +132,7 @@ public class ConfirmActivity extends AppCompatActivity {
                 || payment.expired() || SystemClock.elapsedRealtime() >= holdUntil
                 || new SessionManager(this).getUserId() != userId || !button.isEnabled()) return;
         button.setEnabled(false);
-        feedback("Confirming demo payment…");
+        feedback("Đang xác nhận thanh toán demo…");
         long bookingId;
         try {
             String ref = requestKey.replace("-", "").substring(0, 14).toUpperCase(java.util.Locale.ROOT);
@@ -143,14 +144,14 @@ public class ConfirmActivity extends AppCompatActivity {
             reloadQuote();
             if (bookingId == DatabaseHelper.DEMO_PAYMENT_DECLINED) {
                 payment = null;
-                feedback("Demo payment declined. Choose another demo card.");
+                feedback("Thanh toán demo bị từ chối. Hãy chọn thẻ demo khác.");
             } else {
-                feedback("Booking could not be confirmed. Review availability and try again.");
+                feedback("Không xác nhận được đặt chỗ. Kiểm tra lịch trống và thử lại.");
             }
             showSummary();
             return;
         }
-        BookingAlerts.show(this, userId, (int) bookingId, "confirmed", "Booking confirmed");
+        BookingAlerts.show(this, userId, (int) bookingId, "confirmed", "Đã xác nhận đặt chỗ");
         startActivity(new Intent(this, SuccessActivity.class)
                 .putExtra(BookingDetailsActivity.BOOKING_ID, (int) bookingId));
         finish();
@@ -158,24 +159,35 @@ public class ConfirmActivity extends AppCompatActivity {
 
     private void showSummary() {
         TextView pay = findViewById(R.id.btnPaymentMethod);
-        pay.setText(payment == null ? "Choose demo payment method" : payment.label());
+        pay.setText(payment == null ? "Chọn phương thức thanh toán demo" : payment.label());
         pay.setEnabled(quote != null);
         TextView policy = findViewById(R.id.btnPolicies);
-        policy.setText(policyReviewed ? "Policies reviewed" : "Review cancellation policy");
+        policy.setText(policyReviewed ? "Đã xem chính sách" : "Xem chính sách huỷ");
         policy.setEnabled(listing != null);
         TextView book = findViewById(R.id.btnBook);
-        book.setText(quote == null ? "Confirm demo booking" : "Confirm demo booking · " + PricingUtil.money(quote.total));
-        book.setEnabled(quote != null && policyReviewed && payment != null && !payment.expired());
+        book.setText(quote == null ? "Xác nhận đặt chỗ demo" : "Xác nhận đặt chỗ demo · " + PricingUtil.money(quote.total));
+        boolean ready = quote != null && policyReviewed && payment != null && !payment.expired();
+        book.setEnabled(ready);
+        book.setAlpha(ready ? 1f : 0.5f);   // nút mờ khi chưa đủ điều kiện
+        // Gợi ý lý do nút đang khoá (chỉ ghi đè khi ô thông báo trống hoặc đang là gợi ý cũ)
+        String hint = "";
+        if (quote != null && payment == null) hint = "Chọn hình thức thanh toán để tiếp tục.";
+        else if (quote != null && !policyReviewed) hint = "Xem chính sách huỷ để tiếp tục.";
+        else if (payment != null && payment.expired()) hint = "Thẻ đã hết hạn, hãy chọn thẻ khác.";
+        TextView fb = findViewById(R.id.checkoutFeedback);
+        CharSequence current = fb.getText();
+        if (current.length() == 0 || current.toString().equals(shownHint)) fb.setText(hint);
+        shownHint = hint;
         if (listing != null) {
             ((TextView) findViewById(R.id.tvName)).setText(getString(R.string.confirm_name_price, listing.name, listing.price));
             if (listing.image != null) ((ImageView) findViewById(R.id.imgThumb)).setImageResource(
                     getResources().getIdentifier(listing.image, "drawable", getPackageName()));
         }
-        ((TextView) findViewById(R.id.tvTrip)).setText(DateUtil.stayDates(checkIn, checkOut) + " · " + guests + " guests");
-        ((TextView) findViewById(R.id.tvPriceDetail)).setText(quote == null ? "Quote unavailable"
-                : PricingUtil.money(quote.nightlyRate) + " × " + quote.nights + " nights · " + PricingUtil.money(quote.roomTotal)
-                + "\nService fee · " + PricingUtil.money(quote.fee) + "\nDemo tax · $0"
-                + "\nTotal · " + PricingUtil.money(quote.total) + " USD");
+        ((TextView) findViewById(R.id.tvTrip)).setText(DateUtil.stayDates(checkIn, checkOut) + " · " + guests + " khách");
+        ((TextView) findViewById(R.id.tvPriceDetail)).setText(quote == null ? "Không có báo giá"
+                : PricingUtil.money(quote.nightlyRate) + " × " + quote.nights + " đêm · " + PricingUtil.money(quote.roomTotal)
+                + "\nPhí dịch vụ · " + PricingUtil.money(quote.fee) + "\nThuế demo · $0"
+                + "\nTổng · " + PricingUtil.money(quote.total) + " USD");
     }
 
     private void feedback(String text) {
@@ -220,7 +232,7 @@ public class ConfirmActivity extends AppCompatActivity {
         int newGuests = data.getIntExtra(Constants.EXTRA_GUESTS, guests);
         if (listing == null || newIn == null || newOut == null || DateUtil.nights(newIn, newOut) <= 0
                 || newIn.compareTo(DateUtil.addDays(0)) < 0) {
-            feedback("Choose valid check-in and check-out dates.");
+            feedback("Chọn ngày nhận và trả phòng hợp lệ.");
             return;
         }
         if (newGuests < 1 || newGuests > listing.guestsMax) {
@@ -228,7 +240,7 @@ public class ConfirmActivity extends AppCompatActivity {
             return;
         }
         if (!db.isAvailable(listingId, newIn, newOut) || db.hasOverlappingBooking(userId, newIn, newOut)) {
-            feedback("Those dates are no longer available for this checkout.");
+            feedback("Các ngày này không còn trống.");
             return;
         }
         checkIn = newIn;

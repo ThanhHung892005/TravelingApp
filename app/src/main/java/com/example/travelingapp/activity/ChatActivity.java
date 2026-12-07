@@ -23,7 +23,7 @@ import java.util.Collections;
 import java.util.UUID;
 
 public class ChatActivity extends AppCompatActivity {
-    public static final String SUPPORT = "Travelling Support";
+    public static final String SUPPORT = "Hỗ trợ Travelling";
     private static final int PAGE_SIZE = 25;
     private int userId;
     private int bookingId;
@@ -56,7 +56,7 @@ public class ChatActivity extends AppCompatActivity {
         String draft = state == null ? drafts.getString(draftKey(), "") : state.getString("draft", "");
         messageId = state == null ? drafts.getString(draftKey() + "_retry", null) : state.getString("messageId");
         failedText = messageId == null ? null : draft.trim();
-        render(draft, failedText == null ? "" : "Message could not be saved.");
+        render(draft, failedText == null ? "" : "Không lưu được tin nhắn.");
     }
 
     private String draftKey() {
@@ -69,32 +69,32 @@ public class ChatActivity extends AppCompatActivity {
         setContentView(screen.root);
         try (DatabaseHelper db = new DatabaseHelper(this)) {
             if (!db.hasDemoThread(userId, bookingId)) {
-                screen.heading("Conversation unavailable");
+                screen.heading("Không có cuộc trò chuyện");
                 composer = null;
                 return;
             }
             Booking booking = db.getOwnedBooking(userId, bookingId);
-            if (booking != null) screen.card("Booking #" + Booking.displayId(booking.id), booking.listingName);
+            if (booking != null) screen.card("Đơn #" + Booking.displayId(booking.id), booking.listingName);
         } catch (SQLiteException failure) {
-            screen.paragraph("Conversation could not be loaded.");
+            screen.paragraph("Không tải được cuộc trò chuyện.");
             screen.body.addView(screen.button("Retry", () -> render(draft, error), false));
             return;
         }
-        screen.paragraph("Demo conversation. Messages stay on this device.");
-        screen.card(SUPPORT, "How can we help with your trip?");
-        older = screen.button("Load older messages", () -> loadHistory(false), false);
+        screen.paragraph("Trò chuyện demo. Tin nhắn chỉ lưu trên máy này.");
+        screen.card(SUPPORT, "Chúng tôi giúp gì cho chuyến đi của bạn?");
+        older = screen.button("Tải tin nhắn cũ hơn", () -> loadHistory(false), false);
         screen.body.addView(older, -1, -2);
         history = screen.column();
         screen.body.addView(history, -1, -2);
         if (!error.isEmpty()) screen.paragraph(error);
         composer = new EditText(this);
-        composer.setHint("Type a message…");
+        composer.setHint("Nhập tin nhắn…");
         composer.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
         composer.setText(draft);
         composer.setMinHeight(screen.dp(48));
         screen.showFooter();
         screen.footer.addView(composer, -1, -2);
-        MaterialButton send = screen.action(error.isEmpty() ? "Send" : "Retry message", this::send, true);
+        MaterialButton send = screen.action(error.isEmpty() ? "Send" : "Gửi lại tin nhắn", this::send, true);
         Runnable validate = () -> send.setEnabled(!composer.getText().toString().trim().isEmpty());
         PhoneAuthActivity.watch(composer, validate);
         validate.run();
@@ -106,7 +106,7 @@ public class ChatActivity extends AppCompatActivity {
         try (DatabaseHelper db = new DatabaseHelper(this)) {
             messages = db.getDemoMessages(userId, bookingId, beforeRowId, PAGE_SIZE + 1);
         } catch (SQLiteException error) {
-            older.setText("History unavailable · Retry");
+            older.setText("Không có lịch sử · Thử lại");
             return;
         }
         boolean more = messages.size() > PAGE_SIZE;
@@ -120,9 +120,9 @@ public class ChatActivity extends AppCompatActivity {
         for (DatabaseHelper.DemoMessage message : messages) {
             LinearLayout bubble = screen.card(page, "You", message.text);
             bubble.setBackground(screen.shape(SpecScreen.PALE, 0, 14));
-            bubble.addView(screen.text(message.time + " · Saved locally", 12, SpecScreen.MUTED, false));
+            bubble.addView(screen.text(message.time + " · Đã lưu trên máy", 12, SpecScreen.MUTED, false));
         }
-        older.setText("Load older messages");
+        older.setText("Tải tin nhắn cũ hơn");
         older.setVisibility(more ? View.VISIBLE : View.GONE);
         if (bookingId == 0) getSharedPreferences("support_read_" + userId, MODE_PRIVATE)
                 .edit().putBoolean("welcome", true).apply();
@@ -153,7 +153,7 @@ public class ChatActivity extends AppCompatActivity {
         } catch (SQLiteException ignored) {
             // Keep the same client ID and draft when retrying.
         }
-        render(text, "Message could not be saved.");
+        render(text, "Không lưu được tin nhắn.");
     }
 
     private void saveDraft(String draft) {

@@ -62,7 +62,7 @@ public class NotificationsActivity extends AppCompatActivity {
         SpecScreen loading = new SpecScreen(this, "Notifications", this::finish);
         loading.heading("Updates");
         ProgressBar progress = new ProgressBar(this);
-        progress.setContentDescription("Loading notifications");
+        progress.setContentDescription("Đang tải thông báo");
         loading.body.addView(progress, loading.dp(32), loading.dp(32));
         setContentView(loading.root);
         reader.execute(() -> {
@@ -85,7 +85,7 @@ public class NotificationsActivity extends AppCompatActivity {
 
     private void showReadError(int scrollY, String message) {
         screen = new SpecScreen(this, "Notifications", this::finish);
-        screen.heading("Could not load notifications");
+        screen.heading("Không tải được thông báo");
         screen.body.addView(screen.button("Retry", () -> refresh(scrollY, message), false));
         setContentView(screen.root);
     }
@@ -100,9 +100,9 @@ public class NotificationsActivity extends AppCompatActivity {
             feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             screen.body.addView(feedback);
         }
-        if (items.isEmpty()) screen.paragraph("You have no notifications.");
+        if (items.isEmpty()) screen.paragraph("Bạn chưa có thông báo.");
         if (unread > 0) {
-            screen.body.addView(screen.button("Mark all as read", () -> markRead(null), false));
+            screen.body.addView(screen.button("Đánh dấu đã đọc tất cả", () -> markRead(null), false));
         }
         String today = DateUtil.addDays(0);
         String lastGroup = null;
@@ -110,7 +110,7 @@ public class NotificationsActivity extends AppCompatActivity {
             String group = item.time != null && item.time.startsWith(today) ? "Today" : "Earlier";
             if (!group.equals(lastGroup)) {
                 TextView section = screen.text(group, 16, SpecScreen.INK, true);
-                section.setAccessibilityHeading(true);
+                androidx.core.view.ViewCompat.setAccessibilityHeading(section, true);
                 screen.body.addView(section);
                 lastGroup = group;
             }
@@ -142,14 +142,14 @@ public class NotificationsActivity extends AppCompatActivity {
         text.addView(screen.text(item.title, 15, SpecScreen.INK, true));
         text.addView(screen.text(item.body, 14, SpecScreen.MUTED, false));
         String timestamp = item.time == null ? "" : today && item.time.length() >= 16 ? item.time.substring(11, 16) : item.time;
-        text.addView(screen.text(timestamp + (item.unread ? " · Unread" : ""), 12, SpecScreen.TEAL, false));
+        text.addView(screen.text(timestamp + (item.unread ? " · Chưa đọc" : ""), 12, SpecScreen.TEAL, false));
         row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
         if (item.unread || item.bookingId > 0) {
             row.setOnClickListener(view -> markRead(item));
             row.setFocusable(true);
             row.setContentDescription(item.title + ". " + item.body + ". " + timestamp
-                    + (item.unread ? ". Unread." : ". Read.")
-                    + (item.bookingId > 0 ? " Open booking." : " Mark as read."));
+                    + (item.unread ? ". Chưa đọc." : ". Đã đọc.")
+                    + (item.bookingId > 0 ? " Mở đặt chỗ." : " Đánh dấu đã đọc."));
             text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         screen.body.addView(row, params);
@@ -166,11 +166,11 @@ public class NotificationsActivity extends AppCompatActivity {
                     startActivity(target);
                     return;
                 }
-                refresh(scrollY, "The booking for this notification is no longer available.");
+                refresh(scrollY, "Đơn đặt chỗ của thông báo này không còn.");
                 return;
             }
         } catch (SQLiteException error) {
-            refresh(scrollY, "Could not update the read status. Try again.");
+            refresh(scrollY, "Không cập nhật được trạng thái đã đọc. Hãy thử lại.");
             return;
         }
         refresh(scrollY, null);

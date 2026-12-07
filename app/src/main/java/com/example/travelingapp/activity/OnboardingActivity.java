@@ -19,11 +19,11 @@ public class OnboardingActivity extends AppCompatActivity {
     public static final String REPLAY = "replay";
     private static final String PREFS = "onboarding";
     private static final String COMPLETED = "completed";
-    private static final String[] TITLES = {"Explore unique stays", "Find the right dates", "Book with confidence"};
+    private static final String[] TITLES = {"Khám phá chỗ ở độc đáo", "Chọn đúng ngày", "Đặt chỗ yên tâm"};
     private static final String[] DETAILS = {
-            "Discover beautiful places for your next getaway.",
-            "Choose travel dates and find a stay with room for everyone.",
-            "Review the price and cancellation policy before you confirm."
+            "Khám phá những nơi tuyệt đẹp cho chuyến đi tiếp theo.",
+            "Chọn ngày đi và tìm chỗ ở đủ chỗ cho mọi người.",
+            "Xem giá và chính sách huỷ trước khi xác nhận."
     };
     private static final int[] IMAGES = {R.drawable.onboarding_cover, R.drawable.room2, R.drawable.room3};
     private int page;
@@ -44,8 +44,8 @@ public class OnboardingActivity extends AppCompatActivity {
                     finish();
                 } else {
                     new AlertDialog.Builder(OnboardingActivity.this)
-                            .setTitle("Skip the introduction?")
-                            .setNegativeButton("Keep exploring", null)
+                            .setTitle("Bỏ qua phần giới thiệu?")
+                            .setNegativeButton("Tiếp tục xem", null)
                             .setPositiveButton("Skip", (dialog, which) -> complete())
                             .show();
                 }
@@ -72,7 +72,7 @@ public class OnboardingActivity extends AppCompatActivity {
         screen.body.addView(indicator);
         screen.heading(TITLES[page]);
         screen.paragraph(DETAILS[page]);
-        screen.action(page == TITLES.length - 1 ? "Get started" : "Next", () -> {
+        screen.action(page == TITLES.length - 1 ? "Bắt đầu" : "Next", () -> {
             if (page == TITLES.length - 1) complete();
             else {
                 page++;

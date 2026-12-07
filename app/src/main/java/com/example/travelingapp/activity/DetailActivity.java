@@ -71,10 +71,10 @@ public class DetailActivity extends AppCompatActivity {
         findViewById(R.id.btnDetailPolicies).setOnClickListener(v ->
                 startActivity(StayInformationActivity.open(this, listing.id, checkIn, false)));
 
-        // "Write a review": mở hộp thoại đánh giá
+        // "Viết đánh giá": mở hộp thoại đánh giá
         findViewById(R.id.btnWriteReview).setOnClickListener(v -> showReviewDialog());
 
-        // "Book now": sang màn xác nhận, mang theo mọi thông tin cần thiết
+        // "Đặt ngay": sang màn xác nhận, mang theo mọi thông tin cần thiết
         findViewById(R.id.btnBook).setOnClickListener(v -> {
             if (listing.hostId == userId) {   // chủ nhà không được đặt chỗ ở của chính mình
                 Toast.makeText(this, getString(R.string.err_own_listing), Toast.LENGTH_SHORT).show();
@@ -115,7 +115,7 @@ public class DetailActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.tvDescription)).setText(listing.description);
         com.example.travelingapp.util.CancellationPolicy.Terms terms =
                 com.example.travelingapp.util.CancellationPolicy.forStay(listing);
-        ((TextView) findViewById(R.id.tvPolicy)).setText(terms == null ? "Booking policy unavailable"
+        ((TextView) findViewById(R.id.tvPolicy)).setText(terms == null ? "Chưa có chính sách đặt chỗ"
                 : terms.hours() + "\n" + terms.timeline(getIntent().getStringExtra(Constants.EXTRA_CHECK_IN)));
         ((TextView) findViewById(R.id.tvPrice)).setText(getString(R.string.detail_price_from, listing.price));
     }

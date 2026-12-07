@@ -82,13 +82,13 @@ public class BookingsFragment extends Fragment {
     private void refresh(int scrollY) {
         bookings.clear();
         screen.body.removeAllViews();
-        screen.heading("Your trips");
+        screen.heading("Chuyến đi của bạn");
         LinearLayout tabs = new LinearLayout(requireContext());
         addTab(tabs, "Upcoming", Constants.STATUS_PAID);
         addTab(tabs, "Past", Constants.STATUS_COMPLETED);
         addTab(tabs, "Cancelled", Constants.STATUS_CANCELLED);
         screen.body.addView(tabs, -1, -2);
-        screen.body.addView(screen.button("Refresh bookings", () -> refresh(screen.scroll.getScrollY()), false));
+        screen.body.addView(screen.button("Làm mới đặt chỗ", () -> refresh(screen.scroll.getScrollY()), false));
         cards = screen.column();
         screen.body.addView(cards, -1, -2);
         load(scrollY);
@@ -119,7 +119,7 @@ public class BookingsFragment extends Fragment {
                 failed = true;
             }
             boolean next = hasMore;
-            String failure = failed ? "Bookings could not be loaded." : null;
+            String failure = failed ? "Không tải được đặt chỗ." : null;
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                 if (screen != activeScreen || request != revision) return;
                 if (user != new SessionManager(context).getUserId()) {
@@ -155,13 +155,13 @@ public class BookingsFragment extends Fragment {
             }
             Runnable open = () -> startActivity(BookingDetailsActivity.open(requireContext(), booking.id));
             card.setOnClickListener(view -> open.run());
-            MaterialButton details = screen.button("View details", open, false);
-            details.setContentDescription("View details for " + Booking.displayId(booking.id));
+            MaterialButton details = screen.button("Xem chi tiết", open, false);
+            details.setContentDescription("Xem chi tiết " + Booking.displayId(booking.id));
             card.addView(details, -1, -2);
         }
         if (loading) {
             ProgressBar progress = new ProgressBar(requireContext());
-            progress.setContentDescription("Loading bookings");
+            progress.setContentDescription("Đang tải đặt chỗ");
             cards.addView(progress, screen.dp(32), screen.dp(32));
         } else if (error != null) {
             cards.addView(screen.text(error, 15, SpecScreen.MUTED, false));
@@ -170,9 +170,9 @@ public class BookingsFragment extends Fragment {
             String group = Constants.STATUS_PAID.equals(status) ? "upcoming"
                     : Constants.STATUS_COMPLETED.equals(status) ? "past" : "cancelled";
             cards.addView(screen.text("No " + group + " bookings.", 15, SpecScreen.MUTED, false));
-            cards.addView(screen.button("Explore stays", () -> ((MainActivity) requireActivity()).openTab(0), true));
+            cards.addView(screen.button("Khám phá chỗ ở", () -> ((MainActivity) requireActivity()).openTab(0), true));
         } else if (more) {
-            cards.addView(screen.button("Load more bookings", () -> {
+            cards.addView(screen.button("Tải thêm đặt chỗ", () -> {
                 requestedCount = bookings.size() + PAGE_SIZE;
                 load(screen.scroll.getScrollY());
             }, false));

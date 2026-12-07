@@ -37,16 +37,16 @@ public class BookingDetailsActivity extends AppCompatActivity {
                 try {
                     Booking booking = loadBooking(false);
                     if (!DemoReceipt.available(booking)) {
-                        Toast.makeText(this, "Receipt unavailable.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Không có biên lai.", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     try (OutputStream output = getContentResolver().openOutputStream(uri)) {
-                        if (output == null) throw new IOException("Document unavailable");
+                        if (output == null) throw new IOException("Không có tài liệu");
                         output.write(DemoReceipt.text(booking).getBytes(StandardCharsets.UTF_8));
                     }
-                    Toast.makeText(this, "Demo receipt saved.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Đã lưu biên lai demo.", Toast.LENGTH_SHORT).show();
                 } catch (IOException | RuntimeException error) {
-                    Toast.makeText(this, "Could not save the demo receipt.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Không lưu được biên lai demo.", Toast.LENGTH_SHORT).show();
                 }
             });
 
@@ -58,10 +58,10 @@ public class BookingDetailsActivity extends AppCompatActivity {
         if (Constants.STATUS_CANCELLED.equals(booking.status)) return "Cancelled";
         if (Constants.STATUS_COMPLETED.equals(booking.status)) return "Completed";
         if (Constants.STATUS_PAID.equals(booking.status)) {
-            return DateUtil.daysUntil(booking.checkIn) < 0 ? "In progress" : "Confirmed";
+            return DateUtil.daysUntil(booking.checkIn) < 0 ? "Đang xử lý" : "Confirmed";
         }
-        if (Constants.STATUS_PAYMENT_FAILED.equals(booking.status)) return "Payment failed";
-        return "Payment pending";
+        if (Constants.STATUS_PAYMENT_FAILED.equals(booking.status)) return "Thanh toán thất bại";
+        return "Chờ thanh toán";
     }
 
     public static String dates(Booking booking) {
@@ -99,46 +99,46 @@ public class BookingDetailsActivity extends AppCompatActivity {
 
     private void refresh() {
         int scrollY = screen == null ? savedScroll : screen.scroll.getScrollY();
-        screen = new SpecScreen(this, "Booking details", this::finish);
+        screen = new SpecScreen(this, "Chi tiết đặt chỗ", this::finish);
         setContentView(screen.root);
         Booking booking;
         try {
             booking = loadBooking(true);
         } catch (SQLiteException error) {
-            screen.heading("Booking details unavailable");
+            screen.heading("Không có chi tiết đặt chỗ");
             screen.body.addView(screen.button("Retry", this::refresh, false));
             return;
         }
         if (booking == null) {
-            screen.heading("Booking unavailable");
+            screen.heading("Không có đơn đặt chỗ");
             return;
         }
         screen.heading(booking.listingName);
         screen.paragraph(status(booking) + " · #" + Booking.displayId(booking.id));
-        screen.card("Your stay", dates(booking));
+        screen.card("Kỳ nghỉ của bạn", dates(booking));
         boolean hasReceipt = DemoReceipt.available(booking);
         String amount = PricingUtil.money(booking.total) + " USD";
         screen.card("Payment", hasReceipt
-                ? "Total paid (demo) · " + amount + "\n" + DemoReceipt.payment(booking)
-                        + "\nPayment reference · " + booking.refCode + "\nBooked " + booking.createdAt
-                : "Quoted total · " + amount + "\n" + status(booking));
+                ? "Tổng đã trả (demo) · " + amount + "\n" + DemoReceipt.payment(booking)
+                        + "\nMã thanh toán · " + booking.refCode + "\nBooked " + booking.createdAt
+                : "Tổng báo giá · " + amount + "\n" + status(booking));
         if (Constants.STATUS_CANCELLED.equals(booking.status)) {
-            screen.card("Cancellation", "Simulated refund · " + PricingUtil.money(booking.refund)
-                    + "\nRefund status · Demo only");
+            screen.card("Cancellation", "Hoàn tiền mô phỏng · " + PricingUtil.money(booking.refund)
+                    + "\nTrạng thái hoàn tiền · Chỉ demo");
         }
-        if (hasReceipt) screen.body.addView(screen.button("View demo receipt", () ->
+        if (hasReceipt) screen.body.addView(screen.button("Xem biên lai demo", () ->
                 new AlertDialog.Builder(this)
-                        .setTitle("Demo receipt")
+                        .setTitle("Biên lai demo")
                         .setMessage(DemoReceipt.text(booking))
                         .setNegativeButton("Close", null)
-                        .setPositiveButton("Save copy", (dialog, which) ->
+                        .setPositiveButton("Lưu bản sao", (dialog, which) ->
                                 receiptFile.launch(Booking.displayId(booking.id) + "-demo-receipt.txt"))
                         .show(), false));
-        screen.body.addView(screen.button("View cancellation policy", () ->
+        screen.body.addView(screen.button("Xem chính sách huỷ", () ->
                 startActivity(StayInformationActivity.openBookedPolicy(this, booking.id)), false));
-        screen.body.addView(screen.button("Contact support", () -> startActivity(ChatActivity.open(this, booking.id)), false));
+        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, booking.id)), false));
         if (Constants.STATUS_COMPLETED.equals(booking.status)) {
-            screen.body.addView(screen.button("View stay and write a review", () -> startActivity(
+            screen.body.addView(screen.button("Xem chỗ ở và viết đánh giá", () -> startActivity(
                     new Intent(this, DetailActivity.class)
                             .putExtra(Constants.EXTRA_LISTING_ID, booking.listingId)
                             .putExtra(Constants.EXTRA_CHECK_IN, DateUtil.addDays(1))
@@ -146,7 +146,7 @@ public class BookingDetailsActivity extends AppCompatActivity {
                             .putExtra(Constants.EXTRA_GUESTS, booking.guests)), false));
         }
         if (CancellationPolicy.canCancel(booking)) {
-            screen.action("Cancel booking", () -> startActivity(new Intent(this, CancelBookingActivity.class)
+            screen.action("Huỷ đặt chỗ", () -> startActivity(new Intent(this, CancelBookingActivity.class)
                     .putExtra(BOOKING_ID, booking.id)), false);
         }
         SpecScreen active = screen;

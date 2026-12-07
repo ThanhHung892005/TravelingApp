@@ -81,7 +81,7 @@ public final class SpecScreen {
 
     public void heading(String value) {
         TextView title = text(value, 26, INK, true);
-        title.setAccessibilityHeading(true);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
         body.addView(title);
     }
 

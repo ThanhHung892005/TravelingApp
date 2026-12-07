@@ -1,5 +1,7 @@
 package com.example.travelingapp.activity;
 
+import com.example.travelingapp.R;
+
 import android.content.Context;
 import android.os.Bundle;
 import android.content.res.Resources;
@@ -57,7 +59,7 @@ public class GalleryActivity extends AppCompatActivity {
             stay = db.getListing(getIntent().getIntExtra(Constants.EXTRA_LISTING_ID, -1));
         }
         photos = photoNames(this, stay);
-        stayName = stay == null ? "Stay unavailable" : stay.name;
+        stayName = stay == null ? "Không có chỗ ở" : stay.name;
         if (state != null) {
             position = state.getInt("position");
             firstThumbnail = state.getInt("firstThumbnail");
@@ -75,7 +77,7 @@ public class GalleryActivity extends AppCompatActivity {
         viewer = false;
         SpecScreen screen = new SpecScreen(this, "Photos", this::finish);
         screen.heading(stayName);
-        screen.paragraph(photos.length == 0 ? "No photos available" : photos.length + (photos.length == 1 ? " photo" : " photos"));
+        screen.paragraph(photos.length == 0 ? "Chưa có ảnh" : photos.length + (photos.length == 1 ? " photo" : " photos"));
         if (photos.length > 0) {
             GridView grid = new GridView(this);
             grid.setNumColumns(2);
@@ -98,7 +100,7 @@ public class GalleryActivity extends AppCompatActivity {
                     ImageView image = (ImageView) tile.getChildAt(0);
                     showPhoto(image, getItem(index), index);
                     image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                    tile.setContentDescription("Open photo " + (index + 1) + " of " + stayName);
+                    tile.setContentDescription("Mở ảnh " + (index + 1) + " of " + stayName);
                     ((TextView) tile.getChildAt(1)).setText("Photo " + (index + 1));
                     return tile;
                 }
@@ -122,7 +124,7 @@ public class GalleryActivity extends AppCompatActivity {
         position = Math.min(index, photos.length - 1);
         SpecScreen screen = new SpecScreen(this, "Photos", this::showGrid);
         ViewPager2 pager = new ViewPager2(this);
-        pager.setId(5001);
+        pager.setId(R.id.gallery_pager);
         pager.setBackgroundColor(0xff171e24);
         pager.setAdapter(new RecyclerView.Adapter<ViewerPhoto>() {
             @NonNull @Override public ViewerPhoto onCreateViewHolder(@NonNull ViewGroup parent, int type) {
@@ -159,7 +161,7 @@ public class GalleryActivity extends AppCompatActivity {
     }
 
     private void showPhoto(ImageView image, String drawable, int index) {
-        String label = stayName + " · Photo " + (index + 1);
+        String label = stayName + " · Ảnh " + (index + 1);
         image.setOnClickListener(null);
         image.setClickable(false);
         image.setContentDescription(label);
@@ -169,7 +171,7 @@ public class GalleryActivity extends AppCompatActivity {
             image.setImageResource(resId);
         } catch (Resources.NotFoundException error) {
             image.setImageResource(android.R.drawable.ic_menu_gallery);
-            image.setContentDescription(label + " unavailable. Tap to retry.");
+            image.setContentDescription(label + " không tải được. Chạm để thử lại.");
             image.setOnClickListener(view -> showPhoto(image, drawable, index));
         }
     }

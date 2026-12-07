@@ -12,22 +12,22 @@ public final class DemoReceipt {
     }
 
     public static String payment(Booking booking) {
-        return booking.paymentMethod == null ? "Demo payment" : booking.paymentMethod;
+        return booking.paymentMethod == null ? "Thanh toán demo" : booking.paymentMethod;
     }
 
     public static String text(Booking booking) {
-        String result = "Demo receipt\nBooking #" + Booking.displayId(booking.id)
-                + "\nStay · " + booking.listingName
-                + "\nDates · " + DateUtil.stayDates(booking.checkIn, booking.checkOut)
-                + "\nGuests · " + booking.guests;
+        String result = "Biên lai demo\nĐơn #" + Booking.displayId(booking.id)
+                + "\nChỗ ở · " + booking.listingName
+                + "\nNgày · " + DateUtil.stayDates(booking.checkIn, booking.checkOut)
+                + "\nKhách · " + booking.guests;
         if (booking.nightlyRate != null && booking.serviceFee != null) {
             int nights = DateUtil.nights(booking.checkIn, booking.checkOut);
-            result += "\nRoom · " + nights + " × " + PricingUtil.money(booking.nightlyRate)
-                    + "\nService fee · " + PricingUtil.money(booking.serviceFee);
+            result += "\nPhòng · " + nights + " × " + PricingUtil.money(booking.nightlyRate)
+                    + "\nPhí dịch vụ · " + PricingUtil.money(booking.serviceFee);
         }
-        return result + "\nTotal · " + PricingUtil.money(booking.total) + " USD"
-                + "\nMethod · " + payment(booking)
-                + "\nPayment reference · " + booking.refCode
-                + "\nBooked · " + booking.createdAt;
+        return result + "\nTổng · " + PricingUtil.money(booking.total) + " USD"
+                + "\nPhương thức · " + payment(booking)
+                + "\nMã thanh toán · " + booking.refCode
+                + "\nĐặt lúc · " + booking.createdAt;
     }
 }

@@ -41,7 +41,7 @@ public final class BookingAlerts {
     public static void show(Context context, int user, int booking, String event, String title) {
         if (!preferences(context, user).getBoolean(ENABLED, false) || !canPost(context)) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Booking updates",
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Cập nhật đặt chỗ",
                 NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent target = PendingIntent.getActivity(context, booking,
                 BookingDetailsActivity.open(context, booking).putExtra(BookingDetailsActivity.ALERT_EVENT, event),

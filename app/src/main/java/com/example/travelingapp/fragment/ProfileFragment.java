@@ -84,13 +84,13 @@ public class ProfileFragment extends Fragment {
         int scrollY = Math.max(restoredScroll, screen.scroll.getScrollY());
         restoredScroll = 0;
         screen.body.removeAllViews();
-        screen.heading("Your profile");
+        screen.heading("Hồ sơ của bạn");
         if (userId < 1) {
             showGuest();
             return;
         }
         ProgressBar progress = new ProgressBar(requireContext());
-        progress.setContentDescription("Loading profile");
+        progress.setContentDescription("Đang tải hồ sơ");
         screen.body.addView(progress, screen.dp(32), screen.dp(32));
         reader.execute(() -> {
             try (DatabaseHelper db = new DatabaseHelper(context)) {
@@ -112,7 +112,7 @@ public class ProfileFragment extends Fragment {
             } catch (SQLiteException error) {
                 ui.post(() -> {
                     if (!showResult(request, userId)) return;
-                    screen.paragraph("Profile could not be loaded.");
+                    screen.paragraph("Không tải được hồ sơ.");
                     screen.body.addView(screen.button("Retry", this::refresh, false));
                 });
             }
@@ -126,13 +126,13 @@ public class ProfileFragment extends Fragment {
             return false;
         }
         screen.body.removeAllViews();
-        screen.heading("Your profile");
+        screen.heading("Hồ sơ của bạn");
         return true;
     }
 
     private void showGuest() {
-        screen.paragraph("Log in to see your profile and trips.");
-        screen.body.addView(screen.button("Log in", () ->
+        screen.paragraph("Đăng nhập để xem hồ sơ và chuyến đi.");
+        screen.body.addView(screen.button("Đăng nhập", () ->
                 startActivity(new Intent(requireContext(), PhoneAuthActivity.class)), true));
     }
 
@@ -145,7 +145,7 @@ public class ProfileFragment extends Fragment {
             ImageView avatar = new ImageView(requireContext());
             avatar.setImageBitmap(photo);
             avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            avatar.setContentDescription("Profile photo");
+            avatar.setContentDescription("Ảnh đại diện");
             avatar.setBackground(screen.shape(SpecScreen.PALE, 0, 36));
             avatar.setClipToOutline(true);
             identity.addView(avatar, 0, new LinearLayout.LayoutParams(screen.dp(72), screen.dp(72)));
@@ -156,27 +156,27 @@ public class ProfileFragment extends Fragment {
             fallback.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             identity.addView(fallback, 0, new LinearLayout.LayoutParams(screen.dp(72), screen.dp(72)));
         }
-        identity.addView(screen.button("Edit profile", () ->
+        identity.addView(screen.button("Sửa hồ sơ", () ->
                 startActivity(new Intent(requireContext(), AccountActivity.class).putExtra(AccountActivity.PAGE, AccountActivity.EDIT)), false));
         LinearLayout account = screen.card("Account", null);
         account.addView(screen.button("Settings", () -> startActivity(new Intent(requireContext(), SettingsActivity.class)), false));
-        account.addView(screen.button(unread > 0 ? "Notifications (" + unread + ")" : "Notifications",
+        account.addView(screen.button(unread > 0 ? "Thông báo (" + unread + ")" : "Notifications",
                 () -> startActivity(new Intent(requireContext(), NotificationsActivity.class)), false));
-        screen.card("Trips", null).addView(screen.button("My bookings",
+        screen.card("Trips", null).addView(screen.button("Đặt chỗ của tôi",
                 () -> ((MainActivity) requireActivity()).openTab(2), false));
-        screen.card("Help", null).addView(screen.button("Contact support",
+        screen.card("Help", null).addView(screen.button("Liên hệ hỗ trợ",
                 () -> startActivity(ChatActivity.open(requireContext(), 0)), false));
         hostActions(user, hostRequest);
-        screen.body.addView(screen.button("Log out", () -> confirmLogout(user.id), false));
+        screen.body.addView(screen.button("Đăng xuất", () -> confirmLogout(user.id), false));
         SpecScreen active = screen;
         active.scroll.post(() -> active.scroll.scrollTo(0, scrollY));
     }
 
     private void confirmLogout(int userId) {
         new AlertDialog.Builder(requireContext())
-                .setTitle("Log out?")
-                .setNegativeButton("Keep me logged in", null)
-                .setPositiveButton("Log out", (dialog, which) -> {
+                .setTitle("Đăng xuất?")
+                .setNegativeButton("Giữ đăng nhập", null)
+                .setPositiveButton("Đăng xuất", (dialog, which) -> {
                     Context context = requireContext();
                     SessionManager session = new SessionManager(context);
                     if (session.getUserId() == userId) {

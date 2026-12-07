@@ -29,9 +29,9 @@ public class InboxFragment extends Fragment {
         if (state != null) filter = state.getString("search", "");
         screen = new SpecScreen(requireContext(), "", null);
         screen.heading("Messages");
-        screen.paragraph("Find your trip conversations.");
+        screen.paragraph("Tìm cuộc trò chuyện về chuyến đi.");
         EditText search = new EditText(requireContext());
-        search.setHint("Search conversations");
+        search.setHint("Tìm cuộc trò chuyện");
         search.setSingleLine(true);
         search.setMinHeight(screen.dp(48));
         search.setText(filter);
@@ -64,13 +64,13 @@ public class InboxFragment extends Fragment {
                 String title = ChatActivity.SUPPORT + "\n" + thread.subject;
                 if (!title.toLowerCase(Locale.ROOT).contains(query)) continue;
                 String unread = thread.bookingId == 0 && ChatActivity.welcomeUnread(requireContext(), user)
-                        ? "\n1 unread" : "";
+                        ? "\n1 chưa đọc" : "";
                 list.addView(screen.button(title + "\n" + thread.preview + "\n" + thread.time + unread,
                         () -> startActivity(ChatActivity.open(requireContext(), thread.bookingId)), false), -1, -2);
             }
-            if (list.getChildCount() == 0) list.addView(screen.text("No matching conversations.", 15, SpecScreen.MUTED, false));
+            if (list.getChildCount() == 0) list.addView(screen.text("Không có cuộc trò chuyện phù hợp.", 15, SpecScreen.MUTED, false));
         } catch (android.database.sqlite.SQLiteException error) {
-            list.addView(screen.text("Conversations could not be loaded.", 15, SpecScreen.MUTED, false));
+            list.addView(screen.text("Không tải được cuộc trò chuyện.", 15, SpecScreen.MUTED, false));
             list.addView(screen.button("Retry", this::showConversations, false));
         }
     }

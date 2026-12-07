@@ -15,8 +15,8 @@ import java.util.Objects;
 public final class CancellationPolicy {
     public static final String VERSION = "local-demo-v1";
     public static final String BALI_VERSION = "local-bali-demo-v2";
-    public static final String DESCRIPTION = "Cancel 3 days or more before check-in for a full refund, "
-            + "1–2 days before for a 50% refund, or on the check-in date with no refund.";
+    public static final String DESCRIPTION = "Huỷ trước nhận phòng từ 3 ngày trở lên được hoàn 100%, "
+            + "trước 1–2 ngày hoàn 50%, đúng ngày nhận phòng không hoàn.";
     private static final long QUOTE_LIFETIME_MS = 5 * 60_000L;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("d MMM uuuu HH:mm (XXX)", Locale.ENGLISH);
 
@@ -78,7 +78,7 @@ public final class CancellationPolicy {
         }
 
         public String hours() {
-            return "Check-in from " + (BALI_VERSION.equals(version) ? "15:00" : "14:00") + " · Check-out by "
+            return "Nhận phòng từ " + (BALI_VERSION.equals(version) ? "15:00" : "14:00") + " · Trả phòng trước "
                     + (BALI_VERSION.equals(version) ? "11:00" : "12:00");
         }
 
@@ -94,15 +94,15 @@ public final class CancellationPolicy {
                 try {
                     ZonedDateTime full = fullRefundCutoff(checkIn);
                     ZonedDateTime partial = LocalDate.parse(checkIn).atStartOfDay(zone);
-                    return "Full refund before " + full.format(TIME)
-                            + "\n50% after the deadline and before " + partial.format(TIME)
-                            + "\nNo refund on the check-in date or for a no-show.";
+                    return "Hoàn 100% trước " + full.format(TIME)
+                            + "\nHoàn 50% sau hạn đó và trước " + partial.format(TIME)
+                            + "\nKhông hoàn vào ngày nhận phòng hoặc khi không đến.";
                 } catch (DateTimeException ignored) {
                     // Without a valid date, show the general rule.
                 }
             }
             return BALI_VERSION.equals(version)
-                    ? "Full refund until 7 days before check-in at 15:00. After that the demo refund is 50% before the check-in date."
+                    ? "Hoàn 100% đến 7 ngày trước nhận phòng lúc 15:00. Sau đó hoàn demo 50% trước ngày nhận phòng."
                     : DESCRIPTION;
         }
 

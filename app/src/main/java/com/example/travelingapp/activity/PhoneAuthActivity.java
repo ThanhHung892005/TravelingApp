@@ -1,5 +1,7 @@
 package com.example.travelingapp.activity;
 
+import com.example.travelingapp.R;
+
 import android.content.Context;
 import android.content.Intent;
 import android.database.sqlite.SQLiteException;
@@ -116,7 +118,7 @@ public class PhoneAuthActivity extends AppCompatActivity {
             User user = result.user;
             if (user == null || user.locked) {
                 if (flow.challenge != null && flow.challenge.verified()) {
-                    flow.feedback = "This demo session could not be opened. Try again or use Gmail.";
+                    flow.feedback = "Không mở được phiên demo. Thử lại hoặc dùng Gmail.";
                     showVerification();
                 }
                 return;
@@ -128,21 +130,21 @@ public class PhoneAuthActivity extends AppCompatActivity {
 
     private void showPhone() {
         stopTimer();
-        SpecScreen screen = new SpecScreen(this, flow.registering ? "Create an account" : "Log in",
+        SpecScreen screen = new SpecScreen(this, flow.registering ? "Tạo tài khoản" : "Đăng nhập",
                 () -> getOnBackPressedDispatcher().onBackPressed());
-        screen.heading(flow.registering ? "Create an account" : "Welcome back");
-        screen.paragraph("Try the local demo with +1 202 555 0101. No SMS is sent.");
-        TextView label = screen.text("Mobile number", 14, SpecScreen.INK, true);
-        label.setLabelFor(201);
+        screen.heading(flow.registering ? "Tạo tài khoản" : "Chào mừng trở lại");
+        screen.paragraph("Dùng thử bản demo với +1 202 555 0101. Không gửi SMS.");
+        TextView label = screen.text("Số điện thoại", 14, SpecScreen.INK, true);
+        label.setLabelFor(R.id.phone_number);
         screen.body.addView(label);
         LinearLayout phone = new LinearLayout(this);
         phone.setGravity(Gravity.CENTER_VERTICAL);
         TextView prefix = screen.text("+1", 16, SpecScreen.TEAL, true);
         prefix.setGravity(Gravity.CENTER);
-        prefix.setContentDescription("Country code plus one");
+        prefix.setContentDescription("Mã quốc gia cộng một");
         phone.addView(prefix, screen.dp(48), -2);
         EditText number = new EditText(this);
-        number.setId(201);
+        number.setId(R.id.phone_number);
         number.setHint("202 555 0101");
         number.setInputType(InputType.TYPE_CLASS_PHONE);
         number.setSingleLine(true);
@@ -162,7 +164,7 @@ public class PhoneAuthActivity extends AppCompatActivity {
             String normalized = DemoPhoneNumber.normalize(flow.number);
             next.setEnabled(DemoPhoneNumber.SAMPLE.equals(normalized));
             feedback.setText(normalized != null && !next.isEnabled()
-                    ? "Use the sample number shown above." : "");
+                    ? "Dùng số mẫu hiển thị ở trên." : "");
         };
         watch(number, update);
         update.run();
@@ -172,8 +174,8 @@ public class PhoneAuthActivity extends AppCompatActivity {
             DemoOtp.Challenge challenge = flow.otp.begin(DemoPhoneNumber.normalize(flow.number), purpose, now);
             if (challenge == null) {
                 feedback.setText(flow.otp.resendWait(now) > 0
-                        ? "Please wait " + seconds(flow.otp.resendWait(now)) + " s before requesting another code."
-                        : "Use the sample number shown above.");
+                        ? "Vui lòng chờ " + seconds(flow.otp.resendWait(now)) + " giây nữa mới yêu cầu mã khác."
+                        : "Dùng số mẫu hiển thị ở trên.");
                 return;
             }
             flow.challenge = challenge;
@@ -181,11 +183,11 @@ public class PhoneAuthActivity extends AppCompatActivity {
             flow.feedback = null;
             showVerification();
         });
-        screen.body.addView(screen.button(flow.registering ? "Log in" : "Create an account", () -> {
+        screen.body.addView(screen.button(flow.registering ? "Đăng nhập" : "Tạo tài khoản", () -> {
             flow.registering = !flow.registering;
             showPhone();
         }, false));
-        screen.body.addView(screen.button("Use Gmail", () ->
+        screen.body.addView(screen.button("Dùng Gmail", () ->
                 startActivity(new Intent(this, LoginActivity.class).putExtra(Constants.EXTRA_OPEN_TAB,
                         getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0))), false));
         setContentView(screen.root);
@@ -195,17 +197,17 @@ public class PhoneAuthActivity extends AppCompatActivity {
         stopTimer();
         DemoOtp.Challenge challenge = flow.challenge;
         SpecScreen screen = new SpecScreen(this, "Verification", () -> getOnBackPressedDispatcher().onBackPressed());
-        screen.heading("Verify your number");
-        screen.paragraph("Enter the 6-digit code for " + ProfileFields.maskedMobile(challenge.number) + ".");
-        screen.body.addView(screen.button("Edit number", () -> getOnBackPressedDispatcher().onBackPressed(), false));
+        screen.heading("Xác thực số điện thoại");
+        screen.paragraph("Nhập mã 6 số cho " + ProfileFields.maskedMobile(challenge.number) + ".");
+        screen.body.addView(screen.button("Sửa số", () -> getOnBackPressedDispatcher().onBackPressed(), false));
         VerificationCodeInput code = new VerificationCodeInput(this);
         code.setText(flow.entered);
         code.setTextSize(25);
         screen.body.addView(code, -1, screen.dp(54));
-        if (!challenge.verified()) screen.card("Demo verification code", challenge.demoCode);
+        if (!challenge.verified()) screen.card("Mã xác thực demo", challenge.demoCode);
         TextView feedback = feedback(screen);
         MaterialButton verify = screen.action("Verify", null, true);
-        MaterialButton resend = screen.button("Resend code", () -> {
+        MaterialButton resend = screen.button("Gửi lại mã", () -> {
             DemoOtp.Challenge renewed = flow.otp.resend(challenge, SystemClock.elapsedRealtime());
             if (renewed == null) return;
             flow.challenge = renewed;
@@ -228,7 +230,7 @@ public class PhoneAuthActivity extends AppCompatActivity {
                 flow.openProfile(this, challenge);
                 showVerification();
             } else {
-                flow.feedback = result == DemoOtp.Result.WRONG_CODE ? "Incorrect code. Try again." : null;
+                flow.feedback = result == DemoOtp.Result.WRONG_CODE ? "Mã sai. Hãy thử lại." : null;
                 code.invalidate();
                 refresh.run();
             }
@@ -252,15 +254,15 @@ public class PhoneAuthActivity extends AppCompatActivity {
         boolean usable = !challenge.expired(now) && !challenge.locked() && !challenge.verified();
         code.setEnabled(usable);
         verify.setEnabled(!flow.openingProfile && (challenge.verified() || (usable && code.length() == 6)));
-        verify.setText(flow.openingProfile ? "Opening your profile…" : challenge.verified() ? "Try again" : "Verify");
+        verify.setText(flow.openingProfile ? "Đang mở hồ sơ…" : challenge.verified() ? "Thử lại" : "Verify");
         long wait = flow.otp.resendWait(now);
         resend.setVisibility(challenge.verified() ? View.GONE : View.VISIBLE);
         resend.setEnabled(wait == 0);
-        resend.setText(wait == 0 ? "Resend code" : "Resend in " + seconds(wait) + " s");
+        resend.setText(wait == 0 ? "Gửi lại mã" : "Gửi lại sau " + seconds(wait) + " s");
         String message = flow.feedback;
         if (!challenge.verified()) {
-            if (challenge.expired(now)) message = "Code expired. Request a new code.";
-            else if (challenge.locked()) message = "Too many attempts. Request a new code.";
+            if (challenge.expired(now)) message = "Mã hết hạn. Hãy yêu cầu mã mới.";
+            else if (challenge.locked()) message = "Thử quá nhiều lần. Hãy yêu cầu mã mới.";
         }
         feedback.setText(message == null ? "" : message);
     }

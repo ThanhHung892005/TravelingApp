@@ -58,9 +58,9 @@ public class PaymentMethodActivity extends AppCompatActivity {
             @Override public void handleOnBackPressed() { if (adding) chooseMethod(); else finish(); }
         });
         if (quote == null) {
-            SpecScreen screen = new SpecScreen(this, "Payment method", this::finish);
-            screen.heading("Payment quote unavailable");
-            screen.action("Back to checkout", this::finish, true);
+            SpecScreen screen = new SpecScreen(this, "Phương thức thanh toán", this::finish);
+            screen.heading("Không có báo giá thanh toán");
+            screen.action("Về trang thanh toán", this::finish, true);
             setContentView(screen.root);
         } else if (adding) addCard();
         else chooseMethod();
@@ -85,22 +85,22 @@ public class PaymentMethodActivity extends AppCompatActivity {
         fixture = null;
         saveConsent = false;
         if (selected != null && selected.expired()) selected = null;
-        SpecScreen screen = new SpecScreen(this, "Payment method", this::finish);
-        screen.heading("Choose how to pay");
-        screen.paragraph("This checkout uses sample cards and simulated payment.");
+        SpecScreen screen = new SpecScreen(this, "Phương thức thanh toán", this::finish);
+        screen.heading("Chọn cách thanh toán");
+        screen.paragraph("Thanh toán này dùng thẻ mẫu và mô phỏng.");
         LinkedHashSet<DemoCard> available = new LinkedHashSet<>();
         DemoCard saved = savedCard();
         if (saved != null) available.add(saved);
         if (sessionCard != null) available.add(sessionCard);
 
-        MaterialButton confirm = screen.action("Use this method", () -> {
+        MaterialButton confirm = screen.action("Dùng phương thức này", () -> {
             if (!currentAccount() || selected == null || selected.expired()) return;
             setResult(RESULT_OK, new Intent().putExtra(METHOD, selected.id).putExtra(CheckoutQuote.EXTRA, quote));
             finish();
         }, true);
         confirm.setEnabled(selected != null);
         if (available.isEmpty()) {
-            screen.paragraph("No saved card. Add a demo card to continue.");
+            screen.paragraph("Chưa có thẻ. Thêm thẻ demo để tiếp tục.");
         } else {
             RadioGroup choices = new RadioGroup(this);
             for (DemoCard card : available) {
@@ -113,35 +113,35 @@ public class PaymentMethodActivity extends AppCompatActivity {
                 });
                 if (selected == card) choices.check(row.getId());
             }
-            screen.card("Payment methods", null).addView(choices);
+            screen.card("Phương thức thanh toán", null).addView(choices);
         }
-        screen.body.addView(screen.button("Add new card", this::addCard, false));
-        screen.card("Payment summary", PricingUtil.money(quote.nightlyRate) + " × " + quote.nights
+        screen.body.addView(screen.button("Thêm thẻ mới", this::addCard, false));
+        screen.card("Tóm tắt thanh toán", PricingUtil.money(quote.nightlyRate) + " × " + quote.nights
                 + (quote.nights == 1 ? " night" : " nights") + " · " + PricingUtil.money(quote.roomTotal)
-                + "\nService fee · " + PricingUtil.money(quote.fee)
-                + "\nDemo tax · $0"
-                + "\nPayment in full · " + PricingUtil.money(quote.total) + " USD");
+                + "\nPhí dịch vụ · " + PricingUtil.money(quote.fee)
+                + "\nThuế demo · $0"
+                + "\nThanh toán toàn bộ · " + PricingUtil.money(quote.total) + " USD");
         screen.paragraph(DateUtil.stayDates(quote.checkIn, quote.checkOut) + " · " + quote.guests + " guests");
         setContentView(screen.root);
     }
 
     private void addCard() {
         adding = true;
-        SpecScreen screen = new SpecScreen(this, "Add payment card", this::chooseMethod);
-        screen.heading("Add a card");
-        screen.paragraph("Choose a masked sample card. The demo does not collect card numbers or security codes.");
+        SpecScreen screen = new SpecScreen(this, "Thêm thẻ thanh toán", this::chooseMethod);
+        screen.heading("Thêm thẻ");
+        screen.paragraph("Chọn một thẻ mẫu đã che số. Bản demo không thu số thẻ hay mã bảo mật.");
         RadioGroup choices = new RadioGroup(this);
         TextView feedback = screen.text("", 14, SpecScreen.INK, false);
         feedback.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         CheckBox save = new CheckBox(this);
-        save.setText("Save demo card for future trips");
+        save.setText("Lưu thẻ demo cho chuyến sau");
         save.setMinHeight(screen.dp(48));
         save.setChecked(saveConsent);
         save.setOnCheckedChangeListener((button, checked) -> saveConsent = checked);
-        MaterialButton add = screen.action("Add demo card", () -> {
+        MaterialButton add = screen.action("Thêm thẻ demo", () -> {
             if (fixture == null || fixture.expired() || !currentAccount()) return;
             if (saveConsent && !prefs.edit().putString(SAVED, fixture.id).remove("saveDemoCard").commit()) {
-                feedback.setText("Could not save this card. Try again or leave Save unchecked.");
+                feedback.setText("Không lưu được thẻ. Thử lại hoặc bỏ chọn Lưu.");
                 return;
             }
             sessionCard = fixture;
@@ -153,7 +153,7 @@ public class PaymentMethodActivity extends AppCompatActivity {
             add.setEnabled(usable);
             save.setEnabled(usable);
             if (!usable) save.setChecked(false);
-            feedback.setText(fixture != null && fixture.expired() ? "This sample card has expired." : "");
+            feedback.setText(fixture != null && fixture.expired() ? "Thẻ mẫu này đã hết hạn." : "");
         };
         for (DemoCard card : DemoCard.values()) {
             RadioButton row = cardRow(screen, card);
@@ -164,7 +164,7 @@ public class PaymentMethodActivity extends AppCompatActivity {
             });
             if (fixture == card) choices.check(row.getId());
         }
-        screen.card("Sample cards", null).addView(choices);
+        screen.card("Thẻ mẫu", null).addView(choices);
         screen.body.addView(save);
         screen.body.addView(feedback);
         refresh.run();
@@ -175,7 +175,7 @@ public class PaymentMethodActivity extends AppCompatActivity {
         RadioButton row = new RadioButton(this);
         row.setId(android.view.View.generateViewId());
         row.setMinHeight(screen.dp(52));
-        String state = card.expired() ? " · Expired" : card.declines ? " · Decline test" : "";
+        String state = card.expired() ? " · Hết hạn" : card.declines ? " · Thẻ thử bị từ chối" : "";
         row.setText(card.label() + "\nExpires " + card.expiresText() + state);
         return row;
     }

@@ -35,7 +35,7 @@ public class DateUtil {
     }
 
     public static String stayDates(String checkIn, String checkOut) {
-        if (checkIn == null || checkOut == null) return "Dates unavailable";
+        if (checkIn == null || checkOut == null) return "Chưa có ngày";
         try {
             LocalDate from = LocalDate.parse(checkIn);
             LocalDate to = LocalDate.parse(checkOut);
@@ -45,7 +45,7 @@ public class DateUtil {
             DateTimeFormatter start = from.getYear() == to.getYear() ? SHORT_DATE : FULL_DATE;
             return from.format(start) + " – " + to.format(FULL_DATE);
         } catch (DateTimeParseException error) {
-            return "Dates unavailable";
+            return "Chưa có ngày";
         }
     }
 }

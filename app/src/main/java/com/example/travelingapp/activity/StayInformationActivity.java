@@ -50,36 +50,36 @@ public class StayInformationActivity extends AppCompatActivity {
             }
             Listing stay = db.getListing(getIntent().getIntExtra(Constants.EXTRA_LISTING_ID, -1));
             if (stay == null) {
-                screen.heading("Stay unavailable");
+                screen.heading("Không có chỗ ở");
             } else if (location) {
                 screen.heading(stay.name);
                 screen.card("Area", stay.location);
-                screen.paragraph("Exact location is unavailable for this stay.");
+                screen.paragraph("Chưa có vị trí chính xác của chỗ ở này.");
             } else {
                 showStayPolicy(screen, stay);
             }
         } catch (SQLiteException error) {
-            screen.heading("Could not load stay information");
+            screen.heading("Không tải được thông tin chỗ ở");
             screen.action("Retry", this::render, true);
         }
     }
 
     private void showStayPolicy(SpecScreen screen, Listing stay) {
-        screen.heading("Know before you book");
+        screen.heading("Cần biết trước khi đặt");
         screen.paragraph(stay.name);
         CancellationPolicy.Terms terms = CancellationPolicy.forStay(stay);
         if (terms == null) {
-            screen.card("Policy unavailable", "This stay needs a cancellation policy before it can be booked.");
+            screen.card("Chưa có chính sách", "Chỗ ở này cần có chính sách huỷ trước khi đặt.");
             screen.action("Back", this::finish, false);
             return;
         }
         CheckoutQuote quote = (CheckoutQuote) getIntent().getSerializableExtra(CheckoutQuote.EXTRA);
         if (quote != null && !quote.equals(CheckoutQuote.from(stay, quote.checkIn, quote.checkOut, quote.guests))) {
-            screen.card("Checkout changed", "Return to checkout to review the updated policy and total.");
-            screen.action("Back to checkout", this::finish, true);
+            screen.card("Thanh toán đã thay đổi", "Quay lại thanh toán để xem chính sách và tổng tiền mới.");
+            screen.action("Về trang thanh toán", this::finish, true);
             return;
         }
-        screen.card("House rules", terms.hours() + "\nMaximum occupancy · " + stay.guestsMax + " guests");
+        screen.card("Nội quy", terms.hours() + "\nSố khách tối đa · " + stay.guestsMax + " guests");
         String checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
         showTimeline(screen, terms, checkIn, 0);
         screen.action("Done", () -> {
@@ -91,20 +91,20 @@ public class StayInformationActivity extends AppCompatActivity {
     private void showBookedPolicy(SpecScreen screen, Booking booking) {
         CancellationPolicy.Terms terms = booking == null ? null : CancellationPolicy.forBooking(booking);
         if (terms == null) {
-            screen.heading("Booking policy unavailable");
+            screen.heading("Chưa có chính sách đặt chỗ");
             return;
         }
-        screen.heading("Booking policy");
+        screen.heading("Chính sách đặt chỗ");
         screen.paragraph(booking.listingName);
-        screen.card("Your stay", BookingDetailsActivity.dates(booking) + "\n" + terms.hours());
+        screen.card("Kỳ nghỉ của bạn", BookingDetailsActivity.dates(booking) + "\n" + terms.hours());
         showTimeline(screen, terms, booking.checkIn, booking.id);
         screen.action("Done", this::finish, true);
     }
 
     private void showTimeline(SpecScreen screen, CancellationPolicy.Terms terms, String checkIn, int bookingId) {
         screen.card("Cancellation", terms.timeline(checkIn));
-        screen.paragraph(terms.deviceZone ? "Demo terms · device time zone (" + terms.zone.getId() + ")"
-                : "Demo terms · stay time zone (" + terms.zone.getId() + ")");
-        screen.body.addView(screen.button("Contact support", () -> startActivity(ChatActivity.open(this, bookingId)), false));
+        screen.paragraph(terms.deviceZone ? "Điều khoản demo · múi giờ thiết bị (" + terms.zone.getId() + ")"
+                : "Điều khoản demo · múi giờ chỗ ở (" + terms.zone.getId() + ")");
+        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, bookingId)), false));
     }
 }

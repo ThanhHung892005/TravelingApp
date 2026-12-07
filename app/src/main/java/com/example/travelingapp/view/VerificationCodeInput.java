@@ -24,7 +24,7 @@ public final class VerificationCodeInput extends AppCompatEditText {
         setBackground(null);
         setPadding(0, 0, 0, 0);
         setCursorVisible(false);
-        setContentDescription("6-digit verification code");
+        setContentDescription("Mã xác thực 6 số");
         setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
     }
 

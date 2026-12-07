@@ -1313,12 +1313,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             boolean general = false;
             while (c.moveToNext()) {
                 int threadId = c.getInt(0);
-                String subject = threadId == 0 ? "General support" : c.getString(1) + " · #"
+                String subject = threadId == 0 ? "Hỗ trợ chung" : c.getString(1) + " · #"
                         + Booking.displayId(threadId);
                 result.add(new DemoConversation(threadId, subject, c.getString(2), c.getString(3)));
                 if (threadId == 0) general = true;
             }
-            if (!general) result.add(new DemoConversation(0, "General support", "Ask a question about your trip", ""));
+            if (!general) result.add(new DemoConversation(0, "Hỗ trợ chung", "Hỏi về chuyến đi của bạn", ""));
         }
         return result;
     }
