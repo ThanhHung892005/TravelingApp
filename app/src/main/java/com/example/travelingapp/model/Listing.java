@@ -12,6 +12,9 @@ public class Listing {
     public int beds;
     public int baths;
     public int guestsMax;
+    public String galleryImages;
+    public String policyVersion;
+    public String policyZone;
     public String image;      // tên file trong drawable, ví dụ "room1"
     public String description;
     public String amenities;  // các tiện nghi cách nhau bởi dấu phẩy: "Wifi,Kitchen,Pool"

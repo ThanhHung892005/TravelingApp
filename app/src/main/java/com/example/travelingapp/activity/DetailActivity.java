@@ -1,7 +1,6 @@
 package com.example.travelingapp.activity;
 
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -83,16 +82,16 @@ public class DetailActivity extends AppCompatActivity {
             startActivityForResult(i, Constants.REQ_SEARCH);
         });
 
-        // "View map": mở Google Maps ngoài app (đơn giản nhất). Muốn dùng WebView xem DemoWebView.docx
-        findViewById(R.id.btnViewMap).setOnClickListener(v -> {
-            Uri uri = Uri.parse("geo:0,0?q=" + Uri.encode(ViText.location(listing.location)));
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
-        });
+        View.OnClickListener map = v -> startActivity(StayInformationActivity.open(this, listing.id, null, true));
+        findViewById(R.id.btnViewMap).setOnClickListener(map);
+        findViewById(R.id.btnDescriptionMap).setOnClickListener(map);
+        findViewById(R.id.btnDetailPolicies).setOnClickListener(v ->
+                startActivity(StayInformationActivity.open(this, listing.id, checkIn, false)));
 
-        // "Write a review": mở hộp thoại đánh giá
+        // "Viết đánh giá": mở hộp thoại đánh giá
         findViewById(R.id.btnWriteReview).setOnClickListener(v -> showReviewDialog());
 
-        // "Book now": sang màn xác nhận, mang theo mọi thông tin cần thiết
+        // "Đặt ngay": sang màn xác nhận, mang theo mọi thông tin cần thiết
         findViewById(R.id.btnBook).setOnClickListener(v -> {
             if (listing.hostId == userId) {   // chủ nhà không được đặt chỗ ở của chính mình
                 Toast.makeText(this, getString(R.string.err_own_listing), Toast.LENGTH_SHORT).show();
@@ -150,44 +149,24 @@ public class DetailActivity extends AppCompatActivity {
                 + listing.bedrooms + " phòng ngủ · " + listing.beds + " giường · " + listing.baths + " phòng tắm");
         ((TextView) findViewById(R.id.tvAmenities)).setText(ViText.amenities(listing.amenities));
         ((TextView) findViewById(R.id.tvDescription)).setText(listing.description);
-        ((TextView) findViewById(R.id.tvPolicy)).setText(getString(R.string.cancel_policy));
+        com.example.travelingapp.util.CancellationPolicy.Terms terms =
+                com.example.travelingapp.util.CancellationPolicy.forStay(listing);
+        ((TextView) findViewById(R.id.tvPolicy)).setText(terms == null ? "Chưa có chính sách đặt chỗ"
+                : terms.hours() + "\n" + terms.timeline(getIntent().getStringExtra(Constants.EXTRA_CHECK_IN)));
         ((TextView) findViewById(R.id.tvPrice)).setText(getString(R.string.detail_price_from, listing.price));
     }
 
-    // Thư viện ảnh vuốt ngang bằng ViewPager2 + Fragment (giống DemoViewerPaperNNavigation.pdf).
-    // Dữ liệu mẫu chỉ có 1 ảnh/chỗ ở, nên lấy thêm 2 ảnh kế tiếp trong room1..room5 làm ảnh minh hoạ.
     private void setupGallery() {
-        final String[] names = galleryNames();
+        String[] names = GalleryActivity.photoNames(this, listing);
         ViewPager2 pager = findViewById(R.id.viewPagerImages);
-        final TextView tvCount = findViewById(R.id.tvImageCount);
-
-        pager.setAdapter(new ImageSliderAdapter(this, names));
-        pager.setPageTransformer((page, position) -> {
-            float scale = 1f - 0.12f * Math.min(1f, Math.abs(position));
-            page.setScaleX(scale);
-            page.setScaleY(scale);
-        });
-        tvCount.setText("1/" + names.length);
-
-        pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-            @Override
-            public void onPageSelected(int position) {
-                tvCount.setText((position + 1) + "/" + names.length);
-            }
-        });
+        TextView count = findViewById(R.id.tvImageCount);
+        pager.setAdapter(new ImageSliderAdapter(this, names.length == 0 ? new String[]{""} : names));
+        count.setText(names.length + (names.length == 1 ? " photo" : " photos"));
+        count.setOnClickListener(view -> openGallery());
     }
 
-    private String[] galleryNames() {
-        String[] all = {"room1", "room2", "room3", "room4", "room5"};
-        int start = 0;
-        for (int i = 0; i < all.length; i++) {
-            if (all[i].equals(listing.image)) start = i;
-        }
-        String[] result = new String[3];
-        for (int k = 0; k < result.length; k++) {
-            result[k] = all[(start + k) % all.length];
-        }
-        return result;
+    public void openGallery() {
+        startActivity(new Intent(this, GalleryActivity.class).putExtra(Constants.EXTRA_LISTING_ID, listing.id));
     }
 
     // Tạo chuỗi sao, ví dụ 4 -> "★★★★"

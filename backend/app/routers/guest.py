@@ -3,7 +3,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
 from .. import models as m
@@ -89,28 +89,63 @@ class BookingIn(BaseModel):
     checkIn: str
     checkOut: str
     guests: int
+    paymentMethod: str | None = None     # id thẻ demo; bỏ trống = không ghi phương thức
+    requestKey: str | None = None        # chống bấm đặt hai lần
+    expectedTotal: float | None = None   # giá app đã hiện; lệch với server -> 409
+    policyVersion: str | None = None
+    policyReviewed: bool = True
 
 
 @router.post("/bookings")
 def create_booking(body: BookingIn, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    b = services.create_booking(db, u, body.listingId, _date(body.checkIn), _date(body.checkOut), body.guests)
+    b = services.create_booking(db, u, body.listingId, _date(body.checkIn), _date(body.checkOut), body.guests,
+                                body.paymentMethod, body.requestKey, body.expectedTotal, body.policyVersion,
+                                body.policyReviewed)
     l = db.get(m.Listing, b.listing_id)
     return booking_json(b, l.name, image=l.image)
 
 
 @router.get("/bookings/me")
-def my_bookings(status: str = "", u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_bookings(status: str = "", offset: int = 0, limit: int = 0, u: m.User = Depends(current_user),
+                db: Session = Depends(get_db)):
+    """status rỗng = tất cả. PAID xếp ngày nhận gần nhất lên trước, còn lại mới nhất trước. limit 0 = không phân trang."""
     services.complete_past(db)
     q = (select(m.Booking, m.Listing.name, m.Listing.image).join(m.Listing, m.Listing.id == m.Booking.listing_id)
-         .where(m.Booking.user_id == u.id).order_by(m.Booking.check_in.desc()))
+         .where(m.Booking.user_id == u.id))
+    q = q.order_by(m.Booking.check_in.asc(), m.Booking.id.asc()) if status == "PAID" \
+        else q.order_by(m.Booking.check_in.desc(), m.Booking.id.desc())
     if status:
         q = q.where(m.Booking.status == status)
+    if limit > 0:
+        q = q.offset(max(offset, 0)).limit(min(limit, 100))
     return [booking_json(b, name, image=img) for b, name, img in db.execute(q).all()]
 
 
+@router.get("/bookings/{booking_id}")
+def one_booking(booking_id: int, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    services.complete_past(db)
+    row = db.execute(select(m.Booking, m.Listing.name, m.Listing.image)
+                     .join(m.Listing, m.Listing.id == m.Booking.listing_id)
+                     .where(m.Booking.id == booking_id, m.Booking.user_id == u.id)).first()
+    if row is None:
+        fail(404, "Không tìm thấy đơn đặt")
+    b, name, img = row
+    data = booking_json(b, name, image=img)
+    q = services.cancel_quote(b)
+    data["cancelRefund"] = q          # None nếu không huỷ được; app dùng để hiện ước tính
+    return data
+
+
+class CancelIn(BaseModel):
+    expectedRefund: float | None = None
+    reason: str = ""
+
+
 @router.post("/bookings/{booking_id}/cancel")
-def cancel(booking_id: int, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"refund": services.cancel_booking(db, u, booking_id)}
+def cancel(booking_id: int, body: CancelIn | None = None, u: m.User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    body = body or CancelIn()
+    return {"refund": services.cancel_booking(db, u, booking_id, body.expectedRefund, body.reason)}
 
 
 # ---------- Đánh giá ----------
@@ -138,5 +173,35 @@ def add_review(listing_id: int, body: ReviewIn, u: m.User = Depends(current_user
 @router.get("/notifications")
 def notifications(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(m.Notification).where(m.Notification.user_id == u.id)
-                      .order_by(m.Notification.id.desc()))
-    return [{"title": n.title, "content": n.content, "createdAt": fmt_dt(n.created_at)} for n in rows]
+                      .order_by(m.Notification.created_at.desc(), m.Notification.id.desc()))
+    return [{"id": n.id, "bookingId": n.booking_id or 0, "title": n.title, "content": n.content,
+             "createdAt": fmt_dt(n.created_at), "unread": n.read_at is None, "eventKey": n.event_key or ""}
+            for n in rows]
+
+
+@router.get("/notifications/unread-count")
+def unread_count(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    n = db.scalar(select(func.count()).select_from(m.Notification)
+                  .where(m.Notification.user_id == u.id, m.Notification.read_at.is_(None)))
+    return {"count": n}
+
+
+class ReadIn(BaseModel):
+    id: int = 0               # 0 = đánh dấu tất cả
+    bookingId: int = 0
+    event: str = ""           # confirmed | cancelled (kèm bookingId)
+
+
+@router.post("/notifications/read")
+def mark_read(body: ReadIn, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    q = update(m.Notification).where(m.Notification.user_id == u.id, m.Notification.read_at.is_(None))
+    if body.id > 0:
+        q = q.where(m.Notification.id == body.id)
+    elif body.bookingId > 0:
+        if body.event not in ("confirmed", "cancelled"):
+            return {"ok": True}
+        q = q.where(m.Notification.booking_id == body.bookingId,
+                    m.Notification.event_key == f"{body.event}:{body.bookingId}")
+    db.execute(q.values(read_at=m.now()))
+    db.commit()
+    return {"ok": True}

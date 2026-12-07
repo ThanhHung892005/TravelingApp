@@ -32,6 +32,17 @@ public class DateUtilTest {
     }
 
     @Test
+    public void nights_rejectsImpossibleDates() {
+        assertEquals(0, DateUtil.nights("2026-02-29", "2026-03-03"));
+    }
+
+    @Test
+    public void stayDates_keepsYearsAcrossNewYear() {
+        assertEquals("31/12/2026 – 02/01/2027", DateUtil.stayDates("2026-12-31", "2027-01-02"));
+        assertEquals("23/05 – 31/05/2027", DateUtil.stayDates("2027-05-23", "2027-05-31"));
+    }
+
+    @Test
     public void daysUntil_homNayLa0_ngayMaiLa1() {
         assertEquals(0, DateUtil.daysUntil(DateUtil.addDays(0)));
         assertEquals(1, DateUtil.daysUntil(DateUtil.addDays(1)));

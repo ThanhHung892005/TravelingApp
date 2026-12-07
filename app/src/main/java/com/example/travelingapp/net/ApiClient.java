@@ -4,6 +4,10 @@ import android.content.Context;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.model.Booking;
+import com.example.travelingapp.model.DemoConversation;
+import com.example.travelingapp.model.DemoMessage;
+import com.example.travelingapp.model.FeedItem;
+import com.example.travelingapp.model.ProfileDetails;
 import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
@@ -27,7 +31,7 @@ import java.util.ArrayList;
 
 // Gọi API của server FastAPI. Mọi hàm là BLOCKING: chỉ gọi trong Net.run() (luồng nền).
 // Tên hàm giữ gần giống DatabaseHelper cũ cho dễ đối chiếu. Lỗi -> ApiException (có lời nhắn từ server).
-public class ApiClient {
+public class ApiClient implements AutoCloseable {
 
     private final String base;
     private final SessionManager session;
@@ -122,6 +126,9 @@ public class ApiClient {
         u.role = o.optString("role", "GUEST");
         u.phone = o.optString("phone", "");
         u.locked = o.optBoolean("locked");
+        u.contactEmail = o.optString("contactEmail", "");
+        u.mobile = o.optString("mobile", "");
+        u.hasAvatar = o.optBoolean("hasAvatar");
         return u;
     }
 
@@ -183,6 +190,9 @@ public class ApiClient {
         l.rating = o.optDouble("rating", 0);
         l.hostId = o.optInt("hostId");
         l.hidden = o.optBoolean("hidden");
+        l.galleryImages = o.optString("galleryImages", "");
+        l.policyVersion = o.optString("policyVersion", "local-demo-v1");
+        l.policyZone = o.optString("policyZone", "").isEmpty() ? null : o.optString("policyZone");
         l.bookable = o.optBoolean("bookable", true);
         return l;
     }
@@ -264,6 +274,15 @@ public class ApiClient {
         b.refCode = o.optString("refCode");
         b.refund = o.optDouble("refund", 0);
         b.listingImage = o.optString("listingImage", "room1");
+        b.image = b.listingImage;
+        b.createdAt = o.optString("createdAt");
+        b.policyVersion = o.optString("policyVersion", "local-demo-v1");
+        b.policyZone = o.optString("policyZone", "").isEmpty() ? null : o.optString("policyZone");
+        b.devicePolicyZone = o.optBoolean("devicePolicyZone", true);
+        b.nightlyRate = o.isNull("nightlyRate") ? null : o.optInt("nightlyRate");
+        b.serviceFee = o.isNull("serviceFee") ? null : o.optDouble("serviceFee");
+        b.paymentMethod = o.optString("paymentMethod", "");
+        if (b.paymentMethod.isEmpty()) b.paymentMethod = null;
         b.guestName = o.optString("guestName");
         return b;
     }
@@ -326,6 +345,10 @@ public class ApiClient {
         r.reason = o.optString("reason", "");
         r.createdAt = o.optString("createdAt");
         return r;
+    }
+
+    public HostRequest getLatestRequest(int ignoredUserId) {
+        return getLatestRequest();
     }
 
     // Đơn mới nhất của mình (null nếu chưa nộp)
@@ -433,5 +456,157 @@ public class ApiClient {
 
     public ArrayList<Review> getReviewsForHost() {
         return parseReviews(call("GET", "host/reviews", null));
+    }
+
+    // ===================== MÀN MỚI: THANH TOÁN, HUỶ, THÔNG BÁO, HỒ SƠ, TRÒ CHUYỆN =====================
+    // Cho phép dùng trong try-with-resources như DatabaseHelper cũ (không có gì để đóng)
+    @Override
+    public void close() {
+    }
+
+    public static final int PAYMENT_DECLINED = 402;
+
+    // Người dùng hiện tại (server xác định theo token, nên tham số id chỉ để giữ tên hàm cũ)
+    public User getUser(int ignoredId) {
+        return getMe();
+    }
+
+    public ProfileDetails getProfileDetails(int ignoredId) {
+        User u = getMe();
+        ProfileDetails d = new ProfileDetails();
+        d.mobile = u.mobile.isEmpty() ? null : u.mobile;
+        d.email = u.contactEmail.isEmpty() ? null : u.contactEmail;
+        d.hasAvatar = u.hasAvatar;
+        return d;
+    }
+
+    // Ảnh đại diện dạng base64 ("" nếu chưa có)
+    public String getAvatarBase64() {
+        return obj(call("GET", "auth/me/avatar", null)).optString("avatar", "");
+    }
+
+    // name / email = null: giữ nguyên. avatarBase64 = null: giữ nguyên; "" : xoá ảnh.
+    public User saveProfile(String name, String email, String avatarBase64) {
+        JSONObject body = new JSONObject();
+        try {
+            if (name != null) body.put("name", name);
+            if (email != null) body.put("contactEmail", email);
+            if (avatarBase64 != null) body.put("avatar", avatarBase64);
+        } catch (JSONException ignored) {
+        }
+        User u = parseUser(obj(call("PUT", "auth/me/profile", body)));
+        session.saveLogin(u.id, u.name);
+        return u;
+    }
+
+    // Đăng nhập bằng số điện thoại demo (đã qua bước xác thực mô phỏng ở app)
+    public User phoneLogin(String number) {
+        return saveAuth(obj(call("POST", "auth/phone", json("number", number))));
+    }
+
+    // Đơn của chính mình; null nếu không có / không phải của mình
+    public Booking getOwnedBooking(int ignoredUserId, int bookingId) {
+        if (bookingId <= 0) return null;
+        try {
+            return parseBooking(obj(call("GET", "bookings/" + bookingId, null)));
+        } catch (ApiException e) {
+            if (e.status == 404) return null;
+            throw e;
+        }
+    }
+
+    // Số tiền hoàn nếu huỷ ngay bây giờ (null = không huỷ được)
+    public Double getCancelRefund(int bookingId) {
+        JSONObject o = obj(call("GET", "bookings/" + bookingId, null));
+        return o.isNull("cancelRefund") ? null : o.optDouble("cancelRefund");
+    }
+
+    public ArrayList<Booking> getBookingsPage(int ignoredUserId, String status, int offset, int size) {
+        return parseBookings(call("GET", "bookings/me?status=" + enc(status) + "&offset=" + offset
+                + "&limit=" + size, null));
+    }
+
+    // Thanh toán thẻ demo + tạo đơn. Thẻ bị từ chối -> ApiException.status == PAYMENT_DECLINED.
+    public int confirmBooking(com.example.travelingapp.util.CheckoutQuote q, com.example.travelingapp.util.DemoCard card,
+                              boolean policyReviewed, String requestKey) {
+        JSONObject o = obj(call("POST", "bookings", json("listingId", q.stayId, "checkIn", q.checkIn,
+                "checkOut", q.checkOut, "guests", q.guests, "paymentMethod", card.id, "requestKey", requestKey,
+                "expectedTotal", q.total, "policyVersion", q.policyVersion, "policyReviewed", policyReviewed)));
+        return o.optInt("id");
+    }
+
+    // Huỷ theo ước tính đã hiện cho khách; server tính lại, lệch thì báo 409
+    public double cancelBooking(int bookingId, double expectedRefund, String reason) {
+        return obj(call("POST", "bookings/" + bookingId + "/cancel",
+                json("expectedRefund", expectedRefund, "reason", reason == null ? "" : reason))).optDouble("refund", 0);
+    }
+
+    // ----- Thông báo -----
+    public ArrayList<FeedItem> getFeed(int ignoredUserId) {
+        ArrayList<FeedItem> list = new ArrayList<>();
+        JSONArray a = (JSONArray) call("GET", "notifications", null);
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            FeedItem f = new FeedItem();
+            f.id = o.optInt("id");
+            f.bookingId = o.optInt("bookingId");
+            f.title = o.optString("title");
+            f.body = o.optString("content");
+            f.time = o.optString("createdAt");
+            f.unread = o.optBoolean("unread");
+            f.eventKey = o.optString("eventKey");
+            list.add(f);
+        }
+        return list;
+    }
+
+    public int unreadFeedCount(int ignoredUserId) {
+        return obj(call("GET", "notifications/unread-count", null)).optInt("count");
+    }
+
+    // itemId <= 0: đánh dấu đã đọc tất cả
+    public void markFeedRead(int ignoredUserId, int itemId) {
+        call("POST", "notifications/read", json("id", Math.max(itemId, 0)));
+    }
+
+    public void markBookingAlertRead(int ignoredUserId, int bookingId, String event) {
+        call("POST", "notifications/read", json("bookingId", bookingId, "event", event == null ? "" : event));
+    }
+
+    // ----- Trò chuyện hỗ trợ (demo) -----
+    public ArrayList<DemoConversation> getDemoConversations(int ignoredUserId) {
+        ArrayList<DemoConversation> result = new ArrayList<>();
+        JSONObject o = obj(call("GET", "chat/threads", null));
+        JSONArray a = o.optJSONArray("threads");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject t = a.optJSONObject(i);
+            int id = t.optInt("bookingId");
+            String subject = id == 0 ? "Hỗ trợ chung" : t.optString("stayName") + " · " + Booking.displayId(id);
+            result.add(new DemoConversation(id, subject, t.optString("preview"), t.optString("time")));
+        }
+        if (!o.optBoolean("hasGeneral")) result.add(new DemoConversation(0, "Hỗ trợ chung", "Hỏi về chuyến đi của bạn", ""));
+        return result;
+    }
+
+    // Tin mới nhất trước; beforeRowId = id tin cũ nhất đang hiện
+    public ArrayList<DemoMessage> getDemoMessages(int ignoredUserId, int threadId, long beforeRowId, int size) {
+        ArrayList<DemoMessage> result = new ArrayList<>();
+        long before = beforeRowId == Long.MAX_VALUE ? 0 : beforeRowId;
+        JSONArray a = (JSONArray) call("GET", "chat/" + threadId + "?before=" + before + "&size=" + size, null);
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject m = a.optJSONObject(i);
+            result.add(new DemoMessage(m.optLong("id"), m.optString("text"), m.optString("time")));
+        }
+        return result;
+    }
+
+    public boolean hasDemoThread(int ignoredUserId, int threadId) {
+        if (threadId == 0) return true;
+        return getOwnedBooking(0, threadId) != null;
+    }
+
+    public boolean saveDemoMessage(int ignoredUserId, int threadId, String messageId, String text) {
+        call("POST", "chat/" + threadId, json("messageId", messageId, "text", text));
+        return true;
     }
 }

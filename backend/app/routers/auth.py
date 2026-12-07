@@ -1,5 +1,6 @@
 """Đăng ký / đăng nhập Gmail + OTP, quên mật khẩu, Google, hồ sơ."""
 import json
+import re
 import random
 import urllib.parse
 import urllib.request
@@ -18,6 +19,7 @@ from ..deps import current_user, fail, user_json
 from ..security import hash_otp, hash_password, make_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+DEMO_MOBILE = "+12025550101"
 
 
 class OtpIn(BaseModel):
@@ -166,9 +168,62 @@ class ProfileIn(BaseModel):
     name: str
 
 
+class ProfileEditIn(BaseModel):
+    name: str | None = None
+    contactEmail: str | None = None
+    avatar: str | None = None          # base64; "" = xoá ảnh; None = giữ nguyên
+    previousAvatarHash: str | None = None
+
+
+class PhoneIn(BaseModel):
+    number: str                          # E.164, chỉ nhận số mẫu của bản demo
+
+
 @router.get("/me")
 def me(u: m.User = Depends(current_user)):
     return user_json(u)
+
+
+@router.get("/me/avatar")
+def my_avatar(u: m.User = Depends(current_user)):
+    return {"avatar": u.avatar or ""}
+
+
+@router.put("/me/profile")
+def edit_profile(body: ProfileEditIn, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Sửa tên, email liên hệ, ảnh đại diện. Trường nào None thì giữ nguyên."""
+    if body.name is not None:
+        name = " ".join(body.name.split())
+        if not 2 <= len(name) <= 80:
+            fail(400, "Tên từ 2 đến 80 ký tự")
+        u.name = name
+    if body.contactEmail is not None:
+        e = body.contactEmail.strip()
+        if e and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e):
+            fail(400, "Email không hợp lệ")
+        u.contact_email = e
+    if body.avatar is not None:
+        if len(body.avatar) > 2_800_000:            # ~2 MB ảnh sau khi mã hoá base64
+            fail(413, "Ảnh quá lớn")
+        u.avatar = body.avatar
+    db.commit()
+    return user_json(u)
+
+
+@router.post("/phone")
+def phone_login(body: PhoneIn, db: Session = Depends(get_db)):
+    """Đăng nhập bằng số điện thoại (demo): chỉ số mẫu +12025550101, mã xác thực mô phỏng ở app."""
+    if body.number != DEMO_MOBILE:
+        fail(400, "Bản demo chỉ nhận số mẫu +12025550101")
+    u = db.scalar(select(m.User).where(m.User.demo_mobile == body.number))
+    if u is None:
+        u = m.User(email=f"phone{body.number[1:]}@demo.local", name="", demo_mobile=body.number,
+                   password_hash=hash_password("".join(random.choices("abcdef0123456789", k=16))))
+        db.add(u)
+        db.commit()
+    if u.locked:
+        fail(403, "Tài khoản đã bị khoá")
+    return _auth_response(u)
 
 
 @router.put("/me")

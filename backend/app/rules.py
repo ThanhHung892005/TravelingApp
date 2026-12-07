@@ -78,3 +78,57 @@ def strip_accents(s: str) -> str:
 
 def add_days(n: int) -> date:
     return today() + timedelta(days=n)
+
+
+# ---------------- Chính sách huỷ theo múi giờ (port từ CancellationPolicy.java) ----------------
+from datetime import datetime, time, timezone  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+POLICY_DEFAULT = "local-demo-v1"
+POLICY_BALI = "local-bali-demo-v2"
+DEVICE_ZONE = "Asia/Ho_Chi_Minh"     # chỗ ở không có múi giờ riêng: tính theo múi giờ của người dùng (VN)
+
+
+def policy_zone(zone: str | None) -> ZoneInfo:
+    return ZoneInfo(zone or DEVICE_ZONE)
+
+
+def local_today(zone: str | None, now: datetime | None = None) -> date:
+    now = now or datetime.now(timezone.utc)
+    return now.astimezone(policy_zone(zone)).date()
+
+
+def policy_refund(total_amount: float, check_in: date, version: str, zone: str | None,
+                  now: datetime | None = None) -> float:
+    """Mặc định: hoàn 100% đến hết ngày trước nhận phòng 2 ngày, 50% trước ngày nhận phòng, sau đó 0.
+    Bản Bali: hoàn 100% đến 7 ngày trước nhận phòng lúc 15:00, sau đó 50% trước ngày nhận phòng."""
+    z = policy_zone(zone)
+    now = now or datetime.now(timezone.utc)
+    if version == POLICY_BALI:
+        full = datetime.combine(check_in - timedelta(days=7), time(15, 0), tzinfo=z)
+    else:
+        full = datetime.combine(check_in - timedelta(days=2), time(0, 0), tzinfo=z)
+    start = datetime.combine(check_in, time(0, 0), tzinfo=z)
+    if now < full:
+        return total_amount
+    return total_amount * 0.5 if now < start else 0.0
+
+
+def can_cancel(status: str, check_in: date, zone: str | None) -> bool:
+    return status == "PAID" and check_in >= local_today(zone)
+
+
+# Thẻ demo: id -> (4 số cuối, hạn dùng, bị từ chối?)
+DEMO_CARDS = {"visa-demo": ("4242", (2029, 8), False),
+              "declined-demo": ("0002", (2029, 8), True),
+              "expired-demo": ("1111", (2024, 8), False)}
+
+
+def card_label(card_id: str) -> str:
+    return f"Visa •••• {DEMO_CARDS[card_id][0]} (demo)"
+
+
+def card_expired(card_id: str, now: date | None = None) -> bool:
+    now = now or today()
+    y, mth = DEMO_CARDS[card_id][1]
+    return (y, mth) < (now.year, now.month)

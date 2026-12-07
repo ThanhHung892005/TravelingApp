@@ -102,6 +102,8 @@ def seed(db: Session):
         l = m.Listing(host_id=john.id, name=r[0], location=r[1], category=r[2], type=r[3], price=r[4],
                       bedrooms=r[5], beds=r[6], baths=r[7], guests_max=r[8], image=r[9],
                       description=r[10], amenities=r[11], rating=r[12])
+        if r[0] == "Nhà trên cây Balian":      # chính sách huỷ riêng, tính theo múi giờ Bali
+            l.policy_version, l.policy_zone = "local-bali-demo-v2", "Asia/Makassar"
         db.add(l)
         db.flush()
         ids.append(l.id)

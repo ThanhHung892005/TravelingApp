@@ -18,8 +18,11 @@ SORTS = {"rating_desc": [m.Listing.rating.desc(), m.Listing.id],
          "price_desc": [m.Listing.price.desc(), m.Listing.id]}
 
 
-def notify(db: Session, user_id: int, title: str, content: str):
-    db.add(m.Notification(user_id=user_id, title=title, content=content))
+def notify(db: Session, user_id: int, title: str, content: str, booking_id: int | None = None,
+           event: str | None = None):
+    """event: 'confirmed' / 'cancelled' / 'host-confirmed' ... -> event_key = event:booking_id"""
+    key = f"{event}:{booking_id}" if event and booking_id else event
+    db.add(m.Notification(user_id=user_id, title=title, content=content, booking_id=booking_id, event_key=key))
 
 
 def complete_past(db: Session):
@@ -88,10 +91,17 @@ def has_booking(db: Session, listing_id: int, ci: date, co: date) -> bool:
 
 
 # ---------------- Đặt phòng ----------------
-def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: date, guests: int) -> m.Booking:
+def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: date, guests: int,
+                   card_id: str | None = None, request_key: str | None = None,
+                   expected_total: float | None = None, policy_version: str | None = None,
+                   policy_reviewed: bool = True) -> m.Booking:
     # Khoá dòng chỗ ở và dòng người dùng: hai người đặt cùng lúc sẽ được xử lý lần lượt
     l = db.scalar(select(m.Listing).where(m.Listing.id == listing_id).with_for_update())
     db.scalar(select(m.User).where(m.User.id == user.id).with_for_update())
+    if request_key:   # bấm đặt hai lần (hoặc gửi lại sau khi mất mạng): trả đơn đã tạo
+        old = db.scalar(select(m.Booking).where(m.Booking.user_id == user.id, m.Booking.request_key == request_key))
+        if old:
+            return old
     if l is None:
         fail(404, "Không tìm thấy chỗ ở")
     if user.role == "ADMIN":
@@ -99,19 +109,33 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
     if not is_bookable(db, l):
         fail(409, "Chỗ ở này hiện không nhận đặt")
     if l.host_id == user.id:
-        fail(403, "Không đặt được chỗ ở của chính mình")
+        fail(403, "Không đặt được chỗ của chính mình")
     if guests < 1 or guests > l.guests_max:
         fail(400, "Số khách không hợp lệ")
     if not rules.is_valid_stay(ci, co, rules.today()):
         fail(400, f"Ngày không hợp lệ (tối đa {rules.MAX_NIGHTS} đêm, trong {rules.MAX_DAYS_AHEAD} ngày tới)")
+    total = rules.total(l.price, rules.nights(ci, co))
+    if (expected_total is not None and abs(expected_total - total) > 0.01) or \
+            (policy_version is not None and policy_version != l.policy_version):
+        fail(409, "Giá hoặc chính sách huỷ đã thay đổi. Hãy xem lại thanh toán.")
+    if not policy_reviewed:
+        fail(400, "Cần xem chính sách huỷ trước khi đặt")
+    if card_id is not None:
+        if card_id not in rules.DEMO_CARDS or rules.card_expired(card_id):
+            fail(400, "Thẻ không hợp lệ hoặc đã hết hạn")
+        if rules.DEMO_CARDS[card_id][2]:
+            fail(402, "Thanh toán demo bị từ chối. Hãy chọn thẻ demo khác.")
     if has_booking(db, listing_id, ci, co) or is_blocked(db, listing_id, ci, co):
         fail(409, "Chỗ ở đã kín ngày này")
     if db.scalar(select(exists().where(m.Booking.user_id == user.id, m.Booking.status != "CANCELLED",
                                        m.Booking.check_in < co, m.Booking.check_out > ci))):
         fail(409, "Bạn đã có đơn khác trùng ngày này")
     b = m.Booking(user_id=user.id, listing_id=listing_id, check_in=ci, check_out=co, guests=guests,
-                  total=rules.total(l.price, rules.nights(ci, co)), status="PAID",
-                  ref_code="".join(random.choices("0123456789", k=14)))
+                  total=total, status="PAID", ref_code="".join(random.choices("0123456789", k=14)),
+                  nightly_rate=l.price, service_fee=rules.EXTRA_FEES,
+                  payment_method=rules.card_label(card_id) if card_id else None,
+                  policy_version=l.policy_version, policy_zone=l.policy_zone,
+                  device_policy_zone=l.policy_zone is None, request_key=request_key)
     db.add(b)
     try:
         db.flush()
@@ -119,29 +143,41 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
         db.rollback()
         fail(409, "Chỗ ở đã kín ngày này")
     note = f"{l.name} ({ci.isoformat()} → {co.isoformat()}), mã {b.ref_code}"
-    notify(db, user.id, "Đặt phòng thành công", note)
+    notify(db, user.id, "Đặt phòng thành công", note, b.id, "confirmed")
     if l.host_id and l.host_id != user.id:
-        notify(db, l.host_id, "Có đơn đặt mới", note)         # báo cho chủ nhà
+        notify(db, l.host_id, "Có đơn đặt mới", note, None, f"host-confirmed:{b.id}")
     db.commit()
     return b
 
 
-def cancel_booking(db: Session, user: m.User, booking_id: int) -> float:
+def cancel_quote(b: m.Booking) -> float | None:
+    """Số tiền hoàn nếu huỷ ngay bây giờ; None nếu không huỷ được."""
+    if not rules.can_cancel(b.status, b.check_in, None if b.device_policy_zone else b.policy_zone):
+        return None
+    zone = None if b.device_policy_zone else b.policy_zone
+    return rules.policy_refund(float(b.total), b.check_in, b.policy_version, zone)
+
+
+def cancel_booking(db: Session, user: m.User, booking_id: int, expected_refund: float | None = None,
+                   reason: str = "") -> float:
     b = db.scalar(select(m.Booking).where(m.Booking.id == booking_id, m.Booking.user_id == user.id,
                                           m.Booking.status == "PAID").with_for_update())
     if b is None:
         fail(409, "Không huỷ được đơn này")
-    days = (b.check_in - rules.today()).days
-    if days < 0:
+    refund = cancel_quote(b)
+    if refund is None:
         fail(409, "Đơn đã qua ngày nhận phòng")
-    b.refund = rules.refund(float(b.total), days)
+    if expected_refund is not None and abs(expected_refund - refund) > 0.01:
+        fail(409, "Ước tính hoàn tiền đã thay đổi. Hãy xem lại và xác nhận lần nữa.")
+    b.refund = refund
     b.status = "CANCELLED"
+    b.cancel_reason = (reason or "").strip()[:200]
     l = db.get(m.Listing, b.listing_id)
-    notify(db, user.id, "Đã huỷ đặt phòng", f"{b.ref_code} - hoàn {rules.money(float(b.refund))}")
+    notify(db, user.id, "Đã huỷ đặt phòng", f"{b.ref_code} - hoàn {rules.money(refund)}", b.id, "cancelled")
     if l.host_id and l.host_id != user.id:
-        notify(db, l.host_id, "Khách đã huỷ đơn", f"{l.name}, mã {b.ref_code}")
+        notify(db, l.host_id, "Khách đã huỷ đơn", f"{l.name}, mã {b.ref_code}", None, f"host-cancelled:{b.id}")
     db.commit()
-    return float(b.refund)
+    return refund
 
 
 # ---------------- Đánh giá ----------------
@@ -177,7 +213,8 @@ def set_locked(db: Session, user_id: int, locked: bool):
         for b, lname in rows:
             b.status, b.refund = "CANCELLED", b.total
             notify(db, b.user_id, "Đơn đặt phòng đã bị huỷ",
-                   f'Chủ nhà của "{lname}" đã bị khoá. Đơn {b.ref_code} được hoàn {rules.money(float(b.total))}.')
+                   f'Chủ nhà của "{lname}" đã bị khoá. Đơn {b.ref_code} được hoàn {rules.money(float(b.total))}.',
+                   b.id, "cancelled")
     db.commit()
 
 

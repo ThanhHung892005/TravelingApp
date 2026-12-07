@@ -21,6 +21,9 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(10), default="GUEST")
     phone: Mapped[str] = mapped_column(String(15), default="")
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    contact_email: Mapped[str] = mapped_column(String(120), default="")     # email liên hệ (tuỳ chọn)
+    avatar: Mapped[str] = mapped_column(Text, default="")                   # ảnh đại diện dạng base64
+    demo_mobile: Mapped[str | None] = mapped_column(String(16), unique=True)  # số điện thoại demo
     __table_args__ = (CheckConstraint("role IN ('GUEST','HOST','ADMIN')", name="ck_user_role"),)
 
 
@@ -42,6 +45,9 @@ class Listing(Base):
     amenities: Mapped[str] = mapped_column(String(200), default="")
     rating: Mapped[float] = mapped_column(Numeric(2, 1), default=0)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    gallery_images: Mapped[str] = mapped_column(String(200), default="")
+    policy_version: Mapped[str] = mapped_column(String(30), default="local-demo-v1")
+    policy_zone: Mapped[str | None] = mapped_column(String(40))             # múi giờ chỗ ở; trống = múi giờ thiết bị
     __table_args__ = (CheckConstraint("price > 0", name="ck_listing_price"),)
 
 
@@ -58,7 +64,17 @@ class Booking(Base):
     ref_code: Mapped[str] = mapped_column(String(30), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     refund: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    # Ảnh chụp lúc thanh toán: giá/đêm, phí, phương thức, chính sách huỷ
+    nightly_rate: Mapped[int | None] = mapped_column(Integer)
+    service_fee: Mapped[float | None] = mapped_column(Numeric(12, 2))
+    payment_method: Mapped[str | None] = mapped_column(String(60))
+    policy_version: Mapped[str] = mapped_column(String(30), default="local-demo-v1")
+    policy_zone: Mapped[str | None] = mapped_column(String(40))
+    device_policy_zone: Mapped[bool] = mapped_column(Boolean, default=True)
+    request_key: Mapped[str | None] = mapped_column(String(60))             # chống bấm đặt hai lần
+    cancel_reason: Mapped[str] = mapped_column(String(200), default="")
     __table_args__ = (
+        UniqueConstraint("user_id", "request_key", name="uq_booking_request"),
         CheckConstraint("status IN ('PAID','COMPLETED','CANCELLED')", name="ck_booking_status"),
         CheckConstraint("check_in < check_out", name="ck_booking_dates"),
         Index("idx_booking_listing", "listing_id", "check_in"),
@@ -90,6 +106,21 @@ class Notification(Base):
     title: Mapped[str] = mapped_column(String(120))
     content: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    booking_id: Mapped[int | None] = mapped_column(Integer)
+    event_key: Mapped[str | None] = mapped_column(String(60))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ChatMessage(Base):
+    """Tin nhắn hỗ trợ (demo). thread_id = 0 là hỗ trợ chung, còn lại là mã đơn đặt."""
+    __tablename__ = "chat_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    thread_id: Mapped[int] = mapped_column(Integer)
+    message_id: Mapped[str] = mapped_column(String(60))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("user_id", "thread_id", "message_id", name="uq_chat_message"),)
 
 
 class HostRequest(Base):

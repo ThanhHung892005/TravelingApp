@@ -10,10 +10,12 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.example.travelingapp.R;
 import com.example.travelingapp.fragment.MainPagerAdapter;
 import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.util.RoleUtil;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 // Màn hình chính: BottomNavigationView + ViewPager2 + 5 Fragment
@@ -27,12 +29,29 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Tài khoản bị khoá giữa chừng -> về màn đăng nhập; Admin không dùng màn này
         SessionManager session = new SessionManager(this);
-        if (!session.isLoggedIn()) {   // chưa đăng nhập (hoặc phiên đã xoá) -> về màn đăng nhập
-            startActivity(new Intent(this, LoginActivity.class));
+        int openTab = Math.max(0, Math.min(4, getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0)));
+        if (!session.isLoggedIn()) {
+            startActivity(new Intent(this, PhoneAuthActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
             finish();
             return;
         }
+        // Kiểm tra phiên ở nền: khoá / Admin / chưa có tên thì chuyển sang màn khác
+        Net.run(this, () -> {
+            try (ApiClient db = new ApiClient(this)) {
+                return db.getUser(session.getUserId());
+            }
+        }, me -> {
+            if (me == null || me.locked) {
+                session.logout();
+                startActivity(new Intent(this, PhoneAuthActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
+                finish();
+            } else if (Constants.ROLE_ADMIN.equals(me.role) || RoleUtil.needsProfile(me)) {
+                startActivity(RoleUtil.sessionHome(this, me, openTab));
+                finish();
+            }
+        });
         setContentView(R.layout.activity_main);
 
         viewPager = findViewById(R.id.viewPager);
@@ -67,16 +86,21 @@ public class MainActivity extends AppCompatActivity {
         bottomNav.post(() -> moveDot(viewPager.getCurrentItem(), false));
 
         // Nếu được mở từ màn "Payment success" thì nhảy tới tab Bookings
-        int openTab = getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0);
         viewPager.setCurrentItem(openTab, false);
+    }
 
-        // Hỏi server: Admin không dùng màn này; bị khoá/hết phiên thì Net tự về đăng nhập
-        Net.run(this, () -> new ApiClient(this).getMe(), me -> {
-            if (Constants.ROLE_ADMIN.equals(me.role)) {
-                startActivity(new Intent(this, AdminRequestsActivity.class));
-                finish();
-            }
-        });
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (bottomNav != null) {
+            int userId = new SessionManager(this).getUserId();
+            if (ChatActivity.welcomeUnread(this, userId)) bottomNav.getOrCreateBadge(R.id.nav_inbox).setNumber(1);
+            else bottomNav.removeBadge(R.id.nav_inbox);
+        }
+    }
+
+    public void openTab(int position) {
+        viewPager.setCurrentItem(position, false);
     }
 
     // Chấm vàng nằm giữa tab thứ position (5 tab chia đều chiều rộng thanh)

@@ -1,95 +1,95 @@
 package com.example.travelingapp.fragment;
 
-import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.BaseAdapter;
-import android.widget.ImageView;
-import android.widget.ListView;
-import android.widget.TextView;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.example.travelingapp.R;
+import com.example.travelingapp.activity.ChatActivity;
+import com.example.travelingapp.activity.PhoneAuthActivity;
 import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
+import com.example.travelingapp.model.DemoConversation;
+import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.view.SpecScreen;
 
-import java.util.ArrayList;
 import java.util.Locale;
 
-// Tab Inbox: thông báo hệ thống (xác nhận đặt phòng, huỷ phòng...). Chat thật không làm.
 public class InboxFragment extends Fragment {
+    private SpecScreen screen;
+    private LinearLayout list;
+    private String filter = "";
 
-    private ApiClient api;
-    private ListView lv;
-
-    @Nullable
-    @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_simple_list, container, false);
-
-        api = new ApiClient(requireContext());
-
-        ((TextView) view.findViewById(R.id.tvHeader)).setText(getString(R.string.inbox_title));
-        lv = view.findViewById(R.id.lvItems);
-        return view;
+    @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
+            @Nullable ViewGroup parent, @Nullable Bundle state) {
+        if (state != null) filter = state.getString("search", "");
+        screen = new SpecScreen(requireContext(), "", null);
+        screen.heading("Tin nhắn");
+        screen.paragraph("Tìm cuộc trò chuyện về chuyến đi.");
+        EditText search = new EditText(requireContext());
+        search.setHint("Tìm cuộc trò chuyện");
+        search.setSingleLine(true);
+        search.setMinHeight(screen.dp(48));
+        search.setText(filter);
+        screen.body.addView(search, -1, -2);
+        list = screen.column();
+        screen.body.addView(list, -1, -2);
+        PhoneAuthActivity.watch(search, () -> {
+            filter = search.getText().toString();
+            showConversations();
+        });
+        return screen.root;
     }
 
-    @Override
-    public void onResume() {
+    @Override public void onResume() {
         super.onResume();
-        Net.run(this, () -> api.getNotifications(), items -> {
-            lv.setAdapter(new NotificationAdapter(items));
-            TextView header = requireView().findViewById(R.id.tvHeader);
-            header.setText(items.isEmpty() ? R.string.inbox_empty : R.string.inbox_title);
+        showConversations();
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        state.putString("search", filter);
+        super.onSaveInstanceState(state);
+    }
+
+    private void showConversations() {
+        list.removeAllViews();
+        String query = filter.trim().toLowerCase(Locale.ROOT);
+        int user = new SessionManager(requireContext()).getUserId();
+        Net.run(this, () -> {
+            try (ApiClient db = new ApiClient(requireContext())) {
+                return db.getDemoConversations(user);
+            }
+        }, threads -> showThreads(threads, user, query), error -> {
+            if (error.status == 401) {
+                Net.defaultFail(requireActivity(), error);
+                return;
+            }
+            list.removeAllViews();
+            list.addView(screen.text("Không tải được cuộc trò chuyện.", 15, SpecScreen.MUTED, false));
+            list.addView(screen.button("Thử lại", this::showConversations, false));
         });
     }
 
-    // Mỗi phần tử là "Tiêu đề\nNội dung\nThời gian" -> tách ra để đổ vào thẻ
-    private class NotificationAdapter extends BaseAdapter {
-        private final ArrayList<String> items;
-
-        NotificationAdapter(ArrayList<String> items) { this.items = items; }
-
-        @Override public int getCount() { return items.size(); }
-        @Override public Object getItem(int position) { return items.get(position); }
-        @Override public long getItemId(int position) { return position; }
-        @Override public boolean isEnabled(int position) { return false; }
-
-        @Override
-        public View getView(int position, View view, ViewGroup parent) {
-            if (view == null) {
-                view = getLayoutInflater().inflate(R.layout.item_notification, parent, false);
+    private void showThreads(java.util.ArrayList<DemoConversation> threads, int user, String query) {
+        list.removeAllViews();
+        {
+            for (DemoConversation thread : threads) {
+                String title = ChatActivity.SUPPORT + "\n" + thread.subject;
+                if (!title.toLowerCase(Locale.ROOT).contains(query)) continue;
+                String unread = thread.bookingId == 0 && ChatActivity.welcomeUnread(requireContext(), user)
+                        ? "\n1 chưa đọc" : "";
+                list.addView(screen.button(title + "\n" + thread.preview + "\n" + thread.time + unread,
+                        () -> startActivity(ChatActivity.open(requireContext(), thread.bookingId)), false), -1, -2);
             }
-            String item = items.get(position);
-            int first = item.indexOf('\n');
-            int last = item.lastIndexOf('\n');
-            String title = item.substring(0, first);
-            ((TextView) view.findViewById(R.id.tvNotifTitle)).setText(title);
-            ((TextView) view.findViewById(R.id.tvNotifContent)).setText(item.substring(first + 1, last));
-            ((TextView) view.findViewById(R.id.tvNotifTime)).setText(item.substring(last + 1));
-
-            // Chọn biểu tượng và màu theo tiêu đề: huỷ/từ chối, thành công, còn lại
-            String lower = title.toLowerCase(Locale.ROOT);
-            int icon = R.drawable.ic_notif_info;
-            int color = 0xFF00838F;
-            if (lower.contains("huỷ") || lower.contains("từ chối")) {
-                icon = R.drawable.ic_notif_cancel;
-                color = 0xFFC62828;
-            } else if (lower.contains("thành công") || lower.contains("duyệt")) {
-                icon = R.drawable.ic_notif_ok;
-                color = 0xFF2E7D32;
-            }
-            ImageView img = view.findViewById(R.id.imgNotif);
-            img.setImageResource(icon);
-            img.setImageTintList(ColorStateList.valueOf(color));
-            img.setBackgroundTintList(ColorStateList.valueOf((color & 0x00FFFFFF) | 0x1F000000));
-            return view;
+            if (list.getChildCount() == 0) list.addView(screen.text("Không có cuộc trò chuyện phù hợp.", 15, SpecScreen.MUTED, false));
         }
     }
+
 }

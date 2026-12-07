@@ -4,12 +4,12 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Anim;
@@ -18,6 +18,7 @@ import com.example.travelingapp.util.SessionManager;
 
 // Màn hình chào: hiện logo 2 giây rồi chuyển màn hình tuỳ theo đã đăng nhập hay chưa.
 public class SplashActivity extends AppCompatActivity {
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -28,24 +29,44 @@ public class SplashActivity extends AppCompatActivity {
 
         final SessionManager session = new SessionManager(this);
 
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        handler.postDelayed(() -> {
+            Intent target = new Intent(this, OnboardingActivity.completed(this)
+                    ? PhoneAuthActivity.class : OnboardingActivity.class);
             if (!session.isLoggedIn()) {
-                open(LoginActivity.class);
+                go(target);
                 return;
             }
-            // Hỏi server vai trò hiện tại: Admin vào màn riêng; hết phiên/bị khoá thì về đăng nhập
-            Net.run(this, () -> new ApiClient(this).getMe(),
-                    u -> open(RoleUtil.homeActivity(u.role)),
-                    e -> {
-                        if (e.status == 401) session.logout();
-                        else Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
-                        open(LoginActivity.class);
-                    });
+            // Hỏi server xem phiên còn hợp lệ (tài khoản có thể đã bị khoá) rồi mới chọn màn hình
+            Net.run(this, () -> {
+                try (ApiClient db = new ApiClient(this)) {
+                    return db.getUser(session.getUserId());
+                }
+            }, user -> {
+                if (user == null || user.locked) {
+                    session.logout();
+                    go(new Intent(this, PhoneAuthActivity.class));
+                } else {
+                    go(RoleUtil.sessionHome(this, user, 0));
+                }
+            }, error -> {
+                if (error.status == 401) {
+                    session.logout();
+                    go(new Intent(this, PhoneAuthActivity.class));
+                } else {   // mất mạng: vào màn chính, các tab sẽ báo lỗi và cho thử lại
+                    go(new Intent(this, MainActivity.class));
+                }
+            });
         }, 2000);
     }
 
-    private void open(Class<?> target) {
-        startActivity(new Intent(SplashActivity.this, target));
+    private void go(Intent target) {
+        startActivity(target);
         finish(); // đóng Splash để nhấn Back không quay lại
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }
