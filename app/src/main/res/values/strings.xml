@@ -329,4 +329,7 @@
     <string name="err_stay_limit">Tối đa %1$d đêm một đơn và trong vòng %2$d ngày tới</string>
     <string name="change_trip_title">Đổi ngày và số khách</string>
     <string name="btn_apply">Áp dụng</string>
+    <!-- Địa chỉ server FastAPI. Emulator: 10.0.2.2 là máy tính đang chạy server. Máy thật: đổi thành IP máy tính (cùng Wi-Fi). -->
+    <string name="api_base_url" translatable="false">http://10.0.2.2:8000/api/v1/</string>
+    <string name="err_network">Không kết nối được máy chủ</string>
 </resources>

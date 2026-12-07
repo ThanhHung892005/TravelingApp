@@ -14,7 +14,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
@@ -29,7 +30,7 @@ import java.util.ArrayList;
 //  - Tài khoản     : bấm 1 tài khoản -> khoá / mở khoá
 public class AdminRequestsActivity extends AppCompatActivity {
 
-    private DatabaseHelper db;
+    private ApiClient api;
     private SessionManager session;
     private ListView lv;
     private TextView tvEmpty;
@@ -44,15 +45,9 @@ public class AdminRequestsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_admin_requests);
 
-        db = new DatabaseHelper(this);
+        api = new ApiClient(this);
         session = new SessionManager(this);
-
-        // Chỉ Admin được vào màn này (kiểm tra theo vai trò thật trong DB, không tin giao diện)
-        User me = db.getUser(session.getUserId());
-        if (me == null || !Constants.ROLE_ADMIN.equals(me.role)) {
-            logout();
-            return;
-        }
+        // Quyền Admin do server kiểm tra ở từng API: người không phải Admin gọi sẽ nhận 403 và bị đăng xuất (xem loadData)
 
         lv = findViewById(R.id.lvItems);
         tvEmpty = findViewById(R.id.tvEmpty);
@@ -73,23 +68,34 @@ public class AdminRequestsActivity extends AppCompatActivity {
     private void loadData() {
         style(btnTabRequests, showRequests);
         style(btnTabAccounts, !showRequests);
-        ArrayList<String> lines = new ArrayList<>();
-        if (showRequests) {
-            requests = db.getPendingRequests();
-            for (HostRequest r : requests) {
-                lines.add(getString(R.string.admin_req_line, r.fullName, r.phone, r.createdAt));
+        final boolean wantRequests = showRequests;
+        Net.run(this, () -> wantRequests ? api.getPendingRequests() : api.getManageableUsers(), list -> {
+            if (wantRequests != showRequests) return;   // đã đổi nhóm khác trong lúc chờ
+            ArrayList<String> lines = new ArrayList<>();
+            if (wantRequests) {
+                @SuppressWarnings("unchecked")
+                ArrayList<HostRequest> rs = (ArrayList<HostRequest>) list;
+                requests = rs;
+                for (HostRequest r : requests) {
+                    lines.add(getString(R.string.admin_req_line, r.fullName, r.phone, r.createdAt));
+                }
+                tvEmpty.setText(R.string.admin_no_requests);
+            } else {
+                @SuppressWarnings("unchecked")
+                ArrayList<User> us = (ArrayList<User>) list;
+                users = us;
+                for (User u : users) {
+                    lines.add(getString(R.string.account_line, u.name, ViText.role(u.role), u.email,
+                            getString(u.locked ? R.string.account_locked : R.string.account_active)));
+                }
+                tvEmpty.setText(R.string.admin_no_accounts);
             }
-            tvEmpty.setText(R.string.admin_no_requests);
-        } else {
-            users = db.getManageableUsers();
-            for (User u : users) {
-                lines.add(getString(R.string.account_line, u.name, ViText.role(u.role), u.email,
-                        getString(u.locked ? R.string.account_locked : R.string.account_active)));
-            }
-            tvEmpty.setText(R.string.admin_no_accounts);
-        }
-        lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
-        tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
+            lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
+            tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
+        }, e -> {
+            if (e.status == 403) logout();   // không phải Admin
+            else Net.defaultFail(this, e);
+        });
     }
 
     private void style(Button b, boolean selected) {
@@ -105,10 +111,16 @@ public class AdminRequestsActivity extends AppCompatActivity {
                 .setTitle(R.string.admin_request_title)
                 .setMessage(detail)
                 .setPositiveButton(R.string.admin_approve, (d, w) -> {
-                    boolean ok = db.approveRequest(r.id, session.getUserId());
-                    Toast.makeText(this, ok ? R.string.admin_approved_done : R.string.admin_req_changed,
-                            Toast.LENGTH_SHORT).show();
-                    loadData();
+                    Net.run(this, () -> {
+                        api.approveRequest(r.id);
+                        return true;
+                    }, ok -> {
+                        Toast.makeText(this, R.string.admin_approved_done, Toast.LENGTH_SHORT).show();
+                        loadData();
+                    }, e -> {
+                        Toast.makeText(this, R.string.admin_req_changed, Toast.LENGTH_SHORT).show();
+                        loadData();
+                    });
                 })
                 .setNegativeButton(R.string.admin_reject, (d, w) -> showRejectDialog(r))
                 .setNeutralButton(R.string.btn_close, null)
@@ -135,11 +147,18 @@ public class AdminRequestsActivity extends AppCompatActivity {
                 edReason.setError(getString(R.string.err_reason));
                 return;
             }
-            boolean ok = db.rejectRequest(r.id, session.getUserId(), reason);
-            dialog.dismiss();
-            Toast.makeText(this, ok ? R.string.admin_rejected_done : R.string.admin_req_changed,
-                    Toast.LENGTH_SHORT).show();
-            loadData();
+            Net.run(this, () -> {
+                api.rejectRequest(r.id, reason);
+                return true;
+            }, ok -> {
+                dialog.dismiss();
+                Toast.makeText(this, R.string.admin_rejected_done, Toast.LENGTH_SHORT).show();
+                loadData();
+            }, e -> {
+                dialog.dismiss();
+                Toast.makeText(this, R.string.admin_req_changed, Toast.LENGTH_SHORT).show();
+                loadData();
+            });
         });
     }
 
@@ -152,8 +171,10 @@ public class AdminRequestsActivity extends AppCompatActivity {
                         : Constants.ROLE_HOST.equals(u.role) ? R.string.admin_lock_host_msg
                         : R.string.admin_lock_msg, u.email))
                 .setPositiveButton(willLock ? R.string.btn_lock : R.string.btn_unlock, (d, w) -> {
-                    db.setLocked(u.id, willLock);
-                    loadData();
+                    Net.run(this, () -> {
+                        api.setLocked(u.id, willLock);
+                        return true;
+                    }, ok -> loadData());
                 })
                 .setNegativeButton(R.string.otp_cancel, null)
                 .show();

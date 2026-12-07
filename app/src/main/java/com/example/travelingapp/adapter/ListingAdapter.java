@@ -1,5 +1,6 @@
 package com.example.travelingapp.adapter;
 
+import android.app.Activity;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -10,31 +11,33 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 // Adapter tuỳ biến cho ListView (xem DemoListViewNangCao.pdf).
 // Dùng chung cho tab Search và tab Favorites.
 public class ListingAdapter extends BaseAdapter {
 
-    private final Context context;
-    private final DatabaseHelper db;
-    private final int userId;
+    private final Activity context;
+    private final ApiClient api;
     private ArrayList<Listing> data = new ArrayList<>();
+    private HashSet<Integer> favorites = new HashSet<>();   // id các chỗ ở đã thích (tải 1 lần, không hỏi từng dòng)
 
-    public ListingAdapter(Context context, DatabaseHelper db, int userId) {
+    public ListingAdapter(Activity context, ApiClient api) {
         this.context = context;
-        this.db = db;
-        this.userId = userId;
+        this.api = api;
     }
 
     // Đổi dữ liệu và vẽ lại danh sách
-    public void setData(ArrayList<Listing> newData) {
+    public void setData(ArrayList<Listing> newData, HashSet<Integer> favoriteIds) {
         data = newData;
+        favorites = favoriteIds;
         notifyDataSetChanged();
     }
 
@@ -72,11 +75,19 @@ public class ListingAdapter extends BaseAdapter {
         img.setImageResource(resId != 0 ? resId : android.R.drawable.ic_menu_gallery);
 
         // Biểu tượng tim: sáng nếu đã yêu thích
-        setHeart(btnHeart, db.isFavorite(userId, l.id));
+        setHeart(btnHeart, favorites.contains(l.id));
         btnHeart.setOnClickListener(v -> {
-            boolean nowFav = db.toggleFavorite(userId, l.id);
-            setHeart(btnHeart, nowFav);
+            // Đổi ngay trên màn hình cho mượt, rồi báo server; lỗi thì trả lại như cũ
+            final boolean wasFav = favorites.contains(l.id);
+            if (wasFav) favorites.remove(l.id); else favorites.add(l.id);
+            setHeart(btnHeart, !wasFav);
             Anim.pop(btnHeart);
+            Net.run(context, () -> api.toggleFavorite(l.id), nowFav -> { },
+                    e -> {
+                        if (wasFav) favorites.add(l.id); else favorites.remove(l.id);
+                        notifyDataSetChanged();
+                        Net.defaultFail(context, e);
+                    });
         });
         return convertView;
     }

@@ -18,7 +18,8 @@ import com.example.travelingapp.R;
 import com.example.travelingapp.activity.HostHomeActivity;
 import com.example.travelingapp.activity.HostRequestActivity;
 import com.example.travelingapp.activity.LoginActivity;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.AuthUtil;
@@ -28,8 +29,7 @@ import com.example.travelingapp.util.SessionManager;
 // Tab Profile: xem Gmail, sửa tên, đăng xuất.
 public class ProfileFragment extends Fragment {
 
-    private DatabaseHelper db;
-    private int userId;
+    private ApiClient api;
     private TextView tvHostStatus;
     private Button btnHostAction;
 
@@ -40,8 +40,7 @@ public class ProfileFragment extends Fragment {
         View view = inflater.inflate(R.layout.fragment_profile, container, false);
 
         final SessionManager session = new SessionManager(requireContext());
-        db = new DatabaseHelper(requireContext());
-        userId = session.getUserId();
+        api = new ApiClient(requireContext());
         tvHostStatus = view.findViewById(R.id.tvHostStatus);
         btnHostAction = view.findViewById(R.id.btnHostAction);
 
@@ -49,11 +48,10 @@ public class ProfileFragment extends Fragment {
         final EditText edName = view.findViewById(R.id.edName);
 
         // Điền thông tin hiện tại từ SQLite
-        User u = db.getUser(userId);
-        if (u != null) {
+        Net.run(this, () -> api.getMe(), u -> {
             tvEmail.setText(getString(R.string.profile_email, u.email));
             edName.setText(u.name);
-        }
+        });
 
         // Lưu thay đổi (chỉ tên; Gmail là tên đăng nhập nên không sửa)
         view.findViewById(R.id.btnSave).setOnClickListener(v -> {
@@ -62,9 +60,10 @@ public class ProfileFragment extends Fragment {
                 edName.setError(getString(R.string.login_err_name));
                 return;
             }
-            db.updateName(userId, name);
-            session.saveLogin(userId, name);     // cập nhật tên đang lưu trong phiên
-            Toast.makeText(requireContext(), getString(R.string.profile_saved), Toast.LENGTH_SHORT).show();
+            Net.run(this, () -> api.updateName(name), me -> {
+                session.saveLogin(me.id, me.name);     // cập nhật tên đang lưu trong phiên
+                Toast.makeText(requireContext(), getString(R.string.profile_saved), Toast.LENGTH_SHORT).show();
+            });
         });
 
         view.findViewById(R.id.btnLogout).setOnClickListener(v -> {
@@ -89,26 +88,31 @@ public class ProfileFragment extends Fragment {
     private void refreshHostSection() {
         tvHostStatus.setVisibility(View.GONE);
         btnHostAction.setVisibility(View.GONE);
-        User u = db.getUser(userId);
-        if (u == null) return;
-
-        if (Constants.ROLE_HOST.equals(u.role)) {
-            tvHostStatus.setText(R.string.host_status_host);
-            tvHostStatus.setVisibility(View.VISIBLE);
-            showAction(R.string.host_manage_btn, HostHomeActivity.class);
-        } else if (Constants.ROLE_GUEST.equals(u.role)) {
-            HostRequest r = db.getLatestRequest(userId);
-            if (r != null && Constants.REQ_PENDING.equals(r.status)) {
-                tvHostStatus.setText(R.string.host_status_pending);
+        // Hỏi server vai trò + đơn mới nhất trong một lần
+        Net.run(this, () -> {
+            User u = api.getMe();
+            HostRequest r = Constants.ROLE_GUEST.equals(u.role) ? api.getLatestRequest() : null;
+            return new Object[]{u, r};
+        }, res -> {
+            User u = (User) res[0];
+            HostRequest r = (HostRequest) res[1];
+            if (Constants.ROLE_HOST.equals(u.role)) {
+                tvHostStatus.setText(R.string.host_status_host);
                 tvHostStatus.setVisibility(View.VISIBLE);
-            } else if (r != null && Constants.REQ_REJECTED.equals(r.status)) {
-                tvHostStatus.setText(getString(R.string.host_status_rejected, r.reason));
-                tvHostStatus.setVisibility(View.VISIBLE);
-                showAction(R.string.host_reapply_btn, HostRequestActivity.class);
-            } else {
-                showAction(R.string.host_apply_btn, HostRequestActivity.class);
+                showAction(R.string.host_manage_btn, HostHomeActivity.class);
+            } else if (Constants.ROLE_GUEST.equals(u.role)) {
+                if (r != null && Constants.REQ_PENDING.equals(r.status)) {
+                    tvHostStatus.setText(R.string.host_status_pending);
+                    tvHostStatus.setVisibility(View.VISIBLE);
+                } else if (r != null && Constants.REQ_REJECTED.equals(r.status)) {
+                    tvHostStatus.setText(getString(R.string.host_status_rejected, r.reason));
+                    tvHostStatus.setVisibility(View.VISIBLE);
+                    showAction(R.string.host_reapply_btn, HostRequestActivity.class);
+                } else {
+                    showAction(R.string.host_apply_btn, HostRequestActivity.class);
+                }
             }
-        }
+        });
     }
 
     private void showAction(int textRes, final Class<?> target) {

@@ -9,7 +9,8 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.fragment.MainPagerAdapter;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.SessionManager;
@@ -26,13 +27,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Tài khoản bị khoá giữa chừng -> về màn đăng nhập; Admin không dùng màn này
         SessionManager session = new SessionManager(this);
-        User me = new DatabaseHelper(this).getUser(session.getUserId());
-        if (me == null || me.locked || Constants.ROLE_ADMIN.equals(me.role)) {
-            boolean admin = me != null && !me.locked;
-            if (!admin) session.logout();
-            startActivity(new Intent(this, admin ? AdminRequestsActivity.class : LoginActivity.class));
+        if (!session.isLoggedIn()) {   // chưa đăng nhập (hoặc phiên đã xoá) -> về màn đăng nhập
+            startActivity(new Intent(this, LoginActivity.class));
             finish();
             return;
         }
@@ -72,6 +69,14 @@ public class MainActivity extends AppCompatActivity {
         // Nếu được mở từ màn "Payment success" thì nhảy tới tab Bookings
         int openTab = getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0);
         viewPager.setCurrentItem(openTab, false);
+
+        // Hỏi server: Admin không dùng màn này; bị khoá/hết phiên thì Net tự về đăng nhập
+        Net.run(this, () -> new ApiClient(this).getMe(), me -> {
+            if (Constants.ROLE_ADMIN.equals(me.role)) {
+                startActivity(new Intent(this, AdminRequestsActivity.class));
+                finish();
+            }
+        });
     }
 
     // Chấm vàng nằm giữa tab thứ position (5 tab chia đều chiều rộng thanh)

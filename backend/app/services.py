@@ -1,0 +1,241 @@
+"""Logic nghiệp vụ dùng CSDL (port từ DatabaseHelper). Router chỉ gọi các hàm này."""
+import random
+from datetime import date
+
+from sqlalchemy import and_, case, exists, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import models as m
+from . import rules
+from .deps import fail
+from .seed import recalc_rating
+
+CATEGORIES = {"Beach", "Mountain", "Camping"}
+TYPES = {"Entire place", "Private room", "Dormitory"}
+SORTS = {"rating_desc": [m.Listing.rating.desc(), m.Listing.id],
+         "price_asc": [m.Listing.price.asc(), m.Listing.id],
+         "price_desc": [m.Listing.price.desc(), m.Listing.id]}
+
+
+def notify(db: Session, user_id: int, title: str, content: str):
+    db.add(m.Notification(user_id=user_id, title=title, content=content))
+
+
+def complete_past(db: Session):
+    """Đơn đã qua ngày trả phòng tự chuyển PAID -> COMPLETED (cho mọi người)."""
+    db.execute(update(m.Booking).where(m.Booking.status == "PAID", m.Booking.check_out < rules.today())
+               .values(status="COMPLETED"))
+    db.commit()
+
+
+# ---------------- Chỗ ở ----------------
+def host_active():
+    """Bỏ chỗ ở của chủ nhà đang bị khoá."""
+    return or_(m.Listing.host_id.is_(None),
+               ~m.Listing.host_id.in_(select(m.User.id).where(m.User.locked.is_(True))))
+
+
+def is_bookable(db: Session, l: m.Listing | None) -> bool:
+    if l is None or l.hidden:
+        return False
+    host = db.get(m.User, l.host_id) if l.host_id else None
+    return host is None or not host.locked
+
+
+def overlap(listing_col, ci_col, co_col, ci: date, co: date):
+    return and_(ci_col < co, co_col > ci)
+
+
+def search_listings(db: Session, category="", location="", max_price=0, type_="", amenities="",
+                    guests=0, check_in: date | None = None, check_out: date | None = None,
+                    sort="rating_desc", query=""):
+    q = select(m.Listing).where(m.Listing.hidden.is_(False), host_active())
+    if category:
+        q = q.where(m.Listing.category == category)
+    if location and location != "Anywhere":
+        q = q.where(m.Listing.location.ilike(f"%{location}%"))
+    if query and query.strip():
+        a, b = f"%{query.strip()}%", f"%{rules.strip_accents(query.strip())}%"
+        q = q.where(or_(m.Listing.name.ilike(a), m.Listing.location.ilike(a),
+                        m.Listing.name.ilike(b), m.Listing.location.ilike(b)))
+    if max_price > 0:
+        q = q.where(m.Listing.price <= max_price)
+    if type_:
+        q = q.where(m.Listing.type == type_)
+    if guests > 0:
+        q = q.where(m.Listing.guests_max >= guests)
+    if check_in and check_out:
+        busy = select(m.Booking.listing_id).where(m.Booking.status != "CANCELLED",
+                                                  m.Booking.check_in < check_out, m.Booking.check_out > check_in)
+        blocked = select(m.BlockedDate.listing_id).where(m.BlockedDate.date_from < check_out,
+                                                         m.BlockedDate.date_to > check_in)
+        q = q.where(~m.Listing.id.in_(busy), ~m.Listing.id.in_(blocked))
+    for a in [x.strip() for x in amenities.split(",") if x.strip()]:
+        q = q.where(m.Listing.amenities.ilike(f"%{a}%"))
+    return db.scalars(q.order_by(*SORTS.get(sort, SORTS["rating_desc"]))).all()
+
+
+def is_blocked(db: Session, listing_id: int, date_from: date, date_to: date) -> bool:
+    return db.scalar(select(exists().where(m.BlockedDate.listing_id == listing_id,
+                                           m.BlockedDate.date_from < date_to,
+                                           m.BlockedDate.date_to > date_from)))
+
+
+def has_booking(db: Session, listing_id: int, ci: date, co: date) -> bool:
+    return db.scalar(select(exists().where(m.Booking.listing_id == listing_id, m.Booking.status != "CANCELLED",
+                                           m.Booking.check_in < co, m.Booking.check_out > ci)))
+
+
+# ---------------- Đặt phòng ----------------
+def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: date, guests: int) -> m.Booking:
+    # Khoá dòng chỗ ở và dòng người dùng: hai người đặt cùng lúc sẽ được xử lý lần lượt
+    l = db.scalar(select(m.Listing).where(m.Listing.id == listing_id).with_for_update())
+    db.scalar(select(m.User).where(m.User.id == user.id).with_for_update())
+    if l is None:
+        fail(404, "Không tìm thấy chỗ ở")
+    if user.role == "ADMIN":
+        fail(403, "Admin không đặt phòng")
+    if not is_bookable(db, l):
+        fail(409, "Chỗ ở này hiện không nhận đặt")
+    if l.host_id == user.id:
+        fail(403, "Không đặt được chỗ ở của chính mình")
+    if guests < 1 or guests > l.guests_max:
+        fail(400, "Số khách không hợp lệ")
+    if not rules.is_valid_stay(ci, co, rules.today()):
+        fail(400, f"Ngày không hợp lệ (tối đa {rules.MAX_NIGHTS} đêm, trong {rules.MAX_DAYS_AHEAD} ngày tới)")
+    if has_booking(db, listing_id, ci, co) or is_blocked(db, listing_id, ci, co):
+        fail(409, "Chỗ ở đã kín ngày này")
+    if db.scalar(select(exists().where(m.Booking.user_id == user.id, m.Booking.status != "CANCELLED",
+                                       m.Booking.check_in < co, m.Booking.check_out > ci))):
+        fail(409, "Bạn đã có đơn khác trùng ngày này")
+    b = m.Booking(user_id=user.id, listing_id=listing_id, check_in=ci, check_out=co, guests=guests,
+                  total=rules.total(l.price, rules.nights(ci, co)), status="PAID",
+                  ref_code="".join(random.choices("0123456789", k=14)))
+    db.add(b)
+    try:
+        db.flush()
+    except IntegrityError:        # ràng buộc EXCLUDE của PostgreSQL là chốt chặn cuối
+        db.rollback()
+        fail(409, "Chỗ ở đã kín ngày này")
+    note = f"{l.name} ({ci.isoformat()} → {co.isoformat()}), mã {b.ref_code}"
+    notify(db, user.id, "Đặt phòng thành công", note)
+    if l.host_id and l.host_id != user.id:
+        notify(db, l.host_id, "Có đơn đặt mới", note)         # báo cho chủ nhà
+    db.commit()
+    return b
+
+
+def cancel_booking(db: Session, user: m.User, booking_id: int) -> float:
+    b = db.scalar(select(m.Booking).where(m.Booking.id == booking_id, m.Booking.user_id == user.id,
+                                          m.Booking.status == "PAID").with_for_update())
+    if b is None:
+        fail(409, "Không huỷ được đơn này")
+    days = (b.check_in - rules.today()).days
+    if days < 0:
+        fail(409, "Đơn đã qua ngày nhận phòng")
+    b.refund = rules.refund(float(b.total), days)
+    b.status = "CANCELLED"
+    l = db.get(m.Listing, b.listing_id)
+    notify(db, user.id, "Đã huỷ đặt phòng", f"{b.ref_code} - hoàn {rules.money(float(b.refund))}")
+    if l.host_id and l.host_id != user.id:
+        notify(db, l.host_id, "Khách đã huỷ đơn", f"{l.name}, mã {b.ref_code}")
+    db.commit()
+    return float(b.refund)
+
+
+# ---------------- Đánh giá ----------------
+def create_review(db: Session, user: m.User, listing_id: int, rating: int, content: str) -> m.Review:
+    if not 1 <= rating <= 5 or not content or not content.strip():
+        fail(400, "Cần 1-5 sao và nội dung")
+    complete_past(db)
+    done = db.scalar(select(exists().where(m.Booking.user_id == user.id, m.Booking.listing_id == listing_id,
+                                           m.Booking.status == "COMPLETED")))
+    if not done:
+        fail(403, "Chỉ đánh giá được sau khi đã ở")
+    if db.scalar(select(exists().where(m.Review.user_id == user.id, m.Review.listing_id == listing_id))):
+        fail(409, "Bạn đã đánh giá chỗ ở này")
+    r = m.Review(user_id=user.id, listing_id=listing_id, rating=rating, content=content.strip())
+    db.add(r)
+    db.flush()
+    recalc_rating(db, listing_id)
+    db.commit()
+    return r
+
+
+# ---------------- Khoá tài khoản ----------------
+def set_locked(db: Session, user_id: int, locked: bool):
+    u = db.get(m.User, user_id)
+    if u is None or u.role == "ADMIN":
+        fail(404, "Không khoá được tài khoản này")
+    u.locked = locked
+    if locked:
+        # Khoá chủ nhà: huỷ đơn PAID sắp tới (kể cả nhận hôm nay), hoàn 100%, báo khách
+        rows = db.execute(select(m.Booking, m.Listing.name).join(m.Listing, m.Listing.id == m.Booking.listing_id)
+                          .where(m.Listing.host_id == user_id, m.Booking.status == "PAID",
+                                 m.Booking.check_in >= rules.today())).all()
+        for b, lname in rows:
+            b.status, b.refund = "CANCELLED", b.total
+            notify(db, b.user_id, "Đơn đặt phòng đã bị huỷ",
+                   f'Chủ nhà của "{lname}" đã bị khoá. Đơn {b.ref_code} được hoàn {rules.money(float(b.total))}.')
+    db.commit()
+
+
+# ---------------- Đơn xin làm chủ nhà ----------------
+def latest_request(db: Session, user_id: int):
+    return db.scalar(select(m.HostRequest).where(m.HostRequest.user_id == user_id)
+                     .order_by(m.HostRequest.id.desc()).limit(1))
+
+
+def submit_request(db: Session, user: m.User, full_name, phone, address, description):
+    last = latest_request(db, user.id)
+    if user.role != "GUEST" or (last and last.status == "PENDING"):
+        fail(409, "Bạn không nộp đơn được lúc này")
+    if not (rules.length_between(full_name, 2, 60) and rules.is_valid_phone(phone)
+            and rules.length_between(address, 5, 120) and rules.length_between(description, 10, 300)):
+        fail(400, "Thông tin đơn không hợp lệ")
+    db.add(m.HostRequest(user_id=user.id, full_name=full_name.strip(), phone=phone.strip(),
+                         address=address.strip(), description=description.strip(), status="PENDING"))
+    user.phone = phone.strip()
+    db.commit()
+
+
+def review_request(db: Session, admin: m.User, request_id: int, approve: bool, reason: str = ""):
+    r = db.scalar(select(m.HostRequest).where(m.HostRequest.id == request_id).with_for_update())
+    if r is None or r.status != "PENDING":
+        fail(409, "Đơn không còn ở trạng thái chờ duyệt")
+    if not approve and not rules.length_between(reason, 3, 200):
+        fail(400, "Cần nhập lý do từ chối (3-200 ký tự)")
+    r.status = "APPROVED" if approve else "REJECTED"
+    r.reviewed_at, r.reviewed_by = m.now(), admin.id
+    if approve:
+        db.execute(update(m.User).where(m.User.id == r.user_id, m.User.role == "GUEST").values(role="HOST"))
+        notify(db, r.user_id, "Đơn làm chủ nhà đã được duyệt",
+               'Chúc mừng! Bạn đã là chủ nhà. Vào tab Hồ sơ, bấm "Quản lý chỗ ở của tôi" để đăng chỗ ở đầu tiên.')
+    else:
+        r.reason = reason.strip()
+        notify(db, r.user_id, "Đơn làm chủ nhà bị từ chối", f"Lý do: {reason.strip()}")
+    db.commit()
+
+
+# ---------------- Chủ nhà ----------------
+def check_listing_fields(f: dict):
+    ok = (rules.length_between(f["name"], 3, 60) and f["category"] in CATEGORIES and f["type"] in TYPES
+          and 1 <= f["price"] <= 10000 and 1 <= f["guestsMax"] <= 20
+          and all(0 <= f[k] <= 20 for k in ("bedrooms", "beds", "baths"))
+          and f["location"] and f["location"].strip())
+    if not ok:
+        fail(400, "Thông tin chỗ ở không hợp lệ")
+
+
+def revenue_by_month(db: Session, host_id: int):
+    """Doanh thu theo tháng nhận phòng: PAID/COMPLETED + phần không hoàn của đơn đã huỷ."""
+    month = func.to_char(m.Booking.check_in, "YYYY-MM")
+    amount = func.sum(case((m.Booking.status == "CANCELLED", m.Booking.total - m.Booking.refund),
+                                else_=m.Booking.total))
+    q = (select(month, amount, func.count()).join(m.Listing, m.Listing.id == m.Booking.listing_id)
+         .where(m.Listing.host_id == host_id,
+                or_(m.Booking.status.in_(["PAID", "COMPLETED"]),
+                    and_(m.Booking.status == "CANCELLED", m.Booking.total - m.Booking.refund > 0)))
+         .group_by(month).order_by(month.desc()))
+    return [{"month": a, "total": float(b), "count": c} for a, b, c in db.execute(q).all()]

@@ -21,7 +21,8 @@ import com.example.travelingapp.activity.DetailActivity;
 import com.example.travelingapp.activity.FilterActivity;
 import com.example.travelingapp.activity.SearchActivity;
 import com.example.travelingapp.adapter.ListingAdapter;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
@@ -30,6 +31,7 @@ import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 // Tab Search: thanh tìm kiếm + 3 thẻ danh mục + sắp xếp + danh sách chỗ ở.
 public class SearchFragment extends Fragment {
@@ -43,16 +45,15 @@ public class SearchFragment extends Fragment {
     private int maxPrice = 0;        // 0 = không giới hạn
     private String type = "";        // "" = mọi loại
     private String amenities = "";   // "" = không lọc tiện nghi
-    private String orderBy = "rating DESC";
+    private String orderBy = "rating_desc";
 
-    // Nhãn trong bảng sắp xếp và câu SQL ORDER BY tương ứng (cùng thứ tự)
+    // Nhãn trong bảng sắp xếp và khoá sắp xếp gửi cho server (cùng thứ tự)
     private final String[] sortLabels = {"Đánh giá cao nhất", "Giá: thấp đến cao", "Giá: cao đến thấp"};
-    private final String[] sortSql = {"rating DESC", "price ASC", "price DESC"};
+    private final String[] sortSql = {"rating_desc", "price_asc", "price_desc"};
 
     private int sortIndex = 0;
     private TextView tvCount, btnSort;
-    private DatabaseHelper db;
-    private int userId;
+    private ApiClient api;
     private TextView tvSearchBar, tvSearchSub, tvNoResult;
     private TextView chipBeach, chipMountain, chipCamping;
     private ListView lvListings;
@@ -66,14 +67,13 @@ public class SearchFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_search, container, false);
 
-        db = new DatabaseHelper(requireContext());
-        userId = new SessionManager(requireContext()).getUserId();
+        api = new ApiClient(requireContext());
 
         tvSearchBar = view.findViewById(R.id.tvSearchBar);
         tvNoResult = view.findViewById(R.id.tvNoResult);
         tvSearchSub = view.findViewById(R.id.tvSearchSub);
         lvListings = view.findViewById(R.id.lvListings);
-        adapter = new ListingAdapter(requireContext(), db, userId);
+        adapter = new ListingAdapter(requireActivity(), api);
         lvListings.setAdapter(adapter);
         lvListings.setOnItemClickListener((parent, v, position, id) ->
                 openDetail((Listing) adapter.getItem(position)));
@@ -183,15 +183,28 @@ public class SearchFragment extends Fragment {
 
     private void loadData() {
         paintTabs();
-        ArrayList<Listing> result = db.getListings(category, location, maxPrice, type,
-                amenities,
-                searched ? guests : 0, searched ? checkIn : "", searched ? checkOut : "",
-                orderBy, query);   // chưa chọn ngày/khách thì không lọc theo chúng
-        tvNoResult.setVisibility(result.isEmpty() ? View.VISIBLE : View.GONE);
         paintSearchBar();
         btnSort.setText(getString(R.string.sort_button, sortLabels[sortIndex]));
-        tvCount.setText(getString(R.string.result_count, result.size()));
-        adapter.setData(result);
+        // Chụp điều kiện lúc gọi để luồng nền dùng đúng giá trị (chưa chọn ngày/khách thì không lọc theo chúng)
+        final String cat = category, loc = location, ty = type, am = amenities, ord = orderBy, q = query;
+        final int price = maxPrice, g = searched ? guests : 0;
+        final String in = searched ? checkIn : "", out = searched ? checkOut : "";
+        Net.run(this, () -> {
+            Object[] r = new Object[2];
+            r[0] = api.getListings(cat, loc, price, ty, am, g, in, out, ord, q);
+            HashSet<Integer> fav = new HashSet<>();
+            for (Listing f : api.getFavorites()) fav.add(f.id);
+            r[1] = fav;
+            return r;
+        }, r -> {
+            @SuppressWarnings("unchecked")
+            ArrayList<Listing> result = (ArrayList<Listing>) r[0];
+            @SuppressWarnings("unchecked")
+            HashSet<Integer> fav = (HashSet<Integer>) r[1];
+            tvNoResult.setVisibility(result.isEmpty() ? View.VISIBLE : View.GONE);
+            tvCount.setText(getString(R.string.result_count, result.size()));
+            adapter.setData(result, fav);
+        });
     }
 
     private void openDetail(Listing l) {

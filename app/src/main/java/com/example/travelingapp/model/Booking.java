@@ -10,5 +10,7 @@ public class Booking {
     public double total;
     public String status;       // PAID / COMPLETED / CANCELLED
     public String refCode;
+    public String listingImage; // tên ảnh drawable của chỗ ở
+    public double refund;       // số tiền đã hoàn (đơn huỷ)
     public String guestName;    // tên khách đặt, dùng cho màn đơn của chủ nhà
 }

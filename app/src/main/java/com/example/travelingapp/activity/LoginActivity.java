@@ -22,14 +22,12 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.AuthUtil;
-import com.example.travelingapp.util.PasswordUtil;
 import com.example.travelingapp.util.RoleUtil;
 import com.example.travelingapp.util.SessionManager;
-
-import java.util.Random;
 
 // Đăng ký / Đăng nhập trên cùng 1 màn hình (xem LoginSharePreference.pdf).
 //
@@ -41,7 +39,7 @@ public class LoginActivity extends AppCompatActivity {
     private TextView tvTitle, tvSwitch, tvForgot;
     private boolean isRegisterMode = false;  // true: Đăng ký, false: Đăng nhập (mặc định là đăng nhập)
 
-    private DatabaseHelper db;
+    private ApiClient api;
     private SessionManager session;
 
     @Override
@@ -49,7 +47,7 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
 
-        db = new DatabaseHelper(this);
+        api = new ApiClient(this);
         session = new SessionManager(this);
 
         tvTitle = findViewById(R.id.tvTitle);
@@ -102,7 +100,7 @@ public class LoginActivity extends AppCompatActivity {
         String name = edName.getText().toString().trim();
         String password = edPassword.getText().toString();
 
-        // 1) Kiểm tra dữ liệu nhập, lỗi ở ô nào hiện ở ô đó
+        // 1) Kiểm tra nhanh dữ liệu nhập ở máy (server kiểm tra lại), lỗi ở ô nào hiện ở ô đó
         if (!AuthUtil.isValidEmail(email)) {
             showError(edEmail, R.string.login_err_email);
             return;
@@ -122,33 +120,39 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         if (isRegisterMode) {
-            // 2a) Đăng ký: báo trùng Gmail sớm, rồi mới gửi OTP
-            if (db.isEmailRegistered(email)) {
-                showError(edEmail, R.string.login_err_email_exists);
-                return;
-            }
-            showOtpDialog(email, () -> createAccount(email, name, password));
+            // 2a) Đăng ký: xin server gửi OTP (trùng Gmail thì server báo ngay), rồi mới hiện hộp thoại
+            Net.run(this, () -> api.sendOtp(email, "REGISTER"),
+                    devOtp -> showOtpDialog(email, devOtp, (otp, dialog, edOtp) ->
+                            Net.run(this, () -> api.register(email, name, password, otp),
+                                    u -> {
+                                        dialog.dismiss();
+                                        goHome(u);
+                                    },
+                                    e -> edOtp.setError(e.getMessage()))),
+                    e -> {
+                        if (e.status == 409) showError(edEmail, R.string.login_err_email_exists);
+                        else Net.defaultFail(this, e);
+                    });
         } else {
-            // 2b) Đăng nhập: DatabaseHelper băm mật khẩu rồi so với giá trị đã lưu
-            User u = db.login(email, password);
-            if (u == null) {
-                Toast.makeText(this, R.string.login_err_wrong, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (u.locked) {   // tài khoản bị Admin khoá
-                Toast.makeText(this, R.string.login_err_locked, Toast.LENGTH_LONG).show();
-                return;
-            }
-            session.saveLogin(u.id, u.name);
-            goHome();
+            // 2b) Đăng nhập: server băm mật khẩu và so khớp, trả token
+            Net.run(this, () -> api.login(email, password), this::goHome, e -> {
+                int msg = e.status == 401 ? R.string.login_err_wrong : 0;
+                if (msg != 0) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                else Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();   // gồm "tài khoản bị khoá"
+            });
         }
     }
 
-    // OTP mô phỏng: không có email thật được gửi, mã được hiện bằng Toast thay cho hộp thư.
-    // Xác thực đúng mã thì chạy onSuccess (đăng ký / quên mật khẩu / đăng nhập mạng xã hội dùng chung).
-    private void showOtpDialog(final String email, final Runnable onSuccess) {
-        final String otp = AuthUtil.newOtp(new Random());
-        Toast.makeText(this, getString(R.string.otp_toast, otp), Toast.LENGTH_LONG).show();
+    // Xử lý mã người dùng nhập trong hộp thoại OTP
+    private interface OtpConfirm {
+        void confirm(String otp, AlertDialog dialog, EditText edOtp);
+    }
+
+    // OTP do server sinh và kiểm tra. Chưa có email/SMS thật: server trả mã (chế độ dev) để hiện bằng Toast.
+    private void showOtpDialog(final String email, String devOtp, final OtpConfirm handler) {
+        if (!devOtp.isEmpty()) {
+            Toast.makeText(this, getString(R.string.otp_toast, devOtp), Toast.LENGTH_LONG).show();
+        }
 
         View view = getLayoutInflater().inflate(R.layout.dialog_otp, null);
         ((TextView) view.findViewById(R.id.tvOtpMessage))
@@ -165,31 +169,17 @@ public class LoginActivity extends AppCompatActivity {
 
         // Gán click SAU khi show() để khi nhập sai hộp thoại không tự đóng.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            if (!otp.equals(edOtp.getText().toString().trim())) {
+            String code = edOtp.getText().toString().trim();
+            if (code.isEmpty()) {
                 edOtp.setError(getString(R.string.otp_wrong));
                 return;
             }
-            dialog.dismiss();
-            onSuccess.run();
+            handler.confirm(code, dialog, edOtp);
         });
     }
 
-    // Bước cuối của đăng ký: ghi vào DB, lưu phiên rồi vào màn chính.
-    private void createAccount(String email, String name, String password) {
-        long id = db.registerUser(email, name, password);
-        if (id == -1) {   // hiếm gặp: email vừa bị đăng ký trong lúc nhập OTP
-            showError(edEmail, R.string.login_err_email_exists);
-            return;
-        }
-        db.insertNotification((int) id, "Chào mừng đến với Traveling",
-                "Tài khoản của bạn đã sẵn sàng. Hãy thử đặt phòng!");
-        session.saveLogin((int) id, name);
-        goHome();
-    }
-
     // ----- Đăng nhập Google THẬT (Credential Manager) -----
-    // Google trả về email + tên đã được xác thực, nên không cần OTP.
-    // App không có server, nên chỉ tin thông tin Google trả về rồi tạo/đăng nhập tài khoản SQLite.
+    // Gửi ID token cho server; server xác minh với Google (khi đặt GOOGLE_CLIENT_ID) rồi tạo/đăng nhập tài khoản.
     private void signInWithGoogle() {
         GetSignInWithGoogleOption option = new GetSignInWithGoogleOption.Builder(
                 getString(R.string.google_web_client_id)).build();
@@ -211,12 +201,10 @@ public class LoginActivity extends AppCompatActivity {
                                         Toast.LENGTH_LONG).show();
                                 return;
                             }
-                            String name = g.getDisplayName();
-                            if (name == null || !AuthUtil.isValidName(name)) {
-                                name = email.substring(0, email.indexOf('@'));
-                            }
-                            if (name.length() > 50) name = name.substring(0, 50);
-                            finishSocialLogin(email, name.trim());
+                            String name = g.getDisplayName() == null ? "" : g.getDisplayName();
+                            String idToken = g.getIdToken();
+                            Net.run(LoginActivity.this, () -> api.googleLogin(idToken, email, name),
+                                    LoginActivity.this::goHome);
                         }
                     }
 
@@ -227,26 +215,6 @@ public class LoginActivity extends AppCompatActivity {
                                 Toast.LENGTH_LONG).show();
                     }
                 });
-    }
-
-    private void finishSocialLogin(String email, String name) {
-        User u = db.getUserByEmail(email);
-        if (u == null) {
-            // Tài khoản mạng xã hội không có mật khẩu: đặt mật khẩu ngẫu nhiên
-            // (muốn đăng nhập bằng mật khẩu thì dùng "Quên mật khẩu?")
-            long id = db.registerUser(email, name, PasswordUtil.newSalt());
-            if (id == -1) return;
-            db.insertNotification((int) id, "Chào mừng đến với Traveling",
-                    "Tài khoản của bạn đã sẵn sàng. Hãy thử đặt phòng!");
-            session.saveLogin((int) id, name);
-        } else {
-            if (u.locked) {
-                Toast.makeText(this, R.string.login_err_locked, Toast.LENGTH_LONG).show();
-                return;
-            }
-            session.saveLogin(u.id, u.name);
-        }
-        goHome();
     }
 
     // ----- Quên mật khẩu: nhập Gmail -> OTP -> đặt mật khẩu mới -----
@@ -269,16 +237,21 @@ public class LoginActivity extends AppCompatActivity {
                 edForgotEmail.setError(getString(R.string.login_err_email));
                 return;
             }
-            if (!db.isEmailRegistered(email)) {
-                edForgotEmail.setError(getString(R.string.login_err_email_not_found));
-                return;
-            }
-            dialog.dismiss();
-            showOtpDialog(email, () -> showResetDialog(email));
+            Net.run(this, () -> api.sendOtp(email, "RESET"), devOtp -> {
+                dialog.dismiss();
+                // Server kiểm tra mã OTP cùng lúc đặt mật khẩu mới, nên ở đây chỉ nhận mã rồi sang bước sau
+                showOtpDialog(email, devOtp, (otp, otpDialog, edOtp) -> {
+                    otpDialog.dismiss();
+                    showResetDialog(email, otp);
+                });
+            }, e -> {
+                if (e.status == 404) edForgotEmail.setError(getString(R.string.login_err_email_not_found));
+                else Net.defaultFail(this, e);
+            });
         });
     }
 
-    private void showResetDialog(final String email) {
+    private void showResetDialog(final String email, final String otp) {
         View view = getLayoutInflater().inflate(R.layout.dialog_reset, null);
         final EditText edNew = view.findViewById(R.id.edNewPassword);
         final EditText edNewConfirm = view.findViewById(R.id.edNewConfirm);
@@ -302,18 +275,21 @@ public class LoginActivity extends AppCompatActivity {
                 edNewConfirm.setError(getString(R.string.login_err_confirm));
                 return;
             }
-            db.updatePassword(email, newPass);
-            dialog.dismiss();
-            Toast.makeText(this, R.string.reset_done, Toast.LENGTH_LONG).show();
-            edEmail.setText(email);
-            edPassword.setText("");
+            Net.run(this, () -> {
+                api.resetPassword(email, otp, newPass);
+                return true;
+            }, ok -> {
+                dialog.dismiss();
+                Toast.makeText(this, R.string.reset_done, Toast.LENGTH_LONG).show();
+                edEmail.setText(email);
+                edPassword.setText("");
+            }, e -> edNew.setError(e.getMessage()));   // vd. mã OTP sai/hết hạn
         });
     }
 
     // Admin vào màn quản trị riêng; Khách và Chủ nhà vào MainActivity (xem RoleUtil)
-    private void goHome() {
-        User me = db.getUser(session.getUserId());
-        startActivity(new Intent(this, RoleUtil.homeActivity(me == null ? null : me.role)));
+    private void goHome(User u) {
+        startActivity(new Intent(this, RoleUtil.homeActivity(u.role)));
         finish();
     }
 }

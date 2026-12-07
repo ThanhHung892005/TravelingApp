@@ -14,17 +14,17 @@ import androidx.fragment.app.Fragment;
 import com.example.travelingapp.R;
 import com.example.travelingapp.activity.DetailActivity;
 import com.example.travelingapp.adapter.ListingAdapter;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
+import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
-import com.example.travelingapp.util.SessionManager;
 
 // Tab Favorites: những chỗ ở đã thả tim.
 public class FavoritesFragment extends Fragment {
 
-    private DatabaseHelper db;
+    private ApiClient api;
     private ListingAdapter adapter;
-    private int userId;
 
     @Nullable
     @Override
@@ -32,13 +32,12 @@ public class FavoritesFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_simple_list, container, false);
 
-        db = new DatabaseHelper(requireContext());
-        userId = new SessionManager(requireContext()).getUserId();
+        api = new ApiClient(requireContext());
 
         ((android.widget.TextView) view.findViewById(R.id.tvHeader)).setText(getString(R.string.favorites_title));
 
         ListView lv = view.findViewById(R.id.lvItems);
-        adapter = new ListingAdapter(requireContext(), db, userId);
+        adapter = new ListingAdapter(requireActivity(), api);
         lv.setAdapter(adapter);
 
         lv.setOnItemClickListener((parent, v, position, id) -> {
@@ -55,6 +54,11 @@ public class FavoritesFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        adapter.setData(db.getFavorites(userId)); // nạp lại mỗi lần mở tab
+        // nạp lại mỗi lần mở tab; mọi chỗ ở ở đây đều đã thích nên tim sáng hết
+        Net.run(this, () -> api.getFavorites(), list -> {
+            java.util.HashSet<Integer> ids = new java.util.HashSet<>();
+            for (Listing l : list) ids.add(l.id);
+            adapter.setData(list, ids);
+        });
     }
 }

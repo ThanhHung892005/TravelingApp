@@ -15,8 +15,8 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
-import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -24,8 +24,7 @@ import java.util.Locale;
 // Tab Inbox: thông báo hệ thống (xác nhận đặt phòng, huỷ phòng...). Chat thật không làm.
 public class InboxFragment extends Fragment {
 
-    private DatabaseHelper db;
-    private int userId;
+    private ApiClient api;
     private ListView lv;
 
     @Nullable
@@ -34,8 +33,7 @@ public class InboxFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_simple_list, container, false);
 
-        db = new DatabaseHelper(requireContext());
-        userId = new SessionManager(requireContext()).getUserId();
+        api = new ApiClient(requireContext());
 
         ((TextView) view.findViewById(R.id.tvHeader)).setText(getString(R.string.inbox_title));
         lv = view.findViewById(R.id.lvItems);
@@ -45,10 +43,11 @@ public class InboxFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        ArrayList<String> items = db.getNotifications(userId);
-        lv.setAdapter(new NotificationAdapter(items));
-        TextView header = requireView().findViewById(R.id.tvHeader);
-        header.setText(items.isEmpty() ? R.string.inbox_empty : R.string.inbox_title);
+        Net.run(this, () -> api.getNotifications(), items -> {
+            lv.setAdapter(new NotificationAdapter(items));
+            TextView header = requireView().findViewById(R.id.tvHeader);
+            header.setText(items.isEmpty() ? R.string.inbox_empty : R.string.inbox_title);
+        });
     }
 
     // Mỗi phần tử là "Tiêu đề\nNội dung\nThời gian" -> tách ra để đổ vào thẻ

@@ -4,11 +4,13 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.RoleUtil;
@@ -27,18 +29,23 @@ public class SplashActivity extends AppCompatActivity {
         final SessionManager session = new SessionManager(this);
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            Class<?> target = LoginActivity.class;
-            if (session.isLoggedIn()) {
-                // Đọc vai trò từ DB: Admin vào màn riêng; tài khoản bị khoá hoặc đã xoá thì đăng xuất
-                User u = new DatabaseHelper(this).getUser(session.getUserId());
-                if (u == null || u.locked) {
-                    session.logout();
-                } else {
-                    target = RoleUtil.homeActivity(u.role);
-                }
+            if (!session.isLoggedIn()) {
+                open(LoginActivity.class);
+                return;
             }
-            startActivity(new Intent(SplashActivity.this, target));
-            finish(); // đóng Splash để nhấn Back không quay lại
+            // Hỏi server vai trò hiện tại: Admin vào màn riêng; hết phiên/bị khoá thì về đăng nhập
+            Net.run(this, () -> new ApiClient(this).getMe(),
+                    u -> open(RoleUtil.homeActivity(u.role)),
+                    e -> {
+                        if (e.status == 401) session.logout();
+                        else Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                        open(LoginActivity.class);
+                    });
         }, 2000);
+    }
+
+    private void open(Class<?> target) {
+        startActivity(new Intent(SplashActivity.this, target));
+        finish(); // đóng Splash để nhấn Back không quay lại
     }
 }

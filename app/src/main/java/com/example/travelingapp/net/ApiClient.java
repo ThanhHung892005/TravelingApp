@@ -1,0 +1,437 @@
+package com.example.travelingapp.net;
+
+import android.content.Context;
+
+import com.example.travelingapp.R;
+import com.example.travelingapp.model.Booking;
+import com.example.travelingapp.model.HostRequest;
+import com.example.travelingapp.model.Listing;
+import com.example.travelingapp.model.Review;
+import com.example.travelingapp.model.User;
+import com.example.travelingapp.util.SessionManager;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+
+// Gọi API của server FastAPI. Mọi hàm là BLOCKING: chỉ gọi trong Net.run() (luồng nền).
+// Tên hàm giữ gần giống DatabaseHelper cũ cho dễ đối chiếu. Lỗi -> ApiException (có lời nhắn từ server).
+public class ApiClient {
+
+    private final String base;
+    private final SessionManager session;
+
+    public ApiClient(Context context) {
+        base = context.getString(R.string.api_base_url);
+        session = new SessionManager(context);
+    }
+
+    // ===================== HTTP =====================
+    private static String enc(String s) {
+        try {
+            return URLEncoder.encode(s == null ? "" : s, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return "";
+        }
+    }
+
+    // Trả về JSON (JSONObject hoặc JSONArray) hoặc null nếu body rỗng
+    private Object call(String method, String path, JSONObject body) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + path).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(15000);
+            c.setRequestMethod(method);
+            c.setRequestProperty("Accept", "application/json");
+            String token = session.getToken();
+            if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                try (OutputStream os = c.getOutputStream()) {
+                    os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int code = c.getResponseCode();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            String text = in == null ? "" : readAll(in);
+            if (code >= 400) throw new ApiException(code, errorText(code, text));
+            if (text.isEmpty() || text.equals("null")) return null;
+            return text.charAt(0) == '[' ? new JSONArray(text) : new JSONObject(text);
+        } catch (IOException e) {
+            throw new ApiException(0, "Không kết nối được máy chủ");
+        } catch (JSONException e) {
+            throw new ApiException(0, "Dữ liệu máy chủ trả về không đúng");
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line);
+        }
+        return sb.toString();
+    }
+
+    // Lấy "detail" của FastAPI; lỗi kiểm tra dữ liệu (422) thì nói chung chung
+    private static String errorText(int code, String text) {
+        try {
+            Object d = new JSONObject(text).get("detail");
+            if (d instanceof String) return (String) d;
+        } catch (JSONException ignored) {
+        }
+        if (code == 401) return "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại";
+        if (code == 422) return "Dữ liệu gửi lên không hợp lệ";
+        return "Lỗi máy chủ (" + code + ")";
+    }
+
+    private JSONObject obj(Object o) {
+        return (JSONObject) o;
+    }
+
+    private static JSONObject json(Object... kv) {
+        JSONObject o = new JSONObject();
+        try {
+            for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]);
+        } catch (JSONException ignored) {
+        }
+        return o;
+    }
+
+    // ===================== NGƯỜI DÙNG =====================
+    private User parseUser(JSONObject o) {
+        User u = new User();
+        u.id = o.optInt("id");
+        u.name = o.optString("name");
+        u.email = o.optString("email");
+        u.role = o.optString("role", "GUEST");
+        u.phone = o.optString("phone", "");
+        u.locked = o.optBoolean("locked");
+        return u;
+    }
+
+    // Lưu token + thông tin phiên, trả User
+    private User saveAuth(JSONObject o) {
+        User u = parseUser(o.optJSONObject("user"));
+        session.saveToken(o.optString("token"));
+        session.saveLogin(u.id, u.name);
+        return u;
+    }
+
+    // Gửi mã OTP; purpose = "REGISTER" hoặc "RESET". Trả mã khi server bật OTP_DEV_ECHO (mô phỏng), không thì "".
+    public String sendOtp(String email, String purpose) {
+        JSONObject o = obj(call("POST", "auth/otp/send", json("email", email, "purpose", purpose)));
+        return o.optString("devOtp", "");
+    }
+
+    public User register(String email, String name, String password, String otp) {
+        return saveAuth(obj(call("POST", "auth/register",
+                json("email", email, "name", name, "password", password, "otp", otp))));
+    }
+
+    public User login(String email, String password) {
+        return saveAuth(obj(call("POST", "auth/login", json("email", email, "password", password))));
+    }
+
+    public User googleLogin(String idToken, String email, String name) {
+        return saveAuth(obj(call("POST", "auth/google", json("idToken", idToken, "email", email, "name", name))));
+    }
+
+    public void resetPassword(String email, String otp, String newPassword) {
+        call("POST", "auth/reset", json("email", email, "otp", otp, "newPassword", newPassword));
+    }
+
+    public User getMe() {
+        return parseUser(obj(call("GET", "auth/me", null)));
+    }
+
+    public User updateName(String name) {
+        return parseUser(obj(call("PUT", "auth/me", json("name", name))));
+    }
+
+    // ===================== CHỖ Ở =====================
+    private Listing parseListing(JSONObject o) {
+        Listing l = new Listing();
+        l.id = o.optInt("id");
+        l.name = o.optString("name");
+        l.location = o.optString("location");
+        l.category = o.optString("category");
+        l.type = o.optString("type");
+        l.price = o.optInt("price");
+        l.bedrooms = o.optInt("bedrooms");
+        l.beds = o.optInt("beds");
+        l.baths = o.optInt("baths");
+        l.guestsMax = o.optInt("guestsMax");
+        l.image = o.optString("image", "room1");
+        l.description = o.optString("description");
+        l.amenities = o.optString("amenities");
+        l.rating = o.optDouble("rating", 0);
+        l.hostId = o.optInt("hostId");
+        l.hidden = o.optBoolean("hidden");
+        l.bookable = o.optBoolean("bookable", true);
+        return l;
+    }
+
+    private ArrayList<Listing> parseListings(Object arr) {
+        ArrayList<Listing> list = new ArrayList<>();
+        JSONArray a = (JSONArray) arr;
+        for (int i = 0; a != null && i < a.length(); i++) list.add(parseListing(a.optJSONObject(i)));
+        return list;
+    }
+
+    // sort: "rating_desc" | "price_asc" | "price_desc". Tham số rỗng/0 thì server bỏ qua điều kiện đó.
+    public ArrayList<Listing> getListings(String category, String location, int maxPrice, String type,
+                                          String amenities, int guests, String checkIn, String checkOut,
+                                          String sort, String query) {
+        String path = "listings?category=" + enc(category) + "&location=" + enc(location)
+                + "&maxPrice=" + maxPrice + "&type=" + enc(type) + "&amenities=" + enc(amenities)
+                + "&guests=" + guests + "&checkIn=" + enc(checkIn) + "&checkOut=" + enc(checkOut)
+                + "&sort=" + enc(sort) + "&q=" + enc(query);
+        return parseListings(call("GET", path, null));
+    }
+
+    public Listing getListing(int id) {
+        return parseListing(obj(call("GET", "listings/" + id, null)));
+    }
+
+    private Review parseReview(JSONObject o) {
+        Review r = new Review();
+        r.id = o.optInt("id");
+        r.userName = o.optString("userName");
+        r.listingName = o.optString("listingName");
+        r.rating = o.optInt("rating");
+        r.content = o.optString("content");
+        r.createdAt = o.optString("createdAt");
+        return r;
+    }
+
+    private ArrayList<Review> parseReviews(Object arr) {
+        ArrayList<Review> list = new ArrayList<>();
+        JSONArray a = (JSONArray) arr;
+        for (int i = 0; a != null && i < a.length(); i++) list.add(parseReview(a.optJSONObject(i)));
+        return list;
+    }
+
+    public ArrayList<Review> getReviews(int listingId) {
+        return parseReviews(call("GET", "listings/" + listingId + "/reviews", null));
+    }
+
+    public boolean isAvailable(int listingId, String checkIn, String checkOut) {
+        return obj(call("GET", "listings/" + listingId + "/availability?checkIn=" + enc(checkIn)
+                + "&checkOut=" + enc(checkOut), null)).optBoolean("available");
+    }
+
+    // ===================== YÊU THÍCH =====================
+    public boolean isFavorite(int listingId) {
+        return obj(call("GET", "favorites/" + listingId, null)).optBoolean("favorite");
+    }
+
+    // Trả trạng thái mới (true = đã thích)
+    public boolean toggleFavorite(int listingId) {
+        return obj(call("POST", "favorites/" + listingId + "/toggle", json())).optBoolean("favorite");
+    }
+
+    public ArrayList<Listing> getFavorites() {
+        return parseListings(call("GET", "favorites", null));
+    }
+
+    // ===================== ĐẶT PHÒNG =====================
+    private Booking parseBooking(JSONObject o) {
+        Booking b = new Booking();
+        b.id = o.optInt("id");
+        b.listingId = o.optInt("listingId");
+        b.listingName = o.optString("listingName");
+        b.checkIn = o.optString("checkIn");
+        b.checkOut = o.optString("checkOut");
+        b.guests = o.optInt("guests");
+        b.total = o.optDouble("total");
+        b.status = o.optString("status");
+        b.refCode = o.optString("refCode");
+        b.refund = o.optDouble("refund", 0);
+        b.listingImage = o.optString("listingImage", "room1");
+        b.guestName = o.optString("guestName");
+        return b;
+    }
+
+    private ArrayList<Booking> parseBookings(Object arr) {
+        ArrayList<Booking> list = new ArrayList<>();
+        JSONArray a = (JSONArray) arr;
+        for (int i = 0; a != null && i < a.length(); i++) list.add(parseBooking(a.optJSONObject(i)));
+        return list;
+    }
+
+    // Giá, trạng thái, mã đơn do server quyết định. Sai quy tắc -> ApiException có lý do.
+    public Booking createBooking(int listingId, String checkIn, String checkOut, int guests) {
+        return parseBooking(obj(call("POST", "bookings", json("listingId", listingId, "checkIn", checkIn,
+                "checkOut", checkOut, "guests", guests))));
+    }
+
+    // status rỗng = tất cả
+    public ArrayList<Booking> getBookings(String status) {
+        return parseBookings(call("GET", "bookings/me?status=" + enc(status), null));
+    }
+
+    // Trả số tiền hoàn
+    public double cancelBooking(int bookingId) {
+        return obj(call("POST", "bookings/" + bookingId + "/cancel", json())).optDouble("refund", 0);
+    }
+
+    // true = đã ở xong và chưa đánh giá (hiện nút viết đánh giá)
+    public boolean canReview(int listingId) {
+        return obj(call("GET", "listings/" + listingId + "/review-state", null)).optBoolean("canReview");
+    }
+
+    public void addReview(int listingId, int rating, String content) {
+        call("POST", "listings/" + listingId + "/reviews", json("rating", rating, "content", content));
+    }
+
+    // ===================== THÔNG BÁO =====================
+    // Mỗi phần tử: "Tiêu đề\nNội dung\nThời gian" (giống bản cũ để đổ thẳng vào adapter)
+    public ArrayList<String> getNotifications() {
+        ArrayList<String> list = new ArrayList<>();
+        JSONArray a = (JSONArray) call("GET", "notifications", null);
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            list.add(o.optString("title") + "\n" + o.optString("content") + "\n" + o.optString("createdAt"));
+        }
+        return list;
+    }
+
+    // ===================== ĐƠN XIN LÀM CHỦ NHÀ =====================
+    private HostRequest parseRequest(JSONObject o) {
+        HostRequest r = new HostRequest();
+        r.id = o.optInt("id");
+        r.userId = o.optInt("userId");
+        r.userEmail = o.optString("userEmail");
+        r.fullName = o.optString("fullName");
+        r.phone = o.optString("phone");
+        r.address = o.optString("address");
+        r.description = o.optString("description");
+        r.status = o.optString("status");
+        r.reason = o.optString("reason", "");
+        r.createdAt = o.optString("createdAt");
+        return r;
+    }
+
+    // Đơn mới nhất của mình (null nếu chưa nộp)
+    public HostRequest getLatestRequest() {
+        Object o = call("GET", "host/requests/latest", null);
+        return o == null ? null : parseRequest((JSONObject) o);
+    }
+
+    public void submitHostRequest(String fullName, String phone, String address, String description) {
+        call("POST", "host/requests", json("fullName", fullName, "phone", phone,
+                "address", address, "description", description));
+    }
+
+    public ArrayList<HostRequest> getPendingRequests() {
+        ArrayList<HostRequest> list = new ArrayList<>();
+        JSONArray a = (JSONArray) call("GET", "admin/host-requests", null);
+        for (int i = 0; a != null && i < a.length(); i++) list.add(parseRequest(a.optJSONObject(i)));
+        return list;
+    }
+
+    public void approveRequest(int requestId) {
+        call("POST", "admin/host-requests/" + requestId + "/approve", json());
+    }
+
+    public void rejectRequest(int requestId, String reason) {
+        call("POST", "admin/host-requests/" + requestId + "/reject", json("reason", reason));
+    }
+
+    public ArrayList<User> getManageableUsers() {
+        ArrayList<User> list = new ArrayList<>();
+        JSONArray a = (JSONArray) call("GET", "admin/users", null);
+        for (int i = 0; a != null && i < a.length(); i++) list.add(parseUser(a.optJSONObject(i)));
+        return list;
+    }
+
+    public void setLocked(int userId, boolean locked) {
+        call("PUT", "admin/users/" + userId + "/lock", json("locked", locked));
+    }
+
+    // ===================== CHỦ NHÀ =====================
+    public ArrayList<Listing> getListingsByHost() {
+        return parseListings(call("GET", "host/listings", null));
+    }
+
+    private JSONObject listingBody(String name, String location, String category, String type, int price,
+                                   int bedrooms, int beds, int baths, int guestsMax, String image,
+                                   String desc, String amenities) {
+        return json("name", name, "location", location, "category", category, "type", type, "price", price,
+                "bedrooms", bedrooms, "beds", beds, "baths", baths, "guestsMax", guestsMax,
+                "image", image, "description", desc, "amenities", amenities);
+    }
+
+    public Listing insertListing(String name, String location, String category, String type, int price,
+                                 int bedrooms, int beds, int baths, int guestsMax, String image,
+                                 String desc, String amenities) {
+        return parseListing(obj(call("POST", "host/listings", listingBody(name, location, category, type,
+                price, bedrooms, beds, baths, guestsMax, image, desc, amenities))));
+    }
+
+    public Listing updateListing(int listingId, String name, String location, String category, String type,
+                                 int price, int bedrooms, int beds, int baths, int guestsMax,
+                                 String image, String desc, String amenities) {
+        return parseListing(obj(call("PUT", "host/listings/" + listingId, listingBody(name, location,
+                category, type, price, bedrooms, beds, baths, guestsMax, image, desc, amenities))));
+    }
+
+    public void setListingHidden(int listingId, boolean hidden) {
+        call("PUT", "host/listings/" + listingId + "/hidden", json("hidden", hidden));
+    }
+
+    // Mỗi phần tử: {id, từ ngày, đến ngày}
+    public ArrayList<String[]> getBlockedDates(int listingId) {
+        ArrayList<String[]> list = new ArrayList<>();
+        JSONArray a = (JSONArray) call("GET", "host/listings/" + listingId + "/blocked", null);
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            list.add(new String[]{String.valueOf(o.optInt("id")), o.optString("dateFrom"), o.optString("dateTo")});
+        }
+        return list;
+    }
+
+    public void addBlockedDate(int listingId, String from, String to) {
+        call("POST", "host/listings/" + listingId + "/blocked", json("dateFrom", from, "dateTo", to));
+    }
+
+    public void removeBlockedDate(int blockedId) {
+        call("DELETE", "host/blocked/" + blockedId, null);
+    }
+
+    public ArrayList<Booking> getBookingsForHost() {
+        return parseBookings(call("GET", "host/bookings", null));
+    }
+
+    // Mỗi phần tử: {tháng "yyyy-MM", tổng tiền, số đơn}
+    public ArrayList<String[]> getRevenueByMonth() {
+        ArrayList<String[]> list = new ArrayList<>();
+        JSONArray a = (JSONArray) call("GET", "host/revenue", null);
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            list.add(new String[]{o.optString("month"), String.valueOf(o.optDouble("total")),
+                    String.valueOf(o.optInt("count"))});
+        }
+        return list;
+    }
+
+    public ArrayList<Review> getReviewsForHost() {
+        return parseReviews(call("GET", "host/reviews", null));
+    }
+}

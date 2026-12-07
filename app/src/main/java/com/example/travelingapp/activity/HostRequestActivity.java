@@ -11,7 +11,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.HostUtil;
 import com.example.travelingapp.util.SessionManager;
@@ -21,16 +22,14 @@ public class HostRequestActivity extends AppCompatActivity {
 
     private EditText edFullName, edPhone, edAddress, edDesc;
     private CheckBox cbTerms;
-    private DatabaseHelper db;
-    private int userId;
+    private ApiClient api;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_host_request);
 
-        db = new DatabaseHelper(this);
-        userId = new SessionManager(this).getUserId();
+        api = new ApiClient(this);
 
         edFullName = findViewById(R.id.edFullName);
         edPhone = findViewById(R.id.edPhone);
@@ -39,11 +38,10 @@ public class HostRequestActivity extends AppCompatActivity {
         cbTerms = findViewById(R.id.cbTerms);
 
         // Điền sẵn tên và số điện thoại đã có trong hồ sơ
-        User u = db.getUser(userId);
-        if (u != null) {
+        Net.run(this, () -> api.getMe(), u -> {
             edFullName.setText(u.name);
             edPhone.setText(u.phone);
-        }
+        });
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnSubmit).setOnClickListener(v -> submit());
@@ -97,12 +95,14 @@ public class HostRequestActivity extends AppCompatActivity {
             return;
         }
 
-        // DatabaseHelper kiểm tra lại quyền nộp đơn (đúng vai trò, chưa có đơn chờ)
-        if (!db.submitHostRequest(userId, fullName, phone, address, desc)) {
-            Toast.makeText(this, R.string.host_req_cannot, Toast.LENGTH_LONG).show();
-            return;
-        }
-        Toast.makeText(this, R.string.host_req_sent, Toast.LENGTH_LONG).show();
-        finish();
+        // Server kiểm tra lại quyền nộp đơn (đúng vai trò, chưa có đơn chờ)
+        Net.run(this, () -> {
+            api.submitHostRequest(fullName, phone, address, desc);
+            return true;
+        }, ok -> {
+            Toast.makeText(this, R.string.host_req_sent, Toast.LENGTH_LONG).show();
+            finish();
+        }, e -> Toast.makeText(this, e.status == 409 ? getString(R.string.host_req_cannot) : e.getMessage(),
+                Toast.LENGTH_LONG).show());
     }
 }

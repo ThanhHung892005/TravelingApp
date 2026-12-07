@@ -17,7 +17,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.fragment.ImageSliderAdapter;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
@@ -32,7 +33,7 @@ import java.util.ArrayList;
 // Màn chi tiết chỗ ở. Nhận listing_id + ngày + số khách qua Intent.
 public class DetailActivity extends AppCompatActivity {
 
-    private DatabaseHelper db;
+    private ApiClient api;
     private Listing listing;
     private int userId;
     private String checkIn, checkOut;   // đổi được ngay tại màn này
@@ -43,7 +44,7 @@ public class DetailActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_detail);
 
-        db = new DatabaseHelper(this);
+        api = new ApiClient(this);
         userId = new SessionManager(this).getUserId();
 
         // Nhận dữ liệu từ màn trước
@@ -52,21 +53,25 @@ public class DetailActivity extends AppCompatActivity {
         checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
         guests = getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1);
 
-        listing = db.getListing(listingId);
-        if (listing == null) {
-            Toast.makeText(this, getString(R.string.err_listing_not_found), Toast.LENGTH_SHORT).show();
+        // Tải chỗ ở từ server rồi mới dựng màn hình
+        Net.run(this, () -> api.getListing(listingId), l -> {
+            listing = l;
+            setup();
+        }, e -> {
+            Toast.makeText(this, e.status == 404 ? getString(R.string.err_listing_not_found) : e.getMessage(),
+                    Toast.LENGTH_SHORT).show();
             finish();
-            return;
-        }
+        });
+        findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+    }
 
-        db.completePastBookings(userId);   // đơn đã qua ngày trả phòng -> COMPLETED, để nút đánh giá hiện đúng
+    // Phần còn lại của onCreate, chạy sau khi đã có dữ liệu chỗ ở
+    private void setup() {
         showListing();
         setupGallery();
         showReviews();
         ViewGroup content = findViewById(R.id.detailContent);
         for (int i = 0; i < 6; i++) Anim.riseIn(content.getChildAt(i), i);
-
-        findViewById(R.id.btnBack).setOnClickListener(v -> finish());
 
         // Đổi ngày / số khách: mở SearchActivity (điền sẵn) rồi nhận kết quả
         showTrip();
@@ -93,7 +98,7 @@ public class DetailActivity extends AppCompatActivity {
                 Toast.makeText(this, getString(R.string.err_own_listing), Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (!db.isBookable(listing)) {   // đã ẩn hoặc chủ bị khoá: mở từ đơn cũ cũng không đặt được
+            if (!listing.bookable) {   // đã ẩn hoặc chủ bị khoá: mở từ đơn cũ cũng không đặt được
                 Toast.makeText(this, getString(R.string.err_listing_hidden), Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -102,20 +107,19 @@ public class DetailActivity extends AppCompatActivity {
                         Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (!db.isAvailable(listing.id, checkIn, checkOut)) {
-                Toast.makeText(this, getString(R.string.err_date_booked), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (db.hasOverlappingBooking(userId, checkIn, checkOut)) {
-                Toast.makeText(this, getString(R.string.err_overlap_other_booking), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Intent i = new Intent(this, ConfirmActivity.class);
-            i.putExtra(Constants.EXTRA_LISTING_ID, listing.id);
-            i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
-            i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
-            i.putExtra(Constants.EXTRA_GUESTS, guests);
-            startActivity(i);
+            // Hỏi server ngày còn trống không (lúc đặt thật server còn kiểm tra lại)
+            Net.run(this, () -> api.isAvailable(listing.id, checkIn, checkOut), free -> {
+                if (!free) {
+                    Toast.makeText(this, getString(R.string.err_date_booked), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Intent i = new Intent(this, ConfirmActivity.class);
+                i.putExtra(Constants.EXTRA_LISTING_ID, listing.id);
+                i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
+                i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
+                i.putExtra(Constants.EXTRA_GUESTS, guests);
+                startActivity(i);
+            });
         });
     }
 
@@ -195,26 +199,32 @@ public class DetailActivity extends AppCompatActivity {
 
     // Vẽ lại phần đánh giá. Gọi lần đầu và sau khi người dùng gửi đánh giá mới.
     private void showReviews() {
-        listing = db.getListing(listing.id);   // nạp lại để lấy điểm mới nhất
-        LinearLayout box = findViewById(R.id.llReviews);
-        box.removeAllViews();                  // xoá nội dung cũ trước khi vẽ lại
+        // Một lần tải: chỗ ở mới nhất (điểm sao), danh sách đánh giá, và có được viết đánh giá không
+        Net.run(this, () -> {
+            Object[] r = new Object[3];
+            r[0] = api.getListing(listing.id);
+            r[1] = api.getReviews(listing.id);
+            r[2] = api.canReview(listing.id);
+            return r;
+        }, r -> {
+            listing = (Listing) r[0];
+            @SuppressWarnings("unchecked")
+            ArrayList<Review> reviews = (ArrayList<Review>) r[1];
+            LinearLayout box = findViewById(R.id.llReviews);
+            box.removeAllViews();                  // xoá nội dung cũ trước khi vẽ lại
+            ((TextView) findViewById(R.id.tvRating)).setText(
+                    "★ " + listing.rating + " (" + reviews.size() + " đánh giá)");
 
-        ArrayList<Review> reviews = db.getReviews(listing.id);
-        ((TextView) findViewById(R.id.tvRating)).setText(
-                "★ " + listing.rating + " (" + reviews.size() + " đánh giá)");
-
-        // Số review ít nên tạo TextView bằng code, tránh lồng ListView trong ScrollView
-        for (Review r : reviews) {
-            TextView tv = new TextView(this);
-            tv.setText(r.userName + "  " + stars(r.rating) + "\n" + r.content);
-            tv.setPadding(0, 16, 0, 16);
-            box.addView(tv);
-        }
-
-        // Chỉ hiện nút khi: có đơn đã hoàn tất ở chỗ này VÀ chưa từng đánh giá
-        boolean canReview = db.hasCompletedBooking(userId, listing.id)
-                && !db.hasReviewed(userId, listing.id);
-        findViewById(R.id.btnWriteReview).setVisibility(canReview ? View.VISIBLE : View.GONE);
+            // Số review ít nên tạo TextView bằng code, tránh lồng ListView trong ScrollView
+            for (Review rv : reviews) {
+                TextView tv = new TextView(this);
+                tv.setText(rv.userName + "  " + stars(rv.rating) + "\n" + rv.content);
+                tv.setPadding(0, 16, 0, 16);
+                box.addView(tv);
+            }
+            // Chỉ hiện nút khi: có đơn đã hoàn tất ở chỗ này VÀ chưa từng đánh giá
+            findViewById(R.id.btnWriteReview).setVisibility((Boolean) r[2] ? View.VISIBLE : View.GONE);
+        });
     }
 
     private void showReviewDialog() {
@@ -242,13 +252,14 @@ public class DetailActivity extends AppCompatActivity {
                 Toast.makeText(this, getString(R.string.err_review_stars), Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (!db.insertReview(userId, listing.id, stars, content)) {
-                Toast.makeText(this, getString(R.string.err_review_failed), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            dialog.dismiss();
-            Toast.makeText(this, getString(R.string.review_thanks), Toast.LENGTH_SHORT).show();
-            showReviews();   // vẽ lại danh sách, nút đánh giá tự ẩn
+            Net.run(this, () -> {
+                api.addReview(listing.id, stars, content);
+                return true;
+            }, ok -> {
+                dialog.dismiss();
+                Toast.makeText(this, getString(R.string.review_thanks), Toast.LENGTH_SHORT).show();
+                showReviews();   // vẽ lại danh sách, nút đánh giá tự ẩn
+            }, e -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show());   // hộp thoại giữ nguyên
         });
     }
 }

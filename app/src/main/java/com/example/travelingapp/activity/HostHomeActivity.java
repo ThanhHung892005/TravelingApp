@@ -10,7 +10,8 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
@@ -21,8 +22,7 @@ import java.util.ArrayList;
 // Trang chủ của chủ nhà: đăng chỗ ở, xem đơn / doanh thu / đánh giá và danh sách chỗ ở của mình.
 public class HostHomeActivity extends AppCompatActivity {
 
-    private DatabaseHelper db;
-    private int userId;
+    private ApiClient api;
     private ListView lv;
     private TextView tvEmpty;
     private ArrayList<Listing> listings = new ArrayList<>();
@@ -32,15 +32,7 @@ public class HostHomeActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_host_home);
 
-        db = new DatabaseHelper(this);
-        userId = new SessionManager(this).getUserId();
-
-        // Chỉ chủ nhà được vào (kiểm tra theo vai trò thật trong DB)
-        User me = db.getUser(userId);
-        if (me == null || !Constants.ROLE_HOST.equals(me.role)) {
-            finish();
-            return;
-        }
+        api = new ApiClient(this);   // server chỉ cho chủ nhà gọi API này (403 nếu không phải)
 
         lv = findViewById(R.id.lvItems);
         tvEmpty = findViewById(R.id.tvEmpty);
@@ -64,14 +56,19 @@ public class HostHomeActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (lv == null) return;   // đã finish() ở onCreate
-        listings = db.getListingsByHost(userId);
-        ArrayList<String> lines = new ArrayList<>();
-        for (Listing l : listings) {
-            lines.add(getString(R.string.host_listing_line, l.name, l.price,
-                    getString(l.hidden ? R.string.listing_hidden : R.string.listing_visible)));
-        }
-        lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
-        tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
+        Net.run(this, () -> api.getListingsByHost(), list -> {
+            listings = list;
+            ArrayList<String> lines = new ArrayList<>();
+            for (Listing l : listings) {
+                lines.add(getString(R.string.host_listing_line, l.name, l.price,
+                        getString(l.hidden ? R.string.listing_hidden : R.string.listing_visible)));
+            }
+            lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
+            tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
+        }, e -> {
+            if (e.status == 403) finish();   // không phải chủ nhà
+            else Net.defaultFail(this, e);
+        });
     }
 
     private void openReport(String mode) {

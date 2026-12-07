@@ -9,14 +9,13 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.Booking;
 import com.example.travelingapp.model.Review;
-import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PricingUtil;
-import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
@@ -30,50 +29,57 @@ public class HostReportActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_host_report);
 
-        DatabaseHelper db = new DatabaseHelper(this);
-        int hostId = new SessionManager(this).getUserId();
+        final ApiClient api = new ApiClient(this);   // server chỉ cho chủ nhà xem báo cáo (403 nếu không phải)
 
-        // Chỉ chủ nhà được xem báo cáo (kiểm tra theo vai trò thật trong DB)
-        User me = db.getUser(hostId);
-        if (me == null || !Constants.ROLE_HOST.equals(me.role)) {
-            finish();
-            return;
-        }
-        String mode = getIntent().getStringExtra(Constants.EXTRA_REPORT_MODE);
-        if (mode == null) mode = Constants.REPORT_BOOKINGS;
+        String modeExtra = getIntent().getStringExtra(Constants.EXTRA_REPORT_MODE);
+        final String mode = modeExtra == null ? Constants.REPORT_BOOKINGS : modeExtra;
 
         TextView tvHeader = findViewById(R.id.tvHeader);
         TextView tvSummary = findViewById(R.id.tvSummary);
         ListView lv = findViewById(R.id.lvItems);
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
 
-        ArrayList<String> lines = new ArrayList<>();
-        if (mode.equals(Constants.REPORT_REVENUE)) {
-            tvHeader.setText(R.string.report_revenue_title);
-            double total = 0;
-            for (String[] row : db.getRevenueByMonth(hostId)) {
-                double sum = Double.parseDouble(row[1]);
-                total += sum;
-                lines.add(getString(R.string.revenue_line, row[0], PricingUtil.money(sum), row[2]));
+        if (mode.equals(Constants.REPORT_REVENUE)) tvHeader.setText(R.string.report_revenue_title);
+        else if (mode.equals(Constants.REPORT_REVIEWS)) tvHeader.setText(R.string.report_reviews_title);
+        else tvHeader.setText(R.string.report_bookings_title);
+
+        Net.run(this, () -> {
+            // Mỗi báo cáo được server dựng sẵn; ở đây chỉ đổi thành các dòng chữ để hiện
+            ArrayList<String> lines = new ArrayList<>();
+            double total = -1;
+            if (mode.equals(Constants.REPORT_REVENUE)) {
+                total = 0;
+                for (String[] row : api.getRevenueByMonth()) {
+                    double sum = Double.parseDouble(row[1]);
+                    total += sum;
+                    lines.add(getString(R.string.revenue_line, row[0], PricingUtil.money(sum), row[2]));
+                }
+            } else if (mode.equals(Constants.REPORT_REVIEWS)) {
+                for (Review r : api.getReviewsForHost()) {
+                    lines.add(getString(R.string.host_review_line, r.listingName, r.rating,
+                            r.content, r.userName + " · " + r.createdAt));
+                }
+            } else {
+                for (Booking b : api.getBookingsForHost()) {
+                    lines.add(getString(R.string.host_booking_line, b.listingName, b.guestName, b.guests,
+                            DateUtil.display(b.checkIn), DateUtil.display(b.checkOut),
+                            PricingUtil.money(b.total), ViText.bookingStatus(b.status)));
+                }
             }
-            if (!lines.isEmpty()) {
+            return new Object[]{lines, total};
+        }, r -> {
+            @SuppressWarnings("unchecked")
+            ArrayList<String> lines = (ArrayList<String>) r[0];
+            double total = (Double) r[1];
+            if (total >= 0 && !lines.isEmpty()) {
                 tvSummary.setText(getString(R.string.revenue_total, PricingUtil.money(total)));
                 tvSummary.setVisibility(View.VISIBLE);
             }
-        } else if (mode.equals(Constants.REPORT_REVIEWS)) {
-            tvHeader.setText(R.string.report_reviews_title);
-            for (Review r : db.getReviewsForHost(hostId)) {
-                lines.add(getString(R.string.host_review_line, r.listingName, r.rating,
-                        r.content, r.userName + " · " + r.createdAt));
-            }
-        } else {
-            tvHeader.setText(R.string.report_bookings_title);
-            for (Booking b : db.getBookingsForHost(hostId)) {
-                lines.add(getString(R.string.host_booking_line, b.listingName, b.guestName, b.guests,
-                        DateUtil.display(b.checkIn), DateUtil.display(b.checkOut), PricingUtil.money(b.total), ViText.bookingStatus(b.status)));
-            }
-        }
-        if (lines.isEmpty()) lines.add(getString(R.string.report_empty));
-        lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
+            if (lines.isEmpty()) lines.add(getString(R.string.report_empty));
+            lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
+        }, e -> {
+            if (e.status == 403) finish();
+            else Net.defaultFail(this, e);
+        });
     }
 }

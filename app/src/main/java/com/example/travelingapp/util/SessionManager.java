@@ -17,8 +17,17 @@ public class SessionManager {
         pref.edit().putInt("user_id", userId).putString("user_name", name).apply();
     }
 
+    // Token JWT do server cấp, gắn vào mọi lần gọi API
+    public void saveToken(String token) {
+        pref.edit().putString("token", token).apply();
+    }
+
+    public String getToken() {
+        return pref.getString("token", "");
+    }
+
     public boolean isLoggedIn() {
-        return pref.getInt("user_id", -1) != -1;
+        return pref.getInt("user_id", -1) != -1 && !getToken().isEmpty();
     }
 
     public int getUserId() {

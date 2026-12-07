@@ -15,12 +15,11 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.Listing;
-import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.HostUtil;
-import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
@@ -39,8 +38,7 @@ public class HostListingActivity extends AppCompatActivity {
     private static final String[] AMENITIES = {"Wifi", "Kitchen", "Pool", "Gym", "Outdoor space",
             "Garden", "Washer", "Iron", "Hair dryer", "Fireplace", "BBQ", "Kayak"};
 
-    private DatabaseHelper db;
-    private int hostId;
+    private ApiClient api;
     private Listing editing;   // null = đang đăng mới
 
     private EditText edName, edCity, edPrice, edBedrooms, edBeds, edBaths, edGuestsMax, edDesc;
@@ -53,14 +51,7 @@ public class HostListingActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_host_listing);
 
-        db = new DatabaseHelper(this);
-        hostId = new SessionManager(this).getUserId();
-
-        User me = db.getUser(hostId);
-        if (me == null || !Constants.ROLE_HOST.equals(me.role)) {
-            finish();
-            return;
-        }
+        api = new ApiClient(this);   // server chỉ cho chủ nhà tạo/sửa chỗ ở của chính mình
 
         edName = findViewById(R.id.edName);
         edCity = findViewById(R.id.edCity);
@@ -95,14 +86,23 @@ public class HostListingActivity extends AppCompatActivity {
         int listingId = getIntent().getIntExtra(Constants.EXTRA_LISTING_ID, -1);
         TextView tvTitle = findViewById(R.id.tvTitle);
         if (listingId != -1) {
-            editing = db.getListing(listingId);
-            if (editing == null || editing.hostId != hostId) {
-                finish();
-                return;
-            }
             tvTitle.setText(R.string.host_listing_edit);
-            fillForm(editing);
-            setupEditButtons();
+            // Tải chỗ ở của mình từ server (danh sách của chủ nhà gồm cả chỗ đang ẩn)
+            Net.run(this, () -> {
+                for (Listing l : api.getListingsByHost()) if (l.id == listingId) return l;
+                return null;
+            }, l -> {
+                if (l == null) {   // không phải chỗ ở của mình
+                    finish();
+                    return;
+                }
+                editing = l;
+                fillForm(editing);
+                setupEditButtons();
+            }, e -> {
+                Net.defaultFail(this, e);
+                finish();
+            });
         } else {
             tvTitle.setText(R.string.host_listing_new);
         }
@@ -161,13 +161,16 @@ public class HostListingActivity extends AppCompatActivity {
         btnToggleHidden.setVisibility(View.VISIBLE);
         refreshHiddenButton();
         btnToggleHidden.setOnClickListener(v -> {
-            boolean hide = !editing.hidden;
-            if (db.setListingHidden(hostId, editing.id, hide)) {
+            final boolean hide = !editing.hidden;
+            Net.run(this, () -> {
+                api.setListingHidden(editing.id, hide);
+                return true;
+            }, ok -> {
                 editing.hidden = hide;
                 refreshHiddenButton();
                 Toast.makeText(this, hide ? R.string.listing_now_hidden : R.string.listing_now_visible,
                         Toast.LENGTH_SHORT).show();
-            }
+            });
         });
     }
 
@@ -216,17 +219,24 @@ public class HostListingActivity extends AppCompatActivity {
             }
         }
 
-        boolean ok;
-        if (editing == null) {
-            String image = "room" + (1 + new Random().nextInt(5));   // dùng lại 5 ảnh vector có sẵn
-            ok = db.insertListing(hostId, name, location, category, type, price, bedrooms, beds,
-                    baths, guestsMax, image, desc, amenities.toString()) != -1;
-        } else {
-            ok = db.updateListing(hostId, editing.id, name, location, category, type, price,
-                    bedrooms, beds, baths, guestsMax, desc, amenities.toString());
-        }
-        Toast.makeText(this, ok ? R.string.listing_saved : R.string.listing_save_failed,
-                Toast.LENGTH_SHORT).show();
-        if (ok) finish();
+        final String loc = location, cat = category, ty = type, am = amenities.toString();
+        final String image = editing == null ? "room" + (1 + new Random().nextInt(5))   // dùng lại 5 ảnh có sẵn
+                : editing.image;
+        findViewById(R.id.btnSave).setEnabled(false);   // chống bấm đúp
+        Net.run(this, () -> {
+            // Server kiểm tra lại mọi trường (giá, số khách, danh mục...) và quyền chủ nhà
+            if (editing == null) {
+                return api.insertListing(name, loc, cat, ty, price, bedrooms, beds, baths, guestsMax, image, desc, am);
+            }
+            return api.updateListing(editing.id, name, loc, cat, ty, price, bedrooms, beds, baths, guestsMax,
+                    image, desc, am);
+        }, saved -> {
+            Toast.makeText(this, R.string.listing_saved, Toast.LENGTH_SHORT).show();
+            finish();
+        }, e -> {
+            findViewById(R.id.btnSave).setEnabled(true);
+            Toast.makeText(this, e.status == 0 ? e.getMessage() : getString(R.string.listing_save_failed)
+                    + "\n" + e.getMessage(), Toast.LENGTH_LONG).show();
+        });
     }
 }

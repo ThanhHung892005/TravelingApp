@@ -12,10 +12,10 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
-import com.example.travelingapp.util.SessionManager;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -25,8 +25,8 @@ import java.util.Locale;
 // Khoảng ngày bị chặn thì khách không đặt được và chỗ ở không hiện khi lọc theo ngày đó.
 public class HostBlockedActivity extends AppCompatActivity {
 
-    private DatabaseHelper db;
-    private int hostId, listingId;
+    private ApiClient api;
+    private int listingId;
     private ListView lv;
     private TextView tvEmpty;
     private ArrayList<String[]> blocked = new ArrayList<>();
@@ -36,16 +36,9 @@ public class HostBlockedActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_host_blocked);
 
-        db = new DatabaseHelper(this);
-        hostId = new SessionManager(this).getUserId();
+        api = new ApiClient(this);
         listingId = getIntent().getIntExtra(Constants.EXTRA_LISTING_ID, -1);
-
-        // Chỉ chủ của chỗ ở này mới được mở lịch bận
-        com.example.travelingapp.model.Listing l = db.getListing(listingId);
-        if (l == null || l.hostId != hostId) {
-            finish();
-            return;
-        }
+        // Chỉ chủ của chỗ ở này mới được xem/sửa lịch bận: server trả 404 cho người khác (xem loadData)
 
         lv = findViewById(R.id.lvItems);
         tvEmpty = findViewById(R.id.tvEmpty);
@@ -59,8 +52,10 @@ public class HostBlockedActivity extends AppCompatActivity {
                     .setTitle(R.string.blocked_remove_title)
                     .setMessage(getString(R.string.blocked_line, DateUtil.display(row[1]), DateUtil.display(row[2])))
                     .setPositiveButton(R.string.btn_delete, (d, w) -> {
-                        db.removeBlockedDate(hostId, Integer.parseInt(row[0]));
-                        loadData();
+                        Net.run(this, () -> {
+                            api.removeBlockedDate(Integer.parseInt(row[0]));
+                            return true;
+                        }, ok -> loadData());
                     })
                     .setNegativeButton(R.string.otp_cancel, null)
                     .show();
@@ -69,11 +64,16 @@ public class HostBlockedActivity extends AppCompatActivity {
     }
 
     private void loadData() {
-        blocked = db.getBlockedDates(listingId);
-        ArrayList<String> lines = new ArrayList<>();
-        for (String[] row : blocked) lines.add(getString(R.string.blocked_line, DateUtil.display(row[1]), DateUtil.display(row[2])));
-        lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
-        tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
+        Net.run(this, () -> api.getBlockedDates(listingId), list -> {
+            blocked = list;
+            ArrayList<String> lines = new ArrayList<>();
+            for (String[] row : blocked) lines.add(getString(R.string.blocked_line, DateUtil.display(row[1]), DateUtil.display(row[2])));
+            lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));
+            tvEmpty.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
+        }, e -> {
+            if (e.status == 404) finish();   // không phải chỗ ở của mình
+            else Net.defaultFail(this, e);
+        });
     }
 
     // Chọn 2 ngày liên tiếp bằng DatePickerDialog (xem SearchActivity.pickDate)
@@ -82,10 +82,18 @@ public class HostBlockedActivity extends AppCompatActivity {
         showPicker(from -> {
             Toast.makeText(this, R.string.blocked_pick_to, Toast.LENGTH_SHORT).show();
             showPicker(to -> {
-                boolean ok = db.addBlockedDate(hostId, listingId, from, to);
-                Toast.makeText(this, ok ? R.string.blocked_added : R.string.blocked_conflict,
-                        Toast.LENGTH_LONG).show();
-                loadData();
+                Net.run(this, () -> {
+                    api.addBlockedDate(listingId, from, to);
+                    return true;
+                }, ok -> {
+                    Toast.makeText(this, R.string.blocked_added, Toast.LENGTH_LONG).show();
+                    loadData();
+                }, e -> {
+                    // Lý do cụ thể từ server (chồng lịch, đã có khách, quá 90 ngày...)
+                    Toast.makeText(this, e.status == 0 ? e.getMessage() : getString(R.string.blocked_conflict)
+                            + "\n" + e.getMessage(), Toast.LENGTH_LONG).show();
+                    loadData();
+                });
             });
         });
     }

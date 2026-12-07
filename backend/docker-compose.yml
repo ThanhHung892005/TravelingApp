@@ -1,0 +1,23 @@
+# Chạy: docker compose up --build   (API http://localhost:8000/docs, PostgreSQL cổng 5433)
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: travel
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: traveling
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travel"]
+      interval: 3s
+      retries: 20
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg2://travel@db:5432/traveling
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+volumes:
+  pgdata:

@@ -20,13 +20,12 @@ import androidx.fragment.app.Fragment;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.activity.DetailActivity;
-import com.example.travelingapp.db.DatabaseHelper;
+import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.Booking;
-import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.PricingUtil;
-import com.example.travelingapp.util.SessionManager;
 
 import java.util.ArrayList;
 
@@ -35,8 +34,7 @@ import java.util.ArrayList;
 //  - Bấm đơn Past      -> mở chi tiết chỗ ở để viết đánh giá
 public class BookingsFragment extends Fragment {
 
-    private DatabaseHelper db;
-    private int userId;
+    private ApiClient api;
     private ListView lv;
     private TextView tvEmpty;
     private Button btnUpcoming, btnPast, btnCancelled;
@@ -50,8 +48,7 @@ public class BookingsFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_bookings, container, false);
 
-        db = new DatabaseHelper(requireContext());
-        userId = new SessionManager(requireContext()).getUserId();
+        api = new ApiClient(requireContext());
 
         lv = view.findViewById(R.id.lvItems);
         tvEmpty = view.findViewById(R.id.tvEmpty);
@@ -70,7 +67,6 @@ public class BookingsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        db.completePastBookings(userId);   // đơn đã qua ngày trả phòng -> COMPLETED
         selectTab(currentStatus);
     }
 
@@ -89,10 +85,15 @@ public class BookingsFragment extends Fragment {
     }
 
     private void loadData() {
-        bookings = db.getBookings(userId, currentStatus);
-        lv.setAdapter(new BookingAdapter());
-        lv.scheduleLayoutAnimation();   // thẻ trượt vào lại khi đổi nhóm
-        tvEmpty.setVisibility(bookings.isEmpty() ? View.VISIBLE : View.GONE);
+        final String status = currentStatus;
+        // Server tự chuyển đơn qua ngày trả phòng thành COMPLETED trước khi trả danh sách
+        Net.run(this, () -> api.getBookings(status), list -> {
+            if (!status.equals(currentStatus)) return;   // đã đổi nhóm khác trong lúc chờ
+            bookings = list;
+            lv.setAdapter(new BookingAdapter());
+            lv.scheduleLayoutAnimation();   // thẻ trượt vào lại khi đổi nhóm
+            tvEmpty.setVisibility(bookings.isEmpty() ? View.VISIBLE : View.GONE);
+        });
     }
 
     // Đổ từng đơn vào thẻ item_booking
@@ -108,8 +109,7 @@ public class BookingsFragment extends Fragment {
             }
             Booking b = bookings.get(position);
 
-            Listing l = db.getListing(b.listingId);
-            int image = l == null ? 0 : getResources().getIdentifier(l.image, "drawable",
+            int image = getResources().getIdentifier(b.listingImage, "drawable",
                     requireContext().getPackageName());
             ((ImageView) view.findViewById(R.id.imgBooking)).setImageResource(image);
 
@@ -180,21 +180,15 @@ public class BookingsFragment extends Fragment {
                 .setTitle(getString(R.string.cancel_title))
                 .setMessage(getString(R.string.cancel_message, PricingUtil.money(expected), getString(R.string.cancel_policy)))
                 .setPositiveButton(getString(R.string.cancel_confirm), (d, which) -> {
-                    // DB tự kiểm tra: đúng chủ đơn, còn PAID, chưa qua ngày nhận phòng
-                    double refund = db.cancelBooking(userId, b.id);
-                    if (refund < 0) {
-                        Toast.makeText(requireContext(), getString(R.string.err_cancel_failed), Toast.LENGTH_SHORT).show();
+                    // Server kiểm tra: đúng chủ đơn, còn PAID, chưa qua ngày nhận phòng; tự tính hoàn tiền và gửi thông báo
+                    Net.run(this, () -> api.cancelBooking(b.id), refund -> {
+                        Toast.makeText(requireContext(), getString(R.string.notif_cancel_msg, b.refCode,
+                                PricingUtil.money(refund)), Toast.LENGTH_LONG).show();
                         loadData();
-                        return;
-                    }
-                    db.insertNotification(userId, getString(R.string.notif_cancel_title),
-                            getString(R.string.notif_cancel_msg, b.refCode, PricingUtil.money(refund)));
-                    Listing l = db.getListing(b.listingId);
-                    if (l != null && l.hostId > 0) {
-                        db.insertNotification(l.hostId, getString(R.string.host_cancel_title),
-                                getString(R.string.host_cancel_msg, b.listingName, b.refCode));
-                    }
-                    loadData();
+                    }, e -> {
+                        Net.defaultFail(requireActivity(), e);
+                        loadData();
+                    });
                 })
                 .setNegativeButton(getString(R.string.cancel_keep), null)
                 .show();

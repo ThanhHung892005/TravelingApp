@@ -1,0 +1,136 @@
+"""8 bảng, giống SQLite bản 9 nhưng dùng kiểu của PostgreSQL (DATE, TIMESTAMP, NUMERIC, CHECK)."""
+from datetime import date, datetime
+
+from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
+                        Numeric, String, Text, UniqueConstraint, text)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from .db import Base
+
+
+def now():
+    return datetime.now().replace(microsecond=0)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(120), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
+    password_hash: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(10), default="GUEST")
+    phone: Mapped[str] = mapped_column(String(15), default="")
+    locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (CheckConstraint("role IN ('GUEST','HOST','ADMIN')", name="ck_user_role"),)
+
+
+class Listing(Base):
+    __tablename__ = "listings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    location: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(10))
+    type: Mapped[str] = mapped_column(String(20))
+    price: Mapped[int] = mapped_column(Integer)
+    bedrooms: Mapped[int] = mapped_column(Integer, default=1)
+    beds: Mapped[int] = mapped_column(Integer, default=1)
+    baths: Mapped[int] = mapped_column(Integer, default=1)
+    guests_max: Mapped[int] = mapped_column(Integer, default=2)
+    image: Mapped[str] = mapped_column(String(40), default="room1")
+    description: Mapped[str] = mapped_column(Text, default="")
+    amenities: Mapped[str] = mapped_column(String(200), default="")
+    rating: Mapped[float] = mapped_column(Numeric(2, 1), default=0)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (CheckConstraint("price > 0", name="ck_listing_price"),)
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id"))
+    check_in: Mapped[date] = mapped_column(Date)
+    check_out: Mapped[date] = mapped_column(Date)
+    guests: Mapped[int] = mapped_column(Integer)
+    total: Mapped[float] = mapped_column(Numeric(12, 2))
+    status: Mapped[str] = mapped_column(String(10))
+    ref_code: Mapped[str] = mapped_column(String(30), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    refund: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    __table_args__ = (
+        CheckConstraint("status IN ('PAID','COMPLETED','CANCELLED')", name="ck_booking_status"),
+        CheckConstraint("check_in < check_out", name="ck_booking_dates"),
+        Index("idx_booking_listing", "listing_id", "check_in"),
+    )
+
+
+class Favorite(Base):
+    __tablename__ = "favorites"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id"), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("user_id", "listing_id"),
+                      CheckConstraint("rating BETWEEN 1 AND 5", name="ck_review_rating"))
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class HostRequest(Base):
+    __tablename__ = "host_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    full_name: Mapped[str] = mapped_column(String(60))
+    phone: Mapped[str] = mapped_column(String(15))
+    address: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    __table_args__ = (CheckConstraint("status IN ('PENDING','APPROVED','REJECTED')", name="ck_req_status"),)
+
+
+class BlockedDate(Base):
+    __tablename__ = "blocked_dates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    date_from: Mapped[date] = mapped_column(Date)
+    date_to: Mapped[date] = mapped_column(Date)
+
+
+class OtpCode(Base):
+    __tablename__ = "otp_codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(120), index=True)
+    purpose: Mapped[str] = mapped_column(String(10))      # REGISTER / RESET
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    tries: Mapped[int] = mapped_column(Integer, default=0)
+    used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+# Chặn trùng ngày ngay ở mức CSDL: hai đơn chưa huỷ của cùng chỗ ở không được chồng khoảng ngày
+EXTRA_DDL = [
+    "CREATE EXTENSION IF NOT EXISTS btree_gist",
+    """ALTER TABLE bookings ADD CONSTRAINT ex_booking_no_overlap
+       EXCLUDE USING gist (listing_id WITH =, daterange(check_in, check_out) WITH &&)
+       WHERE (status <> 'CANCELLED')""",
+]
