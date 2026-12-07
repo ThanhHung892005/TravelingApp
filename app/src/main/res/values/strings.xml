@@ -315,7 +315,6 @@
     <string name="booking_tap_review">Chạm để xem và đánh giá</string>
     <string name="inbox_empty">Chưa có thông báo nào</string>
     <string name="search_title">Chuyến đi tiếp theo của bạn</string>
-    <string name="search_hint_sub">Bất cứ đâu · Chọn ngày · Số khách</string>
     <string name="per_night">/ đêm</string>
     <string name="view_room">Xem phòng</string>
     <string name="listing_guests">👤 %1$d khách</string>

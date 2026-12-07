@@ -16,7 +16,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
         android:paddingTop="16dp"
-        android:paddingBottom="16dp">
+        android:paddingBottom="12dp">
 
         <TextView
             android:layout_width="wrap_content"
@@ -26,58 +26,40 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <!-- Ô tìm kiếm dạng viên thuốc, nổi bóng: icon + 2 dòng chữ + nút lọc -->
+        <!-- Ô tìm kiếm một dòng với nút lọc -->
         <LinearLayout
             android:id="@+id/searchBox"
             android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:layout_marginTop="14dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:minHeight="52dp"
             android:background="@drawable/bg_search_pill"
             android:elevation="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp">
+            android:paddingHorizontal="6dp">
 
             <ImageView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:background="@drawable/bg_circle_primary"
                 android:importantForAccessibility="no"
-                android:padding="13dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_search_w"
                 app:tint="#FFFFFF" />
 
-            <LinearLayout
-                android:id="@+id/searchText"
+            <TextView
+                android:id="@+id/tvSearchBar"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="12dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="10dp"
                 android:layout_weight="1"
-                android:gravity="center_vertical"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvSearchBar"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/where_do_you_want_to_stay"
-                    android:textColor="@color/tv_text"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvSearchSub"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/search_hint_sub"
-                    android:textColor="@color/tv_hint"
-                    android:textSize="12sp" />
-            </LinearLayout>
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/where_do_you_want_to_stay"
+                android:textColor="@color/tv_text"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/btnFilter"
@@ -93,7 +75,7 @@
             android:id="@+id/categoryRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 

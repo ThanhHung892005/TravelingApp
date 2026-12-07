@@ -53,7 +53,7 @@ public class SearchFragment extends Fragment {
     private TextView tvCount, btnSort;
     private DatabaseHelper db;
     private int userId;
-    private TextView tvSearchBar, tvSearchSub, tvNoResult;
+    private TextView tvSearchBar, tvNoResult;
     private TextView chipBeach, chipMountain, chipCamping;
     private ListView lvListings;
     private ListingAdapter adapter;
@@ -71,7 +71,6 @@ public class SearchFragment extends Fragment {
 
         tvSearchBar = view.findViewById(R.id.tvSearchBar);
         tvNoResult = view.findViewById(R.id.tvNoResult);
-        tvSearchSub = view.findViewById(R.id.tvSearchSub);
         lvListings = view.findViewById(R.id.lvListings);
         adapter = new ListingAdapter(requireContext(), db, userId);
         lvListings.setAdapter(adapter);
@@ -132,21 +131,13 @@ public class SearchFragment extends Fragment {
         chipCamping.setSelected(category.equals("Camping"));
     }
 
-    // Dòng trên: nơi muốn đến; dòng dưới: ngày và số khách
     private void paintSearchBar() {
         if (!searched) {
             tvSearchBar.setText(R.string.where_do_you_want_to_stay);
-            tvSearchSub.setText(R.string.search_hint_sub);
             return;
         }
         tvSearchBar.setText(query.isEmpty() ? ViText.region(location)
                 : query + " · " + ViText.region(location));
-        tvSearchSub.setText(shortDate(checkIn) + " → " + shortDate(checkOut) + " · " + guests + " khách");
-    }
-
-    // "2026-12-05" -> "05/12"
-    private String shortDate(String date) {
-        return date.substring(8, 10) + "/" + date.substring(5, 7);
     }
 
     // Bảng chọn cách sắp xếp, hiện ở đáy màn hình
