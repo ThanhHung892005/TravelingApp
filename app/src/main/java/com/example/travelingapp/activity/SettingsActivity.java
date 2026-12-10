@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -23,17 +24,20 @@ import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.BookingAlerts;
+import com.example.travelingapp.util.CurrencyPrefs;
+import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.view.SpecScreen;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.radiobutton.MaterialRadioButton;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 
 public class SettingsActivity extends AppCompatActivity {
     private static final String ASKED_ALERTS = "asked_alert_permission";
     private static final String EMAIL_OFFERS = "email_offers";
     private SharedPreferences preferences;
-    private MaterialSwitch alerts;
-    private MaterialSwitch email;
+    private SwitchMaterial alerts;
+    private SwitchMaterial email;
     private MaterialButton openAndroid;
     private TextView feedback;
     private int userId;
@@ -71,10 +75,10 @@ public class SettingsActivity extends AppCompatActivity {
         SpecScreen screen = new SpecScreen(this, "Cài đặt", this::finish);
         screen.scroll.setId(R.id.settings_scroll);
         screen.heading("Tuỳ chọn");
-        screen.card("Ngôn ngữ", "Mặc định của app");
-        screen.card("Tiền tệ hiển thị", "USD");
-        LinearLayout notifications = screen.card("Notifications", "Cập nhật đặt chỗ vẫn xem được trong app.");
-        alerts = new MaterialSwitch(this);
+        screen.card("Ngôn ngữ", "Tiếng Việt. Bản này chưa có ngôn ngữ khác.");
+        addCurrencyChoice(screen);
+        LinearLayout notifications = screen.card("Thông báo", "Cập nhật đặt chỗ vẫn xem được trong app.");
+        alerts = new SwitchMaterial(this);
         alerts.setShowText(false);
         alerts.setText("Báo đặt chỗ trên máy này");
         alerts.setMinHeight(screen.dp(48));
@@ -82,7 +86,7 @@ public class SettingsActivity extends AppCompatActivity {
         notifications.addView(alerts);
         openAndroid = screen.button("Mở cài đặt thông báo Android", this::openSystemSettings, false);
         notifications.addView(openAndroid);
-        email = new MaterialSwitch(this);
+        email = new SwitchMaterial(this);
         email.setShowText(false);
         email.setText("Ưu đãi qua email");
         email.setMinHeight(screen.dp(48));
@@ -90,7 +94,7 @@ public class SettingsActivity extends AppCompatActivity {
             if (!updating && activeSession()) persist(EMAIL_OFFERS, enabled);
         });
         notifications.addView(email);
-        notifications.addView(screen.text("Lựa chọn email được lưu trên máy này.", 14, SpecScreen.MUTED, false));
+        notifications.addView(screen.text("Bản demo chưa gửi email, lựa chọn chỉ được lưu trên máy này.", 14, SpecScreen.MUTED, false));
 
         feedback = screen.text("", 14, SpecScreen.TEAL, false);
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -99,14 +103,37 @@ public class SettingsActivity extends AppCompatActivity {
 
         LinearLayout about = screen.card("Giới thiệu", appVersion());
         about.addView(screen.button("Quyền riêng tư", () -> showInfo("Quyền riêng tư",
-                "Hồ sơ, tuỳ chọn và đặt chỗ được lưu trên máy này. "
-                        + "Ảnh đại diện đã chọn được sao chép vào bộ nhớ riêng của app."), false));
+                "Hồ sơ, ảnh đại diện và đặt chỗ được lưu trên máy chủ. "
+                        + "Tuỳ chọn trong màn này được lưu trên máy của bạn."), false));
         about.addView(screen.button("Điều khoản", () -> showInfo("Điều khoản demo",
                 "Đặt chỗ và thanh toán demo không giữ chỗ thật và không trừ tiền."), false));
         about.addView(screen.button("Xem giới thiệu", () ->
                 startActivity(new Intent(this, OnboardingActivity.class).putExtra(OnboardingActivity.REPLAY, true)), false));
         setContentView(screen.root);
         updateControls();
+    }
+
+    // Chọn tiền tệ hiển thị; thanh toán demo vẫn tính bằng USD
+    private void addCurrencyChoice(SpecScreen screen) {
+        LinearLayout card = screen.card("Tiền tệ hiển thị", "Thanh toán demo vẫn tính bằng USD. VND quy đổi theo tỷ giá demo 1 USD = "
+                + String.format(new java.util.Locale("vi", "VN"), "%,d ₫", PricingUtil.VND_PER_USD) + ".");
+        RadioGroup group = new RadioGroup(this);
+        String[] codes = {PricingUtil.USD, PricingUtil.VND};
+        String[] labels = {"Đô la Mỹ (USD)", "Đồng Việt Nam (VND)"};
+        for (int i = 0; i < codes.length; i++) {
+            MaterialRadioButton choice = new MaterialRadioButton(this);
+            choice.setId(View.generateViewId());
+            choice.setTag(codes[i]);
+            choice.setText(labels[i]);
+            choice.setMinHeight(screen.dp(48));
+            group.addView(choice);
+            if (codes[i].equals(PricingUtil.currency())) group.check(choice.getId());
+        }
+        group.setOnCheckedChangeListener((view, id) -> {
+            CurrencyPrefs.save(this, (String) view.findViewById(id).getTag());
+            say("Đã lưu tuỳ chọn.");
+        });
+        card.addView(group);
     }
 
     @Override protected void onResume() {

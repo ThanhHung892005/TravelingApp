@@ -21,6 +21,9 @@ Lần chạy đầu tự tạo bảng, ràng buộc chống trùng ngày (`EXCLU
 
 ## Ghi chú
 - Xác thực: JWT (`Authorization: Bearer ...`), mật khẩu PBKDF2-SHA256 có muối.
-- OTP: sinh ở server, lưu băm, hết hạn 5 phút, tối đa 5 lần thử. Chưa có SMTP: mã in ra log server và, khi `OTP_DEV_ECHO=true`, trả về trong response (`devOtp`) để app hiện Toast.
+- OTP: 6 số, sinh ở server, lưu băm, hết hạn 5 phút, tối đa 5 lần thử, xin lại sau 60 giây (tối đa 5 lần/giờ). Chưa có SMTP: **đọc mã ở cửa sổ log server** (dòng `[OTP]`). `OTP_DEV_ECHO=true` trả mã trong response, chỉ dùng khi test.
+- Google: server luôn xác minh ID token với `GOOGLE_CLIENT_ID` (mặc định là Web client ID của app).
+- Khoá JWT: đặt `JWT_SECRET`, hoặc server tự sinh vào `.jwt_secret`.
+- Dùng điện thoại qua cáp USB: chạy server với `--host 127.0.0.1` rồi `adb reverse tcp:8000 tcp:8000`, máy khác trong mạng không gọi được.
 - Đăng nhập Google: đặt `GOOGLE_CLIENT_ID` thì server xác minh ID token qua Google; để trống thì tin email app gửi (chỉ dùng khi phát triển).
 - Giá, tổng tiền, trạng thái, hoàn tiền đều do server tính; app không gửi lên được.

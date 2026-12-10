@@ -87,7 +87,11 @@ public class BookingsFragment extends Fragment {
         addTab(tabs, "Sắp tới", Constants.STATUS_PAID);
         addTab(tabs, "Đã qua", Constants.STATUS_COMPLETED);
         addTab(tabs, "Đã huỷ", Constants.STATUS_CANCELLED);
-        screen.body.addView(tabs, -1, -2);
+        tabs.setBackground(screen.shape(0xfff1f3f5, 0, 18));   // nền chung của 3 tab
+        tabs.setPadding(screen.dp(4), 0, screen.dp(4), 0);
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
+        tabsParams.setMargins(0, screen.dp(12), 0, screen.dp(8));
+        screen.body.addView(tabs, tabsParams);
         screen.body.addView(screen.button("Làm mới đặt chỗ", () -> refresh(screen.scroll.getScrollY()), false));
         cards = screen.column();
         screen.body.addView(cards, -1, -2);
@@ -142,16 +146,13 @@ public class BookingsFragment extends Fragment {
                     BookingDetailsActivity.status(booking) + "\n" + BookingDetailsActivity.dates(booking)
                             + "\n#" + Booking.displayId(booking.id) + " · " + PricingUtil.money(booking.total));
             if (booking.image != null) {
-                int resource = getResources().getIdentifier(booking.image, "drawable", requireContext().getPackageName());
-                if (resource != 0) {
-                    ImageView photo = new ImageView(requireContext());
-                    photo.setImageResource(resource);
-                    photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    photo.setBackground(screen.shape(SpecScreen.PALE, 0, 9));
-                    photo.setClipToOutline(true);
-                    photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                    card.addView(photo, 0, new LinearLayout.LayoutParams(-1, screen.dp(120)));
-                }
+                ImageView photo = new ImageView(requireContext());
+                com.example.travelingapp.util.Images.show(photo, booking.image);
+                photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                photo.setBackground(screen.shape(SpecScreen.PALE, 0, 9));
+                photo.setClipToOutline(true);
+                photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                card.addView(photo, 0, new LinearLayout.LayoutParams(-1, screen.dp(120)));
             }
             Runnable open = () -> startActivity(BookingDetailsActivity.open(requireContext(), booking.id));
             card.setOnClickListener(view -> open.run());
@@ -187,6 +188,10 @@ public class BookingsFragment extends Fragment {
             refresh(0);
         }, status.equals(value));
         button.setSelected(status.equals(value));
+        if (!status.equals(value)) {   // tab chưa chọn: không tô nền
+            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0x00000000));
+            button.setTextColor(SpecScreen.MUTED);
+        }
         button.setPadding(screen.dp(4), 0, screen.dp(4), 0);
         tabs.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
     }

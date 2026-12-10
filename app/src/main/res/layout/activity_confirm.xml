@@ -8,14 +8,15 @@
     android:orientation="vertical"
     android:padding="20dp">
 
-    <Button
+    <ImageButton
         android:id="@+id/btnBack"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/lt_back"
-        android:background="@android:color/transparent"
-        app:backgroundTint="@null"
-        android:textColor="@color/tv_text" />
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/bg_back"
+        android:elevation="3dp"
+        android:stateListAnimator="@animator/press"
+        android:contentDescription="@string/cd_back"
+        android:src="@drawable/ic_back" />
 
     <TextView
         android:layout_width="wrap_content"

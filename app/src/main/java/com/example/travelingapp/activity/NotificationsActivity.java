@@ -100,7 +100,7 @@ public class NotificationsActivity extends AppCompatActivity {
         screen = new SpecScreen(this, "Thông báo", this::finish);
         screen.heading("Cập nhật");
         long unread = items.stream().filter(item -> item.unread).count();
-        screen.paragraph(unread + " unread");
+        screen.paragraph(unread + " chưa đọc");
         if (message != null) {
             TextView feedback = screen.text(message, 15, SpecScreen.INK, false);
             feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);

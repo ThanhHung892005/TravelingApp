@@ -38,8 +38,7 @@ public class ImageFragment extends Fragment {
         }
 
         String name = getArguments() != null ? getArguments().getString(ARG_NAME) : "";
-        int resId = getResources().getIdentifier(name, "drawable", requireContext().getPackageName());
-        iv.setImageResource(resId != 0 ? resId : android.R.drawable.ic_menu_gallery);
+        com.example.travelingapp.util.Images.show(iv, name);
         return iv;
     }
 }

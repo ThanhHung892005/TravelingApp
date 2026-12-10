@@ -8,10 +8,19 @@ import org.junit.Test;
 public class PricingUtilTest {
 
     @Test
-    public void total_nhanDuSoDem_congPhiPhu() {
-        // 2 đêm x 20 + 10 phí phụ = 50
-        assertEquals(50.0, PricingUtil.total(20, 2), 0.001);
-        assertEquals(Constants.EXTRA_FEES + 20.0, PricingUtil.total(20, 1), 0.001);
+    public void total_nhanDuSoDem_congPhiPhanTram() {
+        assertEquals(44.0, PricingUtil.total(20, 2), 0.001);    // 40 + 10%
+        assertEquals(27.5, PricingUtil.total(25, 1), 0.001);
+    }
+
+    @Test
+    public void localizeRefund_doiSangVnd() {
+        PricingUtil.setCurrency(PricingUtil.VND);
+        try {
+            assertEquals("123 - hoàn 1.650.000 ₫.", PricingUtil.localizeRefund("123 - hoàn $66."));
+        } finally {
+            PricingUtil.setCurrency(PricingUtil.USD);
+        }
     }
 
     @Test
@@ -36,5 +45,15 @@ public class PricingUtilTest {
     public void money_soNguyenKhongCoPhanLe_soLeCo2ChuSo() {
         assertEquals("$175", PricingUtil.money(175.0));
         assertEquals("$87.50", PricingUtil.money(87.5));
+    }
+
+    @Test
+    public void money_vnd_convertsWithDemoRate() {
+        PricingUtil.setCurrency(PricingUtil.VND);
+        try {
+            org.junit.Assert.assertEquals("4.375.000 ₫", PricingUtil.money(175));
+        } finally {
+            PricingUtil.setCurrency(PricingUtil.USD);
+        }
     }
 }

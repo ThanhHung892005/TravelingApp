@@ -28,6 +28,7 @@ import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.util.TripState;
 import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ public class SearchFragment extends Fragment {
     private String checkIn = DateUtil.addDays(1);
     private String checkOut = DateUtil.addDays(2);
     private int guests = 2;
+    private int children = 0;
     private int maxPrice = 0;        // 0 = không giới hạn
     private String type = "";        // "" = mọi loại
     private String amenities = "";   // "" = không lọc tiện nghi
@@ -54,8 +56,8 @@ public class SearchFragment extends Fragment {
     private int sortIndex = 0;
     private TextView tvCount, btnSort;
     private ApiClient api;
-    private TextView tvSearchBar, tvNoResult;
-    private TextView chipBeach, chipMountain, chipCamping;
+    private TextView tvSearchBar, tvSearchSub, tvNoResult, tvFilterBadge, btnReset;
+    private TextView chipBeach, chipMountain, chipCamping, chipCity, chipRural;
     private ListView lvListings;
     private ListingAdapter adapter;
     private String query = "";                          // chữ gõ ở ô tìm kiếm (màn Search)
@@ -69,45 +71,95 @@ public class SearchFragment extends Fragment {
 
         api = new ApiClient(requireContext());
 
-        tvSearchBar = view.findViewById(R.id.tvSearchBar);
-        tvNoResult = view.findViewById(R.id.tvNoResult);
         lvListings = view.findViewById(R.id.lvListings);
-        adapter = new ListingAdapter(requireActivity(), api);
+        View header = inflater.inflate(R.layout.header_search, lvListings, false);
+        lvListings.addHeaderView(header, null, false);
+        tvSearchBar = header.findViewById(R.id.tvSearchBar);
+        tvSearchSub = header.findViewById(R.id.tvSearchSub);
+        tvNoResult = header.findViewById(R.id.tvNoResult);
+        tvFilterBadge = header.findViewById(R.id.tvFilterBadge);
+        btnReset = header.findViewById(R.id.btnReset);
+        btnReset.setOnClickListener(v -> resetSearch());
+        // Thẻ chỗ ở tự chừa lề, để phần đầu trang vẫn rộng hết màn hình
+        final int side = Math.round(16 * getResources().getDisplayMetrics().density);
+        adapter = new ListingAdapter(requireActivity(), api) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                View row = super.getView(position, convertView, parent);
+                row.setPadding(side, row.getPaddingTop(), side, row.getPaddingBottom());
+                return row;
+            }
+        };
         lvListings.setAdapter(adapter);
-        lvListings.setOnItemClickListener((parent, v, position, id) ->
-                openDetail((Listing) adapter.getItem(position)));
+        lvListings.setOnItemClickListener((parent, v, position, id) -> {
+            Object item = parent.getItemAtPosition(position);   // vị trí đã tính cả phần đầu
+            if (item instanceof Listing) openDetail((Listing) item);
+        });
 
-        chipBeach = view.findViewById(R.id.chipBeach);
-        chipMountain = view.findViewById(R.id.chipMountain);
-        chipCamping = view.findViewById(R.id.chipCamping);
+        chipBeach = header.findViewById(R.id.chipBeach);
+        chipMountain = header.findViewById(R.id.chipMountain);
+        chipCamping = header.findViewById(R.id.chipCamping);
+        chipCity = header.findViewById(R.id.chipCity);
+        chipRural = header.findViewById(R.id.chipRural);
+        chipCity.setOnClickListener(v -> pickCategory(v, "City"));
+        chipRural.setOnClickListener(v -> pickCategory(v, "Rural"));
         chipBeach.setOnClickListener(v -> pickCategory(v, "Beach"));
         chipMountain.setOnClickListener(v -> pickCategory(v, "Mountain"));
         chipCamping.setOnClickListener(v -> pickCategory(v, "Camping"));
 
-        tvCount = view.findViewById(R.id.tvCount);
-        btnSort = view.findViewById(R.id.btnSort);
+        tvCount = header.findViewById(R.id.tvCount);
+        btnSort = header.findViewById(R.id.btnSort);
         btnSort.setOnClickListener(v -> showSortSheet());
 
         // Mở màn hình chọn nơi/ngày/khách, nhận kết quả bằng onActivityResult
-        view.findViewById(R.id.searchBox).setOnClickListener(v ->
-                startActivityForResult(new Intent(getActivity(), SearchActivity.class),
-                        Constants.REQ_SEARCH));
+        header.findViewById(R.id.searchBox).setOnClickListener(v ->
+                openSearch());
 
         // Mở màn hình bộ lọc, gửi kèm giá trị hiện tại để màn lọc hiển thị đúng
-        view.findViewById(R.id.btnFilter).setOnClickListener(v -> {
+        header.findViewById(R.id.btnFilter).setOnClickListener(v -> {
             Intent i = new Intent(getActivity(), FilterActivity.class);
             i.putExtra(Constants.EXTRA_MAX_PRICE, maxPrice);
+            i.putExtra(Constants.EXTRA_CATEGORY, category);
             i.putExtra(Constants.EXTRA_TYPE, type);
             i.putExtra(Constants.EXTRA_AMENITIES, amenities);
             startActivityForResult(i, Constants.REQ_FILTER);
         });
 
         // Ô tìm kiếm và từng thẻ danh mục trượt lên lần lượt
-        Anim.riseIn(view.findViewById(R.id.searchBox), 0);
+        Anim.riseIn(header.findViewById(R.id.searchBox), 0);
         Anim.riseIn(chipBeach, 1);
         Anim.riseIn(chipMountain, 2);
         Anim.riseIn(chipCamping, 3);
+        Anim.riseIn(chipCity, 4);
+        Anim.riseIn(chipRural, 5);
         return view;
+    }
+
+    // Mở màn tìm kiếm kèm điều kiện hiện tại để khỏi phải chọn lại
+    private void openSearch() {
+        Intent i = new Intent(getActivity(), SearchActivity.class);
+        i.putExtra(Constants.EXTRA_FULL_SEARCH, true);
+        i.putExtra(Constants.EXTRA_QUERY, query);
+        i.putExtra(Constants.EXTRA_LOCATION, location);
+        i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
+        i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
+        i.putExtra(Constants.EXTRA_GUESTS, guests);
+        i.putExtra(Constants.EXTRA_CHILDREN, children);
+        startActivityForResult(i, Constants.REQ_SEARCH);
+    }
+
+    // Bỏ hết điều kiện tìm và lọc (giữ cách sắp xếp)
+    private void resetSearch() {
+        searched = false;
+        query = category = type = amenities = "";
+        location = "Anywhere";
+        checkIn = DateUtil.addDays(1);
+        checkOut = DateUtil.addDays(2);
+        guests = 2;
+        children = 0;
+        maxPrice = 0;
+        loadData();
+        lvListings.scheduleLayoutAnimation();
     }
 
     // Bấm danh mục đang chọn lần nữa thì bỏ lọc (hiện tất cả)
@@ -129,16 +181,30 @@ public class SearchFragment extends Fragment {
         chipBeach.setSelected(category.equals("Beach"));
         chipMountain.setSelected(category.equals("Mountain"));
         chipCamping.setSelected(category.equals("Camping"));
+        chipCity.setSelected(category.equals("City"));
+        chipRural.setSelected(category.equals("Rural"));
     }
 
-    // Dòng trên: nơi muốn đến; dòng dưới: ngày và số khách
+    // Dòng trên: nơi muốn đến; dòng dưới: ngày và số khách. Kèm số bộ lọc và nút xoá lọc
     private void paintSearchBar() {
+        int filters = (maxPrice > 0 ? 1 : 0) + (type.isEmpty() ? 0 : 1)
+                + (amenities.isEmpty() ? 0 : amenities.split(",").length);
+        tvFilterBadge.setText(String.valueOf(filters));
+        tvFilterBadge.setVisibility(filters > 0 ? View.VISIBLE : View.GONE);
+        btnReset.setVisibility(searched || filters > 0 || !category.isEmpty() ? View.VISIBLE : View.GONE);
+        tvSearchSub.setVisibility(searched ? View.VISIBLE : View.GONE);
         if (!searched) {
             tvSearchBar.setText(R.string.where_do_you_want_to_stay);
             return;
         }
         tvSearchBar.setText(query.isEmpty() ? ViText.region(location)
                 : query + " · " + ViText.region(location));
+        tvSearchSub.setText(shortDate(checkIn) + " – " + shortDate(checkOut) + " · " + guests + " khách");
+    }
+
+    // "2026-12-11" -> "11/12"
+    private static String shortDate(String ymd) {
+        return ymd.substring(8, 10) + "/" + ymd.substring(5, 7);
     }
 
 
@@ -175,16 +241,17 @@ public class SearchFragment extends Fragment {
     }
 
     private void loadData() {
+        TripState.set(checkIn, checkOut, guests, children);
         paintTabs();
         paintSearchBar();
         btnSort.setText(getString(R.string.sort_button, sortLabels[sortIndex]));
         // Chụp điều kiện lúc gọi để luồng nền dùng đúng giá trị (chưa chọn ngày/khách thì không lọc theo chúng)
         final String cat = category, loc = location, ty = type, am = amenities, ord = orderBy, q = query;
-        final int price = maxPrice, g = searched ? guests : 0;
+        final int price = maxPrice, g = searched ? guests : 0, kids = searched ? children : 0;
         final String in = searched ? checkIn : "", out = searched ? checkOut : "";
         Net.run(this, () -> {
             Object[] r = new Object[2];
-            r[0] = api.getListings(cat, loc, price, ty, am, g, in, out, ord, q);
+            r[0] = api.getListings(cat, loc, price, ty, am, g, kids, in, out, ord, q);
             HashSet<Integer> fav = new HashSet<>();
             for (Listing f : api.getFavorites()) fav.add(f.id);
             r[1] = fav;
@@ -206,6 +273,7 @@ public class SearchFragment extends Fragment {
         i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
         i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
         i.putExtra(Constants.EXTRA_GUESTS, guests);
+        i.putExtra(Constants.EXTRA_CHILDREN, children);
         startActivity(i);
     }
 
@@ -223,8 +291,10 @@ public class SearchFragment extends Fragment {
             checkIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
             checkOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);
             guests = data.getIntExtra(Constants.EXTRA_GUESTS, 2);
+            children = data.getIntExtra(Constants.EXTRA_CHILDREN, 0);
         } else if (requestCode == Constants.REQ_FILTER) {
             maxPrice = data.getIntExtra(Constants.EXTRA_MAX_PRICE, 0);
+            category = data.getStringExtra(Constants.EXTRA_CATEGORY);
             type = data.getStringExtra(Constants.EXTRA_TYPE);
             amenities = data.getStringExtra(Constants.EXTRA_AMENITIES);
         }

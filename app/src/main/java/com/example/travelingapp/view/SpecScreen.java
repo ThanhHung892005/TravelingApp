@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.example.travelingapp.R;
 import com.google.android.material.button.MaterialButton;
 
 public final class SpecScreen {
@@ -39,11 +40,16 @@ public final class SpecScreen {
             label.setPadding(dp(56), dp(8), dp(56), dp(8));
             label.setMinHeight(dp(52));
             header.addView(label, -1, -2);
-            MaterialButton up = button("‹", back, false);
-            up.setContentDescription("Back");
-            up.setTextSize(25);
-            up.setBackgroundTintList(ColorStateList.valueOf(0xffffffff));
-            header.addView(up, dp(52), dp(52));
+            android.widget.ImageButton up = new android.widget.ImageButton(context);
+            up.setImageResource(R.drawable.ic_back);
+            up.setBackgroundResource(R.drawable.bg_back);
+            up.setElevation(dp(3));
+            up.setContentDescription(context.getString(R.string.cd_back));
+            up.setOnClickListener(view -> back.run());
+            FrameLayout.LayoutParams upParams = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER_VERTICAL);
+            upParams.setMarginStart(dp(12));
+            header.addView(up, upParams);
+            header.setPadding(0, dp(4), 0, dp(4));
             root.addView(header, -1, -2);
         }
         this.scroll = scroll;
@@ -118,7 +124,7 @@ public final class SpecScreen {
         button.setMinHeight(dp(48));
         button.setStateListAnimator(null);
         button.setText(label);
-        button.setCornerRadius(dp(11));
+        button.setCornerRadius(dp(14));
         button.setBackgroundTintList(new ColorStateList(
                 new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
                 new int[]{0xffe0e5e7, filled ? TEAL : PALE}));

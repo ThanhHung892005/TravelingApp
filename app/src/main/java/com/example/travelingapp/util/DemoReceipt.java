@@ -12,7 +12,8 @@ public final class DemoReceipt {
     }
 
     public static String payment(Booking booking) {
-        return booking.paymentMethod == null ? "Thanh toán demo" : booking.paymentMethod;
+        return booking.paymentMethod == null || booking.paymentMethod.isEmpty()
+                ? "Không lưu phương thức (đơn cũ)" : booking.paymentMethod;
     }
 
     public static String text(Booking booking) {
@@ -25,7 +26,7 @@ public final class DemoReceipt {
             result += "\nPhòng · " + nights + " × " + PricingUtil.money(booking.nightlyRate)
                     + "\nPhí dịch vụ · " + PricingUtil.money(booking.serviceFee);
         }
-        return result + "\nTổng · " + PricingUtil.money(booking.total) + " USD"
+        return result + "\nTổng · " + PricingUtil.money(booking.total)
                 + "\nPhương thức · " + payment(booking)
                 + "\nMã thanh toán · " + booking.refCode
                 + "\nĐặt lúc · " + booking.createdAt;

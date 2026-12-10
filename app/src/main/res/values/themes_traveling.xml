@@ -17,6 +17,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowAnimationStyle">@style/Anim.Slide</item>
         <item name="textAppearanceButton">@style/TextButton</item>
+        <item name="materialButtonStyle">@style/Widget.App.Button</item>
     </style>
 
     <!-- Màn tìm kiếm / bộ lọc trượt từ dưới lên -->
@@ -54,14 +55,14 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginHorizontal">4dp</item>
+        <item name="android:layout_marginHorizontal">2dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:paddingVertical">4dp</item>
         <item name="android:drawablePadding">2dp</item>
         <item name="android:gravity">center</item>
         <item name="android:background">@drawable/bg_category</item>
         <item name="android:textColor">@color/category_text</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:stateListAnimator">@animator/press</item>
     </style>
@@ -69,6 +70,12 @@
         <item name="textAllCaps">false</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:letterSpacing">0</item>
+    </style>
+    <!-- Nút mặc định (nút không tự đặt nền): nền xanh nhạt, chữ xanh đậm, bo góc -->
+    <style name="Widget.App.Button" parent="Widget.MaterialComponents.Button.UnelevatedButton">
+        <item name="backgroundTint">@color/button_bg</item>
+        <item name="android:textColor">@color/button_text</item>
+        <item name="cornerRadius">14dp</item>
     </style>
     <style name="Anim.Dialog" parent="@android:style/Animation.Dialog">
         <item name="android:windowEnterAnimation">@anim/sheet_up</item>

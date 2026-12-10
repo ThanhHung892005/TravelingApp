@@ -60,7 +60,7 @@ public class HostHomeActivity extends AppCompatActivity {
             listings = list;
             ArrayList<String> lines = new ArrayList<>();
             for (Listing l : listings) {
-                lines.add(getString(R.string.host_listing_line, l.name, l.price,
+                lines.add(getString(R.string.host_listing_line, l.name, com.example.travelingapp.util.PricingUtil.money(l.price),
                         getString(l.hidden ? R.string.listing_hidden : R.string.listing_visible)));
             }
             lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));

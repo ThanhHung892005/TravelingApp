@@ -71,6 +71,23 @@ public class HostUtil {
         return date != null && date.length() >= 7 ? date.substring(0, 7) : "";
     }
 
+    public static boolean isValidListingAddress(String address) {
+        return lengthBetween(address, 5, 200);
+    }
+
+    // Nhận chuỗi "16.4637, 107.5909" dán từ Google Maps. Trả về "16.4637,107.5909";
+    // "" nếu để trống; null nếu sai định dạng hoặc ngoài khoảng.
+    public static String parseCoordinates(String text) {
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty()) return "";
+        if (t.startsWith("(") && t.endsWith(")")) t = t.substring(1, t.length() - 1).trim();
+        if (!t.matches("-?\\d+(\\.\\d+)?\\s*,\\s*-?\\d+(\\.\\d+)?")) return null;
+        String[] parts = t.split(",");
+        double lat = Double.parseDouble(parts[0].trim()), lng = Double.parseDouble(parts[1].trim());
+        if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+        return parts[0].trim() + "," + parts[1].trim();
+    }
+
     private static boolean lengthBetween(String s, int min, int max) {
         if (s == null) return false;
         int len = s.trim().length();

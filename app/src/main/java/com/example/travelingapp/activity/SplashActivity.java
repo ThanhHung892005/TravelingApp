@@ -31,7 +31,7 @@ public class SplashActivity extends AppCompatActivity {
 
         handler.postDelayed(() -> {
             Intent target = new Intent(this, OnboardingActivity.completed(this)
-                    ? PhoneAuthActivity.class : OnboardingActivity.class);
+                    ? LoginActivity.class : OnboardingActivity.class);
             if (!session.isLoggedIn()) {
                 go(target);
                 return;
@@ -44,14 +44,14 @@ public class SplashActivity extends AppCompatActivity {
             }, user -> {
                 if (user == null || user.locked) {
                     session.logout();
-                    go(new Intent(this, PhoneAuthActivity.class));
+                    go(new Intent(this, LoginActivity.class));
                 } else {
                     go(RoleUtil.sessionHome(this, user, 0));
                 }
             }, error -> {
                 if (error.status == 401) {
                     session.logout();
-                    go(new Intent(this, PhoneAuthActivity.class));
+                    go(new Intent(this, LoginActivity.class));
                 } else {   // mất mạng: vào màn chính, các tab sẽ báo lỗi và cho thử lại
                     go(new Intent(this, MainActivity.class));
                 }

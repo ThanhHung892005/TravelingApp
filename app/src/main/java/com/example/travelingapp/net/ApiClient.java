@@ -6,6 +6,7 @@ import com.example.travelingapp.R;
 import com.example.travelingapp.model.Booking;
 import com.example.travelingapp.model.DemoConversation;
 import com.example.travelingapp.model.DemoMessage;
+import com.example.travelingapp.model.HostThread;
 import com.example.travelingapp.model.FeedItem;
 import com.example.travelingapp.model.ProfileDetails;
 import com.example.travelingapp.model.HostRequest;
@@ -127,8 +128,8 @@ public class ApiClient implements AutoCloseable {
         u.phone = o.optString("phone", "");
         u.locked = o.optBoolean("locked");
         u.contactEmail = o.optString("contactEmail", "");
-        u.mobile = o.optString("mobile", "");
         u.hasAvatar = o.optBoolean("hasAvatar");
+        u.needsProfile = o.optBoolean("needsProfile");
         return u;
     }
 
@@ -184,6 +185,8 @@ public class ApiClient implements AutoCloseable {
         l.beds = o.optInt("beds");
         l.baths = o.optInt("baths");
         l.guestsMax = o.optInt("guestsMax");
+        l.maxAdults = o.optInt("maxAdults", l.guestsMax);
+        l.maxChildren = o.optInt("maxChildren");
         l.image = o.optString("image", "room1");
         l.description = o.optString("description");
         l.amenities = o.optString("amenities");
@@ -191,6 +194,9 @@ public class ApiClient implements AutoCloseable {
         l.hostId = o.optInt("hostId");
         l.hidden = o.optBoolean("hidden");
         l.galleryImages = o.optString("galleryImages", "");
+        l.address = o.optString("address", "");
+        l.coordinates = o.optString("coordinates", "");
+        l.hostName = o.optString("hostName", "");
         l.policyVersion = o.optString("policyVersion", "local-demo-v1");
         l.policyZone = o.optString("policyZone", "").isEmpty() ? null : o.optString("policyZone");
         l.bookable = o.optBoolean("bookable", true);
@@ -206,11 +212,11 @@ public class ApiClient implements AutoCloseable {
 
     // sort: "rating_desc" | "price_asc" | "price_desc". Tham số rỗng/0 thì server bỏ qua điều kiện đó.
     public ArrayList<Listing> getListings(String category, String location, int maxPrice, String type,
-                                          String amenities, int guests, String checkIn, String checkOut,
+                                          String amenities, int guests, int children, String checkIn, String checkOut,
                                           String sort, String query) {
         String path = "listings?category=" + enc(category) + "&location=" + enc(location)
                 + "&maxPrice=" + maxPrice + "&type=" + enc(type) + "&amenities=" + enc(amenities)
-                + "&guests=" + guests + "&checkIn=" + enc(checkIn) + "&checkOut=" + enc(checkOut)
+                + "&guests=" + guests + "&children=" + children + "&checkIn=" + enc(checkIn) + "&checkOut=" + enc(checkOut)
                 + "&sort=" + enc(sort) + "&q=" + enc(query);
         return parseListings(call("GET", path, null));
     }
@@ -284,6 +290,7 @@ public class ApiClient implements AutoCloseable {
         b.paymentMethod = o.optString("paymentMethod", "");
         if (b.paymentMethod.isEmpty()) b.paymentMethod = null;
         b.guestName = o.optString("guestName");
+        b.guestId = o.optInt("guestId");
         return b;
     }
 
@@ -294,10 +301,14 @@ public class ApiClient implements AutoCloseable {
         return list;
     }
 
-    // Giá, trạng thái, mã đơn do server quyết định. Sai quy tắc -> ApiException có lý do.
-    public Booking createBooking(int listingId, String checkIn, String checkOut, int guests) {
-        return parseBooking(obj(call("POST", "bookings", json("listingId", listingId, "checkIn", checkIn,
-                "checkOut", checkOut, "guests", guests))));
+    // Giữ chỗ trong lúc thanh toán; trả số giây còn lại
+    public int holdDates(int listingId, String checkIn, String checkOut) {
+        return obj(call("POST", "holds", json("listingId", listingId, "checkIn", checkIn,
+                "checkOut", checkOut))).optInt("seconds");
+    }
+
+    public void releaseHold() {
+        call("DELETE", "holds", null);
     }
 
     // status rỗng = tất cả
@@ -326,7 +337,7 @@ public class ApiClient implements AutoCloseable {
         JSONArray a = (JSONArray) call("GET", "notifications", null);
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            list.add(o.optString("title") + "\n" + o.optString("content") + "\n" + o.optString("createdAt"));
+            list.add(o.optString("title") + "\n" + com.example.travelingapp.util.PricingUtil.localizeRefund(o.optString("content")) + "\n" + o.optString("createdAt"));
         }
         return list;
     }
@@ -393,26 +404,26 @@ public class ApiClient implements AutoCloseable {
         return parseListings(call("GET", "host/listings", null));
     }
 
-    private JSONObject listingBody(String name, String location, String category, String type, int price,
-                                   int bedrooms, int beds, int baths, int guestsMax, String image,
-                                   String desc, String amenities) {
-        return json("name", name, "location", location, "category", category, "type", type, "price", price,
-                "bedrooms", bedrooms, "beds", beds, "baths", baths, "guestsMax", guestsMax,
-                "image", image, "description", desc, "amenities", amenities);
+    private JSONObject listingBody(Listing l) {
+        return json("name", l.name, "location", l.location, "category", l.category, "type", l.type, "price", l.price,
+                "bedrooms", l.bedrooms, "beds", l.beds, "baths", l.baths, "guestsMax", l.maxAdults + l.maxChildren,
+                "maxAdults", l.maxAdults, "maxChildren", l.maxChildren, "image", l.image,
+                "galleryImages", l.galleryImages, "address", l.address, "coordinates", l.coordinates, "description", l.description, "amenities", l.amenities);
     }
 
-    public Listing insertListing(String name, String location, String category, String type, int price,
-                                 int bedrooms, int beds, int baths, int guestsMax, String image,
-                                 String desc, String amenities) {
-        return parseListing(obj(call("POST", "host/listings", listingBody(name, location, category, type,
-                price, bedrooms, beds, baths, guestsMax, image, desc, amenities))));
+    // l.id = 0: đăng mới; khác 0: sửa
+    public Listing saveListing(Listing l) {
+        return parseListing(obj(call(l.id == 0 ? "POST" : "PUT",
+                l.id == 0 ? "host/listings" : "host/listings/" + l.id, listingBody(l))));
     }
 
-    public Listing updateListing(int listingId, String name, String location, String category, String type,
-                                 int price, int bedrooms, int beds, int baths, int guestsMax,
-                                 String image, String desc, String amenities) {
-        return parseListing(obj(call("PUT", "host/listings/" + listingId, listingBody(name, location,
-                category, type, price, bedrooms, beds, baths, guestsMax, image, desc, amenities))));
+    // Tải ảnh lên, trả tên "img:<id>" để gắn vào chỗ ở
+    public String uploadImage(String base64) {
+        return obj(call("POST", "host/images", json("data", base64))).optString("name");
+    }
+
+    public String getImageBase64(String name) {
+        return obj(call("GET", "images/" + name.substring(4), null)).optString("data", "");
     }
 
     public void setListingHidden(int listingId, boolean hidden) {
@@ -474,7 +485,7 @@ public class ApiClient implements AutoCloseable {
     public ProfileDetails getProfileDetails(int ignoredId) {
         User u = getMe();
         ProfileDetails d = new ProfileDetails();
-        d.mobile = u.mobile.isEmpty() ? null : u.mobile;
+        d.phone = u.phone.isEmpty() ? null : u.phone;
         d.email = u.contactEmail.isEmpty() ? null : u.contactEmail;
         d.hasAvatar = u.hasAvatar;
         return d;
@@ -485,23 +496,19 @@ public class ApiClient implements AutoCloseable {
         return obj(call("GET", "auth/me/avatar", null)).optString("avatar", "");
     }
 
-    // name / email = null: giữ nguyên. avatarBase64 = null: giữ nguyên; "" : xoá ảnh.
-    public User saveProfile(String name, String email, String avatarBase64) {
+    // name / email / phone = null: giữ nguyên. avatarBase64 = null: giữ nguyên; "" : xoá ảnh.
+    public User saveProfile(String name, String email, String phone, String avatarBase64) {
         JSONObject body = new JSONObject();
         try {
             if (name != null) body.put("name", name);
             if (email != null) body.put("contactEmail", email);
+            if (phone != null) body.put("phone", phone);
             if (avatarBase64 != null) body.put("avatar", avatarBase64);
         } catch (JSONException ignored) {
         }
         User u = parseUser(obj(call("PUT", "auth/me/profile", body)));
         session.saveLogin(u.id, u.name);
         return u;
-    }
-
-    // Đăng nhập bằng số điện thoại demo (đã qua bước xác thực mô phỏng ở app)
-    public User phoneLogin(String number) {
-        return saveAuth(obj(call("POST", "auth/phone", json("number", number))));
     }
 
     // Đơn của chính mình; null nếu không có / không phải của mình
@@ -528,9 +535,9 @@ public class ApiClient implements AutoCloseable {
 
     // Thanh toán thẻ demo + tạo đơn. Thẻ bị từ chối -> ApiException.status == PAYMENT_DECLINED.
     public int confirmBooking(com.example.travelingapp.util.CheckoutQuote q, com.example.travelingapp.util.DemoCard card,
-                              boolean policyReviewed, String requestKey) {
+                              boolean policyReviewed, String requestKey, int children) {
         JSONObject o = obj(call("POST", "bookings", json("listingId", q.stayId, "checkIn", q.checkIn,
-                "checkOut", q.checkOut, "guests", q.guests, "paymentMethod", card.id, "requestKey", requestKey,
+                "checkOut", q.checkOut, "guests", q.guests, "children", children, "paymentMethod", card.id, "requestKey", requestKey,
                 "expectedTotal", q.total, "policyVersion", q.policyVersion, "policyReviewed", policyReviewed)));
         return o.optInt("id");
     }
@@ -551,7 +558,7 @@ public class ApiClient implements AutoCloseable {
             f.id = o.optInt("id");
             f.bookingId = o.optInt("bookingId");
             f.title = o.optString("title");
-            f.body = o.optString("content");
+            f.body = com.example.travelingapp.util.PricingUtil.localizeRefund(o.optString("content"));
             f.time = o.optString("createdAt");
             f.unread = o.optBoolean("unread");
             f.eventKey = o.optString("eventKey");
@@ -573,7 +580,57 @@ public class ApiClient implements AutoCloseable {
         call("POST", "notifications/read", json("bookingId", bookingId, "event", event == null ? "" : event));
     }
 
-    // ----- Trò chuyện hỗ trợ (demo) -----
+    // ----- Nhắn tin khách - chủ nhà (guestId = 0: chính tôi là khách) -----
+    public ArrayList<HostThread> getHostThreads() {
+        ArrayList<HostThread> result = new ArrayList<>();
+        JSONArray a = (JSONArray) call("GET", "messages/threads", null);
+        for (int i = 0; a != null && i < a.length(); i++) result.add(parseThread(a.optJSONObject(i)));
+        return result;
+    }
+
+    public HostThread getHostThread(int listingId, int guestId) {
+        return parseThread(obj(call("GET", "messages/" + listingId + "/" + guestId + "/info", null)));
+    }
+
+    private HostThread parseThread(JSONObject t) {
+        HostThread thread = new HostThread();
+        thread.listingId = t.optInt("listingId");
+        thread.guestId = t.optInt("guestId");
+        thread.unread = t.optInt("unread");
+        thread.asHost = t.optBoolean("asHost");
+        thread.canSend = t.optBoolean("canSend", true);
+        thread.canReview = t.optBoolean("canReview");
+        thread.listingName = t.optString("listingName");
+        thread.otherName = t.optString("otherName");
+        thread.preview = (t.optBoolean("mine") ? "Bạn: " : "") + t.optString("preview");
+        thread.time = t.optString("time");
+        return thread;
+    }
+
+    public int unreadHostMessages() {
+        return obj(call("GET", "messages/unread-count", null)).optInt("count");
+    }
+
+    // Tin mới nhất trước; fromSupport = true nghĩa là tin của người kia
+    public ArrayList<DemoMessage> getHostMessages(int listingId, int guestId, long beforeRowId, int size) {
+        ArrayList<DemoMessage> result = new ArrayList<>();
+        long before = beforeRowId == Long.MAX_VALUE ? 0 : beforeRowId;
+        JSONArray a = (JSONArray) call("GET", "messages/" + listingId + "/" + guestId
+                + "?before=" + before + "&size=" + size, null);
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject m = a.optJSONObject(i);
+            result.add(new DemoMessage(m.optLong("id"), m.optString("text"), m.optString("time"),
+                    !m.optBoolean("mine")));
+        }
+        return result;
+    }
+
+    public boolean sendHostMessage(int listingId, int guestId, String messageId, String text) {
+        call("POST", "messages/" + listingId + "/" + guestId, json("messageId", messageId, "text", text));
+        return true;
+    }
+
+    // ----- Trò chuyện với trợ lý AI -----
     public ArrayList<DemoConversation> getDemoConversations(int ignoredUserId) {
         ArrayList<DemoConversation> result = new ArrayList<>();
         JSONObject o = obj(call("GET", "chat/threads", null));
@@ -581,10 +638,11 @@ public class ApiClient implements AutoCloseable {
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject t = a.optJSONObject(i);
             int id = t.optInt("bookingId");
-            String subject = id == 0 ? "Hỗ trợ chung" : t.optString("stayName") + " · " + Booking.displayId(id);
-            result.add(new DemoConversation(id, subject, t.optString("preview"), t.optString("time")));
+            String subject = id == 0 ? "Trợ lý AI" : t.optString("stayName") + " · " + Booking.displayId(id);
+            String preview = (t.optBoolean("fromSupport") ? "" : "Bạn: ") + t.optString("preview");
+            result.add(new DemoConversation(id, subject, preview, t.optString("time")));
         }
-        if (!o.optBoolean("hasGeneral")) result.add(new DemoConversation(0, "Hỗ trợ chung", "Hỏi về chuyến đi của bạn", ""));
+        if (!o.optBoolean("hasGeneral")) result.add(new DemoConversation(0, "Trợ lý AI", "Hỏi về chuyến đi của bạn", ""));
         return result;
     }
 
@@ -595,7 +653,8 @@ public class ApiClient implements AutoCloseable {
         JSONArray a = (JSONArray) call("GET", "chat/" + threadId + "?before=" + before + "&size=" + size, null);
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject m = a.optJSONObject(i);
-            result.add(new DemoMessage(m.optLong("id"), m.optString("text"), m.optString("time")));
+            result.add(new DemoMessage(m.optLong("id"), m.optString("text"), m.optString("time"),
+                    m.optBoolean("fromSupport")));
         }
         return result;
     }

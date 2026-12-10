@@ -62,6 +62,22 @@ LISTINGS = [
      "Bungalow trên bãi cát trắng, nước biển xanh ngọc và hải sản nướng mỗi tối.", "Wifi,Outdoor space,Kayak", 4.6),
 ]
 
+# Chỗ ở thêm cho loại Thành phố / Nông thôn (cùng thứ tự cột với LISTINGS)
+EXTRA_LISTINGS = [
+    ("Căn hộ Hồ Gươm", "Ha Noi, Vietnam, Asia", "City", "Entire place", 38, 1, 1, 1, 2, "room2",
+     "Căn hộ nhỏ gần Hồ Gươm, đi bộ ra phố cổ và quán cà phê.", "Wifi,Kitchen,Washer", 4.7),
+    ("Studio Quận 1", "Ho Chi Minh City, Vietnam, Asia", "City", "Entire place", 42, 1, 1, 1, 2, "room3",
+     "Studio trung tâm Sài Gòn, gần chợ Bến Thành, có phòng tập chung.", "Wifi,Kitchen,Gym", 4.6),
+    ("Phòng riêng sông Hàn", "Da Nang, Vietnam, Asia", "City", "Private room", 24, 1, 1, 1, 2, "room1",
+     "Phòng riêng trong nhà phố, vài phút ra cầu Rồng.", "Wifi,Hair dryer,Iron", 4.5),
+    ("Nhà vườn Cần Thơ", "Can Tho, Vietnam, Asia", "Rural", "Entire place", 30, 2, 3, 1, 5, "room4",
+     "Nhà vườn bên rạch, có xuồng đi chợ nổi và vườn trái cây.", "Wifi,Kitchen,Garden,BBQ", 4.6),
+    ("Homestay làng quê Ninh Bình", "Ninh Binh, Vietnam, Asia", "Rural", "Private room", 20, 1, 2, 1, 3, "room5",
+     "Phòng trong nhà dân giữa đồng lúa và núi đá vôi, có xe đạp.", "Wifi,Garden,Outdoor space", 4.8),
+    ("Nông trại Bến Tre", "Ben Tre, Vietnam, Asia", "Rural", "Entire place", 26, 2, 2, 1, 4, "room1",
+     "Nhà trong vườn dừa, thử làm kẹo dừa cùng chủ nhà.", "Wifi,Kitchen,Garden", 4.5),
+]
+
 # (email của người viết, số thứ tự chỗ ở 1..25, sao, nội dung, thời điểm)
 REVIEWS = [
     ("john@gmail.com", 1, 4, "Chúng tôi rất thích ngôi nhà xinh xắn này! Có đầy đủ mọi tiện nghi cần thiết.", "2025-01-10 09:00"),
@@ -131,4 +147,17 @@ def seed(db: Session):
                          description="Cho thuê các chỗ ở ven biển và vùng núi.", status="APPROVED"))
     db.add(m.HostRequest(user_id=jen.id, full_name="Jennifer Harris", phone="0912345678", address="Đà Lạt, Việt Nam",
                          description="Có 2 căn nhà gỗ muốn cho khách thuê dài ngày.", status="PENDING"))
+    db.commit()
+
+
+def add_extra_listings(db: Session):
+    """CSDL đã có dữ liệu vẫn nhận thêm chỗ ở mới; trùng tên thì bỏ qua."""
+    host = db.scalar(select(m.User).where(m.User.email == "john@gmail.com"))
+    if host is None:
+        return
+    for r in EXTRA_LISTINGS:
+        if db.scalar(select(m.Listing.id).where(m.Listing.name == r[0])) is None:
+            db.add(m.Listing(host_id=host.id, name=r[0], location=r[1], category=r[2], type=r[3], price=r[4],
+                             bedrooms=r[5], beds=r[6], baths=r[7], guests_max=r[8], image=r[9],
+                             description=r[10], amenities=r[11], rating=r[12]))
     db.commit()

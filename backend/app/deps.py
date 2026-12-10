@@ -44,15 +44,17 @@ def fmt_d(d: date | None) -> str:
 def user_json(u: m.User) -> dict:
     return {"id": u.id, "name": u.name, "email": u.email, "role": u.role or "GUEST",
             "phone": u.phone or "", "locked": bool(u.locked),
-            "contactEmail": u.contact_email or "", "mobile": u.demo_mobile or "", "hasAvatar": bool(u.avatar)}
+            "contactEmail": u.contact_email or "", "hasAvatar": bool(u.avatar), "needsProfile": bool(u.needs_profile)}
 
 
 def listing_json(l: m.Listing) -> dict:
     return {"id": l.id, "name": l.name, "location": l.location, "category": l.category, "type": l.type,
             "price": l.price, "bedrooms": l.bedrooms, "beds": l.beds, "baths": l.baths,
-            "guestsMax": l.guests_max, "image": l.image, "description": l.description,
+            "guestsMax": l.guests_max,
+            "maxAdults": l.max_adults or l.guests_max, "maxChildren": l.max_children or 0, "image": l.image, "description": l.description,
             "amenities": l.amenities, "rating": float(l.rating or 0), "hostId": l.host_id or 0,
-            "hidden": bool(l.hidden), "galleryImages": l.gallery_images or "",
+            "hidden": bool(l.hidden), "address": l.address or "", "coordinates": l.coordinates or "",
+            "galleryImages": l.gallery_images or "",
             "policyVersion": l.policy_version or "local-demo-v1", "policyZone": l.policy_zone or ""}
 
 
@@ -60,7 +62,7 @@ def booking_json(b: m.Booking, listing_name: str, guest_name: str = "", image: s
     return {"id": b.id, "listingId": b.listing_id, "listingName": listing_name,
             "checkIn": fmt_d(b.check_in), "checkOut": fmt_d(b.check_out), "guests": b.guests,
             "total": float(b.total), "status": b.status, "refCode": b.ref_code,
-            "refund": float(b.refund or 0), "guestName": guest_name, "listingImage": image,
+            "refund": float(b.refund or 0), "guestName": guest_name, "guestId": b.user_id, "listingImage": image,
             "createdAt": fmt_dt(b.created_at), "policyVersion": b.policy_version or "local-demo-v1",
             "policyZone": b.policy_zone or "", "devicePolicyZone": bool(b.device_policy_zone),
             "nightlyRate": b.nightly_rate, "serviceFee": float(b.service_fee) if b.service_fee is not None else None,

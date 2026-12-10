@@ -86,11 +86,22 @@ public class SearchActivity extends AppCompatActivity {
         boxRecent = findViewById(R.id.boxRecent);
         rowRecent = findViewById(R.id.rowRecent);
 
-        // Nếu được mở từ màn Confirm (để sửa ngày/khách) thì điền sẵn giá trị hiện tại
+        // Điền sẵn giá trị hiện tại. Mở từ trang chi tiết/thanh toán thì chỉ sửa ngày và khách
+        boolean fullSearch = getIntent().getBooleanExtra(Constants.EXTRA_FULL_SEARCH, false);
+        final boolean tripOnly = getIntent().hasExtra(Constants.EXTRA_CHECK_IN) && !fullSearch;
         if (getIntent().hasExtra(Constants.EXTRA_CHECK_IN)) {
             checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
             checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
-            adults = Math.max(1, getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1));
+            children = getIntent().getIntExtra(Constants.EXTRA_CHILDREN, 0);
+            adults = Math.max(1, getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1) - children);
+        }
+        if (fullSearch) {
+            location = getIntent().getStringExtra(Constants.EXTRA_LOCATION);
+            edQuery.setText(getIntent().getStringExtra(Constants.EXTRA_QUERY));
+            if (checkIn.compareTo(DateUtil.addDays(0)) < 0) {   // để app qua ngày: lấy lại mặc định
+                checkIn = DateUtil.addDays(1);
+                checkOut = DateUtil.addDays(2);
+            }
         }
 
         // Chọn vùng: GridView 3 cột x 2 hàng (Mọi nơi, Việt Nam, Châu Á, Châu Âu, Mỹ, Châu Phi)
@@ -136,7 +147,7 @@ public class SearchActivity extends AppCompatActivity {
         playIntro();
 
         // Mở từ trang chi tiết / thanh toán: chỉ đổi ngày và số khách, ẩn phần chọn nơi
-        if (getIntent().hasExtra(Constants.EXTRA_CHECK_IN)) {
+        if (tripOnly) {
             edQuery.setVisibility(View.GONE);
             boxRecent.setVisibility(View.GONE);
             gridRegion.setVisibility(View.GONE);
@@ -167,6 +178,7 @@ public class SearchActivity extends AppCompatActivity {
         result.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
         result.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
         result.putExtra(Constants.EXTRA_GUESTS, adults + children);
+        result.putExtra(Constants.EXTRA_CHILDREN, children);
         setResult(RESULT_OK, result);
         finish();
     }
@@ -261,6 +273,9 @@ public class SearchActivity extends AppCompatActivity {
 
     private void pickDate(final boolean isCheckIn) {
         Calendar c = Calendar.getInstance();
+        String current = isCheckIn ? checkIn : checkOut;   // mở lịch ở đúng ngày đang chọn
+        c.set(Integer.parseInt(current.substring(0, 4)), Integer.parseInt(current.substring(5, 7)) - 1,
+                Integer.parseInt(current.substring(8, 10)));
         DatePickerDialog dialog = new DatePickerDialog(this, (view, year, month, day) -> {
             // month bắt đầu từ 0 nên phải +1
             String picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day);

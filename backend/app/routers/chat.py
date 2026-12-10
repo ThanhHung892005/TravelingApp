@@ -4,12 +4,12 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import chatbot
 from .. import models as m
 from ..db import get_db
 from ..deps import current_user, fail, fmt_dt
 
 router = APIRouter(prefix="/chat", tags=["chat"])
-
 
 def _thread_ok(db: Session, u: m.User, thread_id: int) -> bool:
     """Luồng 0 là hỗ trợ chung; còn lại phải là đơn của chính người dùng."""
@@ -31,7 +31,7 @@ def threads(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
         if msg.thread_id != 0 and name is None:
             continue
         general = general or msg.thread_id == 0
-        out.append({"bookingId": msg.thread_id, "stayName": name or "", "preview": msg.body[:90],
+        out.append({"bookingId": msg.thread_id, "stayName": name or "", "preview": msg.body[:90], "fromSupport": msg.from_support,
                     "time": fmt_dt(msg.created_at)})
     return {"threads": out, "hasGeneral": general}
 
@@ -46,7 +46,8 @@ def messages(thread_id: int, before: int = 0, size: int = 21, u: m.User = Depend
     if before > 0:
         q = q.where(m.ChatMessage.id < before)
     rows = db.scalars(q.order_by(m.ChatMessage.id.desc()).limit(max(1, min(size, 100)))).all()
-    return [{"id": r.id, "text": r.body, "time": fmt_dt(r.created_at)} for r in rows]
+    return [{"id": r.id, "text": r.body, "time": fmt_dt(r.created_at), "fromSupport": r.from_support}
+            for r in rows]
 
 
 class MessageIn(BaseModel):
@@ -66,5 +67,8 @@ def send(thread_id: int, body: MessageIn, u: m.User = Depends(current_user), db:
                                                        m.ChatMessage.message_id == body.messageId))
     if exists_ is None:                      # gửi lại cùng messageId thì coi như đã lưu
         db.add(m.ChatMessage(user_id=u.id, thread_id=thread_id, message_id=body.messageId, body=text))
+        db.flush()                           # tin của khách phải có id trước câu trả lời
+        db.add(m.ChatMessage(user_id=u.id, thread_id=thread_id, message_id=("r:" + body.messageId)[:60],
+                             body=chatbot.reply(text), from_support=True))
         db.commit()
     return {"ok": True}

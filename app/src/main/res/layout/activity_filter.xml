@@ -6,6 +6,43 @@
     android:orientation="vertical"
     android:padding="20dp">
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/filter_title"
+            android:textColor="@color/tv_text"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnClose"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_back"
+            android:contentDescription="@string/cd_close"
+            android:elevation="3dp"
+            android:src="@drawable/ic_close"
+            android:stateListAnimator="@animator/press" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginVertical="12dp"
+        android:layout_weight="1">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -30,7 +67,22 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:text="@string/type_of_place"
+        android:text="@string/label_category"
+        android:textColor="@color/tv_text"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <Spinner
+        android:id="@+id/spFilterCategory"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="4dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/rent_type"
         android:textColor="@color/tv_text"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -60,36 +112,36 @@
         android:textSize="22sp"
         android:textStyle="bold" />
 
-    <!-- 6 tiện nghi xếp 2 hàng x 3 cột -->
+    <!-- 6 tiện nghi xếp 3 hàng x 2 cột để chữ dài không bị cắt -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
         android:orientation="horizontal">
         <CheckBox android:id="@+id/cbWifi" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/wifi" />
         <CheckBox android:id="@+id/cbKitchen" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kitchen" />
-        <CheckBox android:id="@+id/cbPool" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/pool" />
     </LinearLayout>
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
+        <CheckBox android:id="@+id/cbPool" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/pool" />
         <CheckBox android:id="@+id/cbGym" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/gym" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
         <CheckBox android:id="@+id/cbOutdoor" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/outdoor" />
         <CheckBox android:id="@+id/cbGarden" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/garden" />
     </LinearLayout>
-
-    <!-- Đẩy 2 nút xuống đáy màn hình -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+    </LinearLayout>
+    </ScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"

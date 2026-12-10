@@ -35,7 +35,7 @@ public final class CheckoutQuote implements Serializable {
         policyZone = terms.zone.getId();
         devicePolicyZone = terms.deviceZone;
         roomTotal = (double) nightlyRate * nights;
-        fee = Constants.EXTRA_FEES;
+        fee = PricingUtil.fee(roomTotal);
         total = PricingUtil.total(nightlyRate, nights);
     }
 

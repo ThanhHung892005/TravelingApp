@@ -8,7 +8,9 @@ import java.util.Locale;
 public enum DemoCard {
     VISA("visa-demo", "4242", YearMonth.of(2029, 8), false),
     DECLINED("declined-demo", "0002", YearMonth.of(2029, 8), true),
-    EXPIRED("expired-demo", "1111", YearMonth.of(2024, 8), false);
+    EXPIRED("expired-demo", "1111", YearMonth.of(2024, 8), false),
+    // Chuyển khoản QR mô phỏng: không phải thẻ, không có hạn dùng
+    QR("qr-demo", "", YearMonth.of(9999, 12), false);
 
     public final String id;
     public final String last4;
@@ -40,6 +42,6 @@ public enum DemoCard {
     }
 
     public String label() {
-        return "Visa •••• " + last4 + " (demo)";
+        return this == QR ? "Chuyển khoản QR (demo)" : "Visa •••• " + last4 + " (demo)";
     }
 }

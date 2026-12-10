@@ -1,7 +1,7 @@
 """8 bảng, giống SQLite bản 9 nhưng dùng kiểu của PostgreSQL (DATE, TIMESTAMP, NUMERIC, CHECK)."""
 from datetime import date, datetime
 
-from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
+from sqlalchemy import (func, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
                         Numeric, String, Text, UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,8 +23,16 @@ class User(Base):
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     contact_email: Mapped[str] = mapped_column(String(120), default="")     # email liên hệ (tuỳ chọn)
     avatar: Mapped[str] = mapped_column(Text, default="")                   # ảnh đại diện dạng base64
-    demo_mobile: Mapped[str | None] = mapped_column(String(16), unique=True)  # số điện thoại demo
+    needs_profile: Mapped[bool] = mapped_column(Boolean, default=False)     # mới đăng ký, chưa điền đủ hồ sơ
     __table_args__ = (CheckConstraint("role IN ('GUEST','HOST','ADMIN')", name="ck_user_role"),)
+
+
+class ListingImage(Base):
+    """Ảnh chủ nhà tải lên; chỗ ở tham chiếu bằng tên "img:<id>"."""
+    __tablename__ = "listing_images"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    data: Mapped[str] = mapped_column(Text)                                 # JPEG dạng base64
 
 
 class Listing(Base):
@@ -42,10 +50,14 @@ class Listing(Base):
     guests_max: Mapped[int] = mapped_column(Integer, default=2)
     image: Mapped[str] = mapped_column(String(40), default="room1")
     description: Mapped[str] = mapped_column(Text, default="")
-    amenities: Mapped[str] = mapped_column(String(200), default="")
+    amenities: Mapped[str] = mapped_column(String(500), default="")
     rating: Mapped[float] = mapped_column(Numeric(2, 1), default=0)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
-    gallery_images: Mapped[str] = mapped_column(String(200), default="")
+    max_adults: Mapped[int | None] = mapped_column(Integer)                 # trống = bằng guests_max
+    max_children: Mapped[int] = mapped_column(Integer, default=0)
+    gallery_images: Mapped[str] = mapped_column(Text, default="")   # tên ảnh, đúng thứ tự thêm
+    address: Mapped[str] = mapped_column(String(200), default="")
+    coordinates: Mapped[str] = mapped_column(String(40), default="")   # "vĩ độ,kinh độ", có thể trống
     policy_version: Mapped[str] = mapped_column(String(30), default="local-demo-v1")
     policy_zone: Mapped[str | None] = mapped_column(String(40))             # múi giờ chỗ ở; trống = múi giờ thiết bị
     __table_args__ = (CheckConstraint("price > 0", name="ck_listing_price"),)
@@ -81,10 +93,21 @@ class Booking(Base):
     )
 
 
+class Hold(Base):
+    """Giữ chỗ trong lúc thanh toán. Mỗi người chỉ giữ một chỗ một lúc."""
+    __tablename__ = "holds"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    check_in: Mapped[date] = mapped_column(Date)
+    check_out: Mapped[date] = mapped_column(Date)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Favorite(Base):
     __tablename__ = "favorites"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())   # để xếp mới lưu lên đầu
 
 
 class Review(Base):
@@ -119,8 +142,23 @@ class ChatMessage(Base):
     thread_id: Mapped[int] = mapped_column(Integer)
     message_id: Mapped[str] = mapped_column(String(60))
     body: Mapped[str] = mapped_column(Text)
+    from_support: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     __table_args__ = (UniqueConstraint("user_id", "thread_id", "message_id", name="uq_chat_message"),)
+
+
+class HostMessage(Base):
+    """Tin nhắn giữa khách và chủ nhà về một chỗ ở."""
+    __tablename__ = "host_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    guest_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    message_id: Mapped[str] = mapped_column(String(60))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)            # người nhận đọc lúc nào
+    __table_args__ = (UniqueConstraint("sender_id", "message_id", name="uq_host_message"),)
 
 
 class HostRequest(Base):

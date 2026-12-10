@@ -64,8 +64,7 @@
         android:id="@+id/btnLogout"
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:background="@drawable/btn_outline"
         android:text="@string/log_out"
-        android:textColor="@color/tv_text"
-        app:backgroundTint="@null" />
+        android:textColor="@android:color/white"
+        app:backgroundTint="@color/tv_danger" />
 </LinearLayout>

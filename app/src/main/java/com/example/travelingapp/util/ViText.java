@@ -85,6 +85,8 @@ public class ViText {
         if ("Beach".equals(c)) return "Biển";
         if ("Mountain".equals(c)) return "Núi";
         if ("Camping".equals(c)) return "Cắm trại";
+        if ("City".equals(c)) return "Thành phố";
+        if ("Rural".equals(c)) return "Nông thôn";
         return c;
     }
 

@@ -26,10 +26,10 @@ def _date(s: str, what="ngày") -> date:
 @router.get("/listings")
 def listings(category: str = "", location: str = "", maxPrice: int = 0, type: str = "",
              amenities: str = "", guests: int = 0, checkIn: str = "", checkOut: str = "",
-             sort: str = "rating_desc", q: str = "", db: Session = Depends(get_db)):
+             sort: str = "rating_desc", q: str = "", children: int = 0, db: Session = Depends(get_db)):
     ci = _date(checkIn) if checkIn else None
     co = _date(checkOut) if checkOut else None
-    rows = services.search_listings(db, category, location, maxPrice, type, amenities, guests, ci, co, sort, q)
+    rows = services.search_listings(db, category, location, maxPrice, type, amenities, guests, ci, co, sort, q, children)
     return [listing_json(l) for l in rows]
 
 
@@ -40,6 +40,8 @@ def listing_detail(listing_id: int, db: Session = Depends(get_db)):
         fail(404, "Không tìm thấy chỗ ở")
     data = listing_json(l)
     data["bookable"] = services.is_bookable(db, l)
+    host = db.get(m.User, l.host_id) if l.host_id else None
+    data["hostName"] = host.name if host else ""
     return data
 
 
@@ -61,7 +63,8 @@ def availability(listing_id: int, checkIn: str, checkOut: str, db: Session = Dep
 @router.get("/favorites")
 def favorites(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
     q = (select(m.Listing).join(m.Favorite, m.Favorite.listing_id == m.Listing.id)
-         .where(m.Favorite.user_id == u.id, m.Listing.hidden.is_(False), services.host_active()))
+         .where(m.Favorite.user_id == u.id, m.Listing.hidden.is_(False), services.host_active())
+         .order_by(m.Favorite.created_at.desc(), m.Listing.id.desc()))
     return [listing_json(l) for l in db.scalars(q)]
 
 
@@ -88,21 +91,39 @@ class BookingIn(BaseModel):
     listingId: int
     checkIn: str
     checkOut: str
-    guests: int
-    paymentMethod: str | None = None     # id thẻ demo; bỏ trống = không ghi phương thức
+    guests: int                          # tổng khách, gồm cả trẻ em
+    children: int = 0
+    paymentMethod: str                   # id thẻ demo (bắt buộc)
     requestKey: str | None = None        # chống bấm đặt hai lần
-    expectedTotal: float | None = None   # giá app đã hiện; lệch với server -> 409
-    policyVersion: str | None = None
-    policyReviewed: bool = True
+    expectedTotal: float                 # giá app đã hiện; lệch với server -> 409
+    policyVersion: str
+    policyReviewed: bool = False
 
 
 @router.post("/bookings")
 def create_booking(body: BookingIn, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
     b = services.create_booking(db, u, body.listingId, _date(body.checkIn), _date(body.checkOut), body.guests,
-                                body.paymentMethod, body.requestKey, body.expectedTotal, body.policyVersion,
-                                body.policyReviewed)
+                                body.paymentMethod, body.expectedTotal, body.policyVersion,
+                                body.policyReviewed, body.requestKey, body.children)
     l = db.get(m.Listing, b.listing_id)
     return booking_json(b, l.name, image=l.image)
+
+
+class HoldIn(BaseModel):
+    listingId: int
+    checkIn: str
+    checkOut: str
+
+
+@router.post("/holds")
+def create_hold(body: HoldIn, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"seconds": services.hold_dates(db, u, body.listingId, _date(body.checkIn), _date(body.checkOut))}
+
+
+@router.delete("/holds")
+def delete_hold(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    services.release_hold(db, u)
+    return {"ok": True}
 
 
 @router.get("/bookings/me")
@@ -205,3 +226,11 @@ def mark_read(body: ReadIn, u: m.User = Depends(current_user), db: Session = Dep
     db.execute(q.values(read_at=m.now()))
     db.commit()
     return {"ok": True}
+
+
+@router.get("/images/{image_id}")
+def listing_image(image_id: int, db: Session = Depends(get_db)):
+    img = db.get(m.ListingImage, image_id)
+    if img is None:
+        fail(404, "Không có ảnh")
+    return {"data": img.data}

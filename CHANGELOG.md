@@ -1,0 +1,131 @@
+# Nhật ký thay đổi
+
+Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
+
+## 10/12/2026 (chưa commit)
+
+### Sửa tab Yêu thích
+- Chưa lưu gì thì có lời hướng dẫn và nút "Khám phá chỗ ở".
+- Bỏ tim thì thẻ biến mất ngay, có nút "Hoàn tác"; chỗ mới lưu đứng đầu; hiện số chỗ đã lưu.
+- Trang chi tiết có nút tim.
+- Mở chỗ ở từ đây theo đúng ngày, số khách đang chọn ở trang chủ; nền và lề giống trang chủ.
+
+### Chỗ ở mới đăng hiện "Mới"
+- Chỗ chưa ai chấm điểm hiện "Mới" thay cho "★ 0.0".
+
+### Đổi tiêu đề ở màn tìm kiếm
+- "Khi nào" → "Bạn đi ngày nào?", "Bao nhiêu khách?" → "Ai đi cùng bạn?".
+
+### Sửa trang tìm kiếm và bộ lọc
+- Tìm chữ không dấu ra tên có dấu và ngược lại; gõ "Việt Nam", "Mỹ", "dalat" đều tìm được.
+- Mở lại màn tìm kiếm giữ điều kiện cũ; lịch mở đúng ngày đang chọn.
+- Thanh tìm kiếm hiện ngày và số khách; nút lọc có số bộ lọc đang bật; thêm nút "Xoá lọc".
+- Màn bộ lọc có tiêu đề, nút đóng; "Loại chỗ ở" đổi thành "Hình thức thuê"; tiện nghi xếp 2 cột.
+- Phần đầu trang chủ cuộn cùng danh sách.
+
+### Báo trùng ngày ngay khi vào thanh toán
+- Có đơn khác trùng ngày (hoặc chỗ đã kín) thì màn thanh toán báo ngay và khoá nút, không đợi đến lúc trả tiền.
+
+### Chuyển khoản QR (demo)
+- Thêm lựa chọn **Chuyển khoản QR (demo)** cạnh thẻ mẫu: hiện mã QR, số tiền, nội dung và đồng hồ giữ chỗ; bấm "Tôi đã chuyển khoản" mới tạo đơn.
+- Mã QR (`qr_demo.png`) chỉ chứa chữ, không có số tài khoản.
+
+### Thanh toán
+- Server bắt buộc có thẻ, đúng giá và đã xem chính sách mới tạo đơn.
+- Mất mạng lúc xác nhận: app giữ mã chống đặt trùng; server chỉ trả đơn cũ khi đúng cùng một lần đặt.
+- Giữ chỗ 10 phút thật ở server (bảng `holds`), rời màn thanh toán thì trả chỗ.
+- Phí dịch vụ đổi từ 10 USD cố định sang 10% tiền phòng (đơn cũ giữ nguyên).
+- Thông báo hoàn tiền theo loại tiền đang chọn; đơn cũ ghi "Không lưu phương thức"; "Expires" thành "Hạn dùng".
+
+### Trang chi tiết chỗ ở
+- Chính sách huỷ đổi theo ngày đang chọn, chỉ nêu các mốc hoàn tiền còn hiệu lực.
+- Báo ngay ngày đã kín, chỗ của chính mình, chỗ đã ẩn hoặc quá số khách; nút đặt bị mờ.
+- Chỗ chưa có đánh giá ghi "Chưa có đánh giá" thay cho "★ 0.0".
+- Sắp xếp lại: chủ nhà, mô tả, tiện nghi, đánh giá, chính sách; bỏ nút trùng. Thanh dưới có giá, tổng tiền và ngày.
+
+### Ảnh phần giới thiệu
+- Ba trang giới thiệu dùng ảnh mới `pic1`, `pic2`, `pic3` (theo thứ tự), không còn dùng chung ảnh chỗ ở.
+
+### Sửa chữ phía chủ nhà (thấy khi thử bằng tài khoản John)
+- Hộp thư của chủ nhà: ô đổi thành **Khách của tôi**, nút đổi thành **Nhắn khách từ đơn đặt**.
+- Chat do chủ nhà mở không còn ghi "khách hỏi"; màn đơn đổi tiêu đề thành **Đơn khách đặt**.
+- Màn Thông báo: "unread" đổi sang tiếng Việt.
+
+### Tin nhắn chia 2 ô, nhắn tin với chủ nhà
+- Tab Hộp thư có 2 ô: **Trợ lý AI** (chatbot của app) và **Chủ nhà**.
+- Chatbot để sẵn chỗ phát triển: thay hàm `reply()` trong `backend/app/chatbot.py`.
+- **Nhắn tin thật giữa khách và chủ nhà** (bảng `host_messages`, API `/messages`): có số tin chưa đọc, màn đang mở tự nhận tin mới sau tối đa 5 giây.
+- Lối vào: nút "Nhắn chủ nhà" ở trang chỗ ở và chi tiết đơn; chủ nhà chạm vào một đơn trong "Đơn đặt" để nhắn khách.
+- Chủ nhà được **thông báo khi có đánh giá mới**; nút trong chat chỉ ghi "đánh giá" khi khách còn được đánh giá.
+- Chỉ khách và chủ nhà của cuộc trò chuyện đọc được; chủ nhà không tự nhắn cho người chưa hỏi, chưa đặt.
+
+### Hộp thư và trò chuyện
+- Danh sách mới: hỗ trợ chung ghim trên cùng, cuộc trò chuyện theo đơn xếp mới nhất trước, mỗi dòng có icon, tin cuối, ngày, nhãn "Mới".
+- Thêm nút **Hỏi về một đơn đặt chỗ** để mở trò chuyện riêng cho từng đơn.
+- Tìm kiếm được cả nội dung, gõ không dấu cũng ra; không gọi lại server mỗi lần gõ.
+- Chat dạng bong bóng hai bên, có câu hỏi gợi ý; gửi xong không phải tải lại cả màn.
+- Hỗ trợ **trả lời tự động** theo từ khoá (huỷ, thanh toán, nhận phòng). Server thêm cột `chat_messages.from_support`.
+
+### Thiết kế lại tab Hồ sơ
+- Thẻ đầu trang: ảnh đại diện tròn ở giữa, tên, email, nhãn Khách/Chủ nhà, nút Sửa hồ sơ.
+- Các mục đổi từ nút to thành danh sách có icon và mũi tên, gom nhóm; số thông báo chưa đọc hiện trong chấm đỏ.
+
+### Nút Đăng xuất
+- Đổi sang **màu đỏ** ở tab Hồ sơ, màn Admin và nút xác nhận trong hộp thoại đăng xuất.
+
+### Cài đặt → Tuỳ chọn
+- Đổi thẻ "Notifications" thành **Thông báo**.
+- Sửa: hai công tắc "Báo đặt chỗ trên máy này" và "Ưu đãi qua email" không hiện trên màn hình.
+- **Tiền tệ hiển thị** chọn được USD hoặc VND (tỷ giá demo 1 USD = 25.000 ₫), áp dụng cho giá ở các màn trong app. Thanh toán demo và giá chủ nhà nhập vẫn là USD.
+- Mục Ngôn ngữ ghi rõ app hiện chỉ có tiếng Việt.
+- Sửa lời giải thích ở "Quyền riêng tư" (dữ liệu lưu trên máy chủ) và "Ưu đãi qua email" (bản demo chưa gửi email).
+
+### Đăng chỗ ở mới / sửa chỗ ở
+- Tách "số khách tối đa" thành **số người lớn** và **số trẻ em**. Khi đặt phòng, trẻ em được dùng suất người lớn còn trống; người lớn không được dùng suất trẻ em.
+- Thêm ô **Tiện nghi khác** để tự nhập, nhiều mục cách nhau bằng dấu phẩy.
+- Thêm **ảnh chính** (ảnh đại diện, bắt buộc) và **ảnh mô tả phụ**.
+- Ảnh phụ **không giới hạn số lượng**, hiện đúng thứ tự thêm, mỗi ảnh có số thứ tự; chạm vào ảnh để bỏ.
+- Sửa: ảnh chụp dọc có thể bị xoay ngang khi tải lên; chọn nhiều ảnh lớn có thể làm hết bộ nhớ.
+
+Lưu ý: nếu chọn nhiều ảnh trong một lần, thứ tự do trình chọn ảnh của điện thoại quyết định.
+
+### Tab Hồ sơ
+- Chủ nhà có thẻ **Chỗ ở của tôi** nền xanh đậm ngay dưới thông tin cá nhân, ghi số chỗ ở đang có.
+- Việt hoá nút "Notifications" và "Retry".
+
+### Địa chỉ và bản đồ
+- Form đăng chỗ ở thêm **địa chỉ** (bắt buộc) và **toạ độ** (không bắt buộc, dán từ Google Maps).
+- Màn "Vị trí" hiện địa chỉ và có nút **Mở Google Maps**: có toạ độ thì ghim đúng điểm, không thì tìm theo địa chỉ.
+- Chỗ ở cũ chưa có địa chỉ thì tìm theo khu vực; khi sửa phải bổ sung địa chỉ mới lưu được.
+- Địa chỉ hiện cho mọi khách, kể cả khi chưa đặt.
+
+### Giao diện nút
+- Nút quay lại / đóng đổi từ chữ "<" sang nút tròn trắng có biểu tượng, ở mọi màn.
+- Nhãn "1 photo" đổi thành nhãn bo tròn có biểu tượng ảnh, ghi "1 ảnh"; màn thư viện ảnh cũng đã Việt hoá.
+- Các nút chính, nút viền và nút phụ bo góc mềm hơn, có hiệu ứng khi chạm.
+- Ba tab ở màn Đặt chỗ gộp thành một thanh chọn, chỉ tab đang chọn được tô màu.
+
+### Loại hình chỗ ở
+- Thêm **Thành phố** và **Nông thôn** ở trang chủ, bộ lọc và form đăng chỗ ở.
+- Thêm 6 chỗ ở mẫu cho hai loại này (tổng 31).
+
+### Đăng nhập, đăng ký, hồ sơ
+- Chỉ còn **một màn đăng nhập** (Gmail và Google); bỏ đăng nhập bằng số điện thoại.
+- Số điện thoại chỉ là thông tin liên hệ trong hồ sơ.
+- Đăng ký xong phải **hoàn tất hồ sơ** (họ tên, Gmail, số điện thoại) mới dùng được app.
+- Sửa lỗi đăng nhập Google không được (server không xác minh được chứng chỉ).
+
+### Bảo mật
+- Server luôn xác minh token Google.
+- Mã OTP gồm 6 số, không gửi về app (đọc ở log server); xin lại sau 60 giây, tối đa 5 lần mỗi giờ.
+- Khoá đăng nhập (JWT) tự sinh và không đưa lên git.
+
+### Chạy trên điện thoại thật
+- App gọi server qua `127.0.0.1:8000`; cắm USB rồi chạy `adb reverse tcp:8000 tcp:8000` (nếu server chạy cổng khác thì đổi số thứ hai).
+
+## Chưa kiểm tra hoặc còn tồn tại
+- Chưa thử trên điện thoại: bấm Lưu chỗ ở có ảnh, xem ảnh đã tải lên, giới hạn người lớn khi đặt phòng.
+- Chưa thử trên điện thoại: quên mật khẩu với OTP mới.
+- Mật khẩu tài khoản admin mẫu đang công khai trên GitHub.
+- Chưa giới hạn số lần thử mật khẩu.
+- Chữ "Không gian ngoài trời" ở bộ lọc bị cắt nhẹ.

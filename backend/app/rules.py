@@ -6,7 +6,8 @@ from datetime import date, timedelta
 MAX_NIGHTS = 30          # một đơn tối đa 30 đêm
 MAX_DAYS_AHEAD = 365     # chỉ nhận ngày trong vòng 1 năm tới
 MAX_BLOCK_DAYS = 90      # một lần chặn lịch tối đa 90 ngày
-EXTRA_FEES = 10          # phí phụ cố định
+FEE_PERCENT = 10         # phí dịch vụ: % tiền phòng
+HOLD_MINUTES = 10        # giữ chỗ lúc đang thanh toán
 GMAIL = re.compile(r"[a-z0-9._+-]{3,64}@gmail\.com")
 
 
@@ -31,7 +32,12 @@ def is_valid_password(pw: str | None) -> bool:
 
 
 def total(price_per_night: int, nights: int) -> float:
-    return float(price_per_night) * nights + EXTRA_FEES
+    room = price_per_night * nights
+    return room + fee(room)
+
+
+def fee(room: float) -> float:
+    return round(room * FEE_PERCENT) / 100
 
 
 def refund(total_amount: float, days_before: int) -> float:
@@ -74,6 +80,29 @@ def is_valid_phone(p: str | None) -> bool:
 def strip_accents(s: str) -> str:
     s = s.replace("đ", "d").replace("Đ", "D")
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
+# Tên tiếng Việt của vùng/nước trong cột location, để gõ "Việt Nam", "Mỹ"... vẫn tìm ra
+PLACE_VI = [("South Africa", "Nam Phi"), ("Vietnam", "Việt Nam"), ("Thailand", "Thái Lan"), ("France", "Pháp"),
+            ("Switzerland", "Thụy Sĩ"), ("Austria", "Áo"), ("Morocco", "Ma-rốc"), ("Asia", "Châu Á"),
+            ("Europe", "Châu Âu"), ("Africa", "Châu Phi"), ("USA", "Mỹ")]
+
+
+def _words(s: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", strip_accents(s).lower())
+
+
+def text_matches(query: str, name: str, location: str) -> bool:
+    """So không dấu, không phân biệt hoa thường/khoảng trắng, khớp từ đầu một từ."""
+    needle = "".join(_words(query))
+    translated = location
+    for en, vi in PLACE_VI:
+        translated = translated.replace(en, vi)
+    for text in (name, location, translated):
+        words = _words(text)
+        if needle and any("".join(words[i:]).startswith(needle) for i in range(len(words))):
+            return True
+    return False
 
 
 def add_days(n: int) -> date:
@@ -121,10 +150,13 @@ def can_cancel(status: str, check_in: date, zone: str | None) -> bool:
 # Thẻ demo: id -> (4 số cuối, hạn dùng, bị từ chối?)
 DEMO_CARDS = {"visa-demo": ("4242", (2029, 8), False),
               "declined-demo": ("0002", (2029, 8), True),
-              "expired-demo": ("1111", (2024, 8), False)}
+              "expired-demo": ("1111", (2024, 8), False),
+              "qr-demo": ("", (9999, 12), False)}   # chuyển khoản QR mô phỏng
 
 
 def card_label(card_id: str) -> str:
+    if card_id == "qr-demo":
+        return "Chuyển khoản QR (demo)"
     return f"Visa •••• {DEMO_CARDS[card_id][0]} (demo)"
 
 

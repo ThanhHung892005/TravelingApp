@@ -16,4 +16,5 @@
     <color name="tv_glass_line">#D6D9DD</color>
     <color name="tv_soft">#F7F9FA</color>
     <color name="tv_page">#F2F5F6</color>
+    <color name="tv_danger">#D32F2F</color>
 </resources>

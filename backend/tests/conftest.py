@@ -1,11 +1,16 @@
 import os
 
 os.environ["DATABASE_URL"] = "postgresql+psycopg2://travel@localhost:5433/traveling_test"
+os.environ["OTP_DEV_ECHO"] = "true"        # test cần đọc mã OTP
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from datetime import date
+
+from app import models as m
+from app import rules
 from app.db import Base, SessionLocal, engine
 from app.main import app, init_db
 
@@ -21,6 +26,15 @@ def fresh_db():
 @pytest.fixture()
 def client():
     return TestClient(app)
+
+
+def paid(body, **extra):
+    """Điền phần thanh toán bắt buộc vào yêu cầu đặt phòng."""
+    with SessionLocal() as db:
+        l = db.get(m.Listing, body["listingId"])
+        n = (date.fromisoformat(body["checkOut"]) - date.fromisoformat(body["checkIn"])).days
+        return {"paymentMethod": "visa-demo", "expectedTotal": rules.total(l.price, max(n, 0)) if l else 0,
+                "policyVersion": l.policy_version if l else "", "policyReviewed": True, **body, **extra}
 
 
 def login(client, email, password="1234"):

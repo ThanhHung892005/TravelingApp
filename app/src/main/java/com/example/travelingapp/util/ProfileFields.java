@@ -24,8 +24,9 @@ public final class ProfileFields {
         return (first + last).toUpperCase(Locale.ROOT);
     }
 
-    public static String maskedMobile(String value) {
-        if (value == null || !value.matches("\\+[1-9][0-9]{7,14}")) return "";
-        return "••• ••• " + value.substring(value.length() - 4);
+    // Số điện thoại liên hệ: để trống được, nếu nhập thì 10 chữ số bắt đầu bằng 0 (giống server)
+    public static boolean validPhone(String value) {
+        String phone = normalize(value);
+        return phone.isEmpty() || phone.matches("0[0-9]{9}");
     }
 }

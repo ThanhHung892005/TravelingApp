@@ -30,16 +30,16 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <Button
-                android:id="@+id/btnClose"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:background="@android:color/transparent"
-                android:text="@string/text"
-                android:textColor="@color/tv_text"
-                android:textSize="20sp"
-                app:backgroundTint="@null" />
+            <ImageButton
+        android:id="@+id/btnClose"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="end"
+        android:background="@drawable/bg_back"
+        android:elevation="3dp"
+        android:stateListAnimator="@animator/press"
+        android:contentDescription="@string/cd_close"
+        android:src="@drawable/ic_close" />
 
             <TextView
                 android:id="@+id/tvTitle"

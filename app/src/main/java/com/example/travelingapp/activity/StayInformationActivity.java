@@ -1,7 +1,10 @@
 package com.example.travelingapp.activity;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
+import android.widget.Toast;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -15,6 +18,7 @@ import com.example.travelingapp.util.CancellationPolicy;
 import com.example.travelingapp.util.CheckoutQuote;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.util.ViText;
 import com.example.travelingapp.view.SpecScreen;
 
 public class StayInformationActivity extends AppCompatActivity {
@@ -79,11 +83,30 @@ public class StayInformationActivity extends AppCompatActivity {
                 screen.heading("Không có chỗ ở");
             } else if (location) {
                 screen.heading(stay.name);
-                screen.card("Khu vực", stay.location);
-                screen.paragraph("Chưa có vị trí chính xác của chỗ ở này.");
+                if (!stay.address.isEmpty()) screen.card("Địa chỉ", stay.address);
+                screen.card("Khu vực", ViText.location(stay.location));
+                if (stay.coordinates.isEmpty()) {
+                    screen.paragraph(stay.address.isEmpty()
+                            ? "Chủ nhà chưa nhập địa chỉ, bản đồ chỉ tìm theo khu vực."
+                            : "Chủ nhà chưa ghim toạ độ, bản đồ sẽ tìm theo địa chỉ.");
+                }
+                screen.action("Mở Google Maps", () -> openMap(stay), true);
             } else {
                 showStayPolicy(screen, stay);
             }
+        }
+    }
+
+    // Mở ứng dụng bản đồ bằng Intent: có toạ độ thì ghim đúng điểm, không thì tìm theo địa chỉ
+    private void openMap(Listing stay) {
+        String query = !stay.coordinates.isEmpty()
+                ? stay.coordinates + "(" + Uri.encode(stay.name) + ")"
+                : Uri.encode(stay.address.isEmpty() ? stay.location : stay.address + ", " + stay.location);
+        String center = stay.coordinates.isEmpty() ? "0,0" : stay.coordinates;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + center + "?q=" + query)));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Máy chưa có ứng dụng bản đồ", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -104,8 +127,9 @@ public class StayInformationActivity extends AppCompatActivity {
         }
         screen.card("Nội quy", terms.hours() + "\nSố khách tối đa · " + stay.guestsMax + " khách");
         String checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
-        showTimeline(screen, terms, checkIn, 0);
-        screen.action("Done", () -> {
+        screen.card("Huỷ đơn", terms.summary(checkIn, java.time.Instant.now()));
+        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, 0)), false));
+        screen.action("Xong", () -> {
             if (quote != null) setResult(RESULT_OK, new Intent().putExtra(CheckoutQuote.EXTRA, quote));
             finish();
         }, true);
@@ -121,11 +145,11 @@ public class StayInformationActivity extends AppCompatActivity {
         screen.paragraph(booking.listingName);
         screen.card("Kỳ nghỉ của bạn", BookingDetailsActivity.dates(booking) + "\n" + terms.hours());
         showTimeline(screen, terms, booking.checkIn, booking.id);
-        screen.action("Done", this::finish, true);
+        screen.action("Xong", this::finish, true);
     }
 
     private void showTimeline(SpecScreen screen, CancellationPolicy.Terms terms, String checkIn, int bookingId) {
-        screen.card("Cancellation", terms.timeline(checkIn));
+        screen.card("Huỷ đơn", terms.timeline(checkIn));
         screen.paragraph(terms.deviceZone ? "Điều khoản demo · múi giờ thiết bị (" + terms.zone.getId() + ")"
                 : "Điều khoản demo · múi giờ chỗ ở (" + terms.zone.getId() + ")");
         screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, bookingId)), false));

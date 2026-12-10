@@ -1,14 +1,12 @@
 """Đăng ký / đăng nhập Gmail + OTP, quên mật khẩu, Google, hồ sơ."""
-import json
 import re
-import random
-import urllib.parse
-import urllib.request
+import secrets
 from datetime import timedelta
 
+import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models as m
@@ -19,7 +17,6 @@ from ..deps import current_user, fail, user_json
 from ..security import hash_otp, hash_password, make_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-DEMO_MOBILE = "+12025550101"
 
 
 class OtpIn(BaseModel):
@@ -47,8 +44,6 @@ class ResetIn(BaseModel):
 
 class GoogleIn(BaseModel):
     idToken: str = ""
-    email: str = ""         # chỉ dùng khi dev (không đặt GOOGLE_CLIENT_ID)
-    name: str = ""
 
 
 def _find(db: Session, email: str) -> m.User | None:
@@ -86,7 +81,17 @@ def send_otp(body: OtpIn, db: Session = Depends(get_db)):
         fail(404, "Email này chưa đăng ký")
     if body.purpose not in ("REGISTER", "RESET"):
         fail(400, "purpose không hợp lệ")
-    code = str(random.SystemRandom().randint(1000, 9999))
+    # chặn xin mã liên tục để dò OTP
+    recent = (m.OtpCode.email == email, m.OtpCode.purpose == body.purpose)
+    ttl = timedelta(minutes=settings.otp_minutes)
+    last = db.scalar(select(func.max(m.OtpCode.expires_at)).where(*recent))
+    if last and m.now() < last - ttl + timedelta(seconds=settings.otp_resend_seconds):
+        fail(429, "Vui lòng chờ một phút rồi xin mã mới")
+    hour_count = db.scalar(select(func.count()).select_from(m.OtpCode).where(
+        *recent, m.OtpCode.expires_at > m.now() - timedelta(hours=1) + ttl))
+    if hour_count >= settings.otp_max_per_hour:
+        fail(429, "Bạn đã xin mã quá nhiều lần, hãy thử lại sau")
+    code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(m.OtpCode(email=email, purpose=body.purpose, code_hash=hash_otp(email, code),
                      expires_at=m.now() + timedelta(minutes=settings.otp_minutes)))
     db.commit()
@@ -102,7 +107,8 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     if _find(db, email):
         fail(409, "Email này đã có tài khoản")
     _check_otp(db, email, "REGISTER", body.otp)
-    u = m.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password))
+    u = m.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password),
+               needs_profile=True)
     db.add(u)
     db.commit()
     return _auth_response(u)
@@ -133,11 +139,12 @@ def reset(body: ResetIn, db: Session = Depends(get_db)):
 
 
 def _verify_google(id_token: str) -> tuple[str, str]:
-    url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(id_token)
-    try:
-        with urllib.request.urlopen(url, timeout=8) as r:
-            info = json.load(r)
-    except Exception:
+    try:        # httpx dùng bộ chứng chỉ certifi; urllib trên Python của macOS hay lỗi CERTIFICATE_VERIFY_FAILED
+        r = httpx.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": id_token}, timeout=8)
+        r.raise_for_status()
+        info = r.json()
+    except Exception as e:
+        print(f"[GOOGLE] không xác minh được token: {type(e).__name__}")   # không in token
         fail(401, "Không xác minh được tài khoản Google")
     if info.get("aud") != settings.google_client_id or info.get("email_verified") not in ("true", True):
         fail(401, "Token Google không hợp lệ")
@@ -146,17 +153,14 @@ def _verify_google(id_token: str) -> tuple[str, str]:
 
 @router.post("/google")
 def google(body: GoogleIn, db: Session = Depends(get_db)):
-    if settings.google_client_id:
-        email, name = _verify_google(body.idToken)
-    else:
-        email, name = body.email, body.name          # chế độ dev
+    email, name = _verify_google(body.idToken)       # chỉ tin email do Google xác nhận
     email = rules.normalize_email(email)
     if not rules.is_valid_email(email):
         fail(400, "Chỉ nhận địa chỉ @gmail.com")
     u = _find(db, email)
     if u is None:
         u = m.User(email=email, name=(name or email.split("@")[0])[:50], password_hash=hash_password(
-            "".join(random.choices("abcdef0123456789", k=16))))
+            secrets.token_hex(16)), needs_profile=True)
         db.add(u)
         db.commit()
     if u.locked:
@@ -173,10 +177,7 @@ class ProfileEditIn(BaseModel):
     contactEmail: str | None = None
     avatar: str | None = None          # base64; "" = xoá ảnh; None = giữ nguyên
     previousAvatarHash: str | None = None
-
-
-class PhoneIn(BaseModel):
-    number: str                          # E.164, chỉ nhận số mẫu của bản demo
+    phone: str | None = None           # "" = xoá; chỉ là thông tin liên hệ, không dùng để đăng nhập
 
 
 @router.get("/me")
@@ -191,7 +192,7 @@ def my_avatar(u: m.User = Depends(current_user)):
 
 @router.put("/me/profile")
 def edit_profile(body: ProfileEditIn, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Sửa tên, email liên hệ, ảnh đại diện. Trường nào None thì giữ nguyên."""
+    """Sửa tên, email liên hệ, số điện thoại, ảnh đại diện. Trường nào None thì giữ nguyên."""
     if body.name is not None:
         name = " ".join(body.name.split())
         if not 2 <= len(name) <= 80:
@@ -202,28 +203,19 @@ def edit_profile(body: ProfileEditIn, u: m.User = Depends(current_user), db: Ses
         if e and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e):
             fail(400, "Email không hợp lệ")
         u.contact_email = e
+    if body.phone is not None:
+        phone = body.phone.strip()
+        if phone and not rules.is_valid_phone(phone):
+            fail(400, "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0")
+        u.phone = phone
     if body.avatar is not None:
         if len(body.avatar) > 2_800_000:            # ~2 MB ảnh sau khi mã hoá base64
             fail(413, "Ảnh quá lớn")
         u.avatar = body.avatar
+    if u.name and u.contact_email and u.phone:     # đủ họ tên, Gmail, SĐT thì được dùng app
+        u.needs_profile = False
     db.commit()
     return user_json(u)
-
-
-@router.post("/phone")
-def phone_login(body: PhoneIn, db: Session = Depends(get_db)):
-    """Đăng nhập bằng số điện thoại (demo): chỉ số mẫu +12025550101, mã xác thực mô phỏng ở app."""
-    if body.number != DEMO_MOBILE:
-        fail(400, "Bản demo chỉ nhận số mẫu +12025550101")
-    u = db.scalar(select(m.User).where(m.User.demo_mobile == body.number))
-    if u is None:
-        u = m.User(email=f"phone{body.number[1:]}@demo.local", name="", demo_mobile=body.number,
-                   password_hash=hash_password("".join(random.choices("abcdef0123456789", k=16))))
-        db.add(u)
-        db.commit()
-    if u.locked:
-        fail(403, "Tài khoản đã bị khoá")
-    return _auth_response(u)
 
 
 @router.put("/me")

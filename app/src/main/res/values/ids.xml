@@ -4,5 +4,5 @@
     <item name="account_scroll" type="id" />
     <item name="gallery_pager" type="id" />
     <item name="settings_scroll" type="id" />
-    <item name="phone_number" type="id" />
+    <item name="tag_image" type="id" />
 </resources>

@@ -1,20 +1,36 @@
 """Cấu hình đọc từ biến môi trường (hoặc file .env)."""
+import secrets
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     # Cụm PostgreSQL dev chạy ở cổng 5433 (xem README.md)
     database_url: str = "postgresql+psycopg2://travel@localhost:5433/traveling"
-    jwt_secret: str = "dev-secret-doi-khi-trien-khai-32byte+"
+    jwt_secret: str = ""            # để trống: tự sinh khoá ngẫu nhiên, lưu ở backend/.jwt_secret
     jwt_days: int = 7
-    # true: trả mã OTP trong response để app hiện Toast (chưa có SMTP). Triển khai thật thì đặt false.
-    otp_dev_echo: bool = True
+    # true: trả mã OTP trong response (CHỈ khi test): ai gọi API cũng đổi được mật khẩu người khác.
+    otp_dev_echo: bool = False
     otp_minutes: int = 5
     otp_max_tries: int = 5
-    # Web client ID của Google; để trống thì /auth/google tin email app gửi (chỉ dùng khi dev)
-    google_client_id: str = ""
+    otp_resend_seconds: int = 60     # chờ tối thiểu giữa 2 lần xin mã
+    otp_max_per_hour: int = 5
+    # Web client ID của Google (công khai, trùng strings.xml của app); token phải cấp cho đúng ID này
+    google_client_id: str = "774056046558-k53ruo728pgahltti8gg2hnm83q2kp43.apps.googleusercontent.com"
 
     model_config = SettingsConfigDict(env_file=".env")
 
 
+def _local_secret() -> str:
+    """Khoá ký JWT riêng của máy này (không đưa lên git)."""
+    f = Path(__file__).resolve().parent.parent / ".jwt_secret"
+    if not f.exists():
+        f.touch(mode=0o600)
+        f.write_text(secrets.token_hex(32))
+    return f.read_text().strip()
+
+
 settings = Settings()
+if not settings.jwt_secret:
+    settings.jwt_secret = _local_secret()

@@ -47,6 +47,7 @@ public class HostReportActivity extends AppCompatActivity {
             // Mỗi báo cáo được server dựng sẵn; ở đây chỉ đổi thành các dòng chữ để hiện
             ArrayList<String> lines = new ArrayList<>();
             double total = -1;
+            ArrayList<Booking> bookings = new ArrayList<>();
             if (mode.equals(Constants.REPORT_REVENUE)) {
                 total = 0;
                 for (String[] row : api.getRevenueByMonth()) {
@@ -60,13 +61,14 @@ public class HostReportActivity extends AppCompatActivity {
                             r.content, r.userName + " · " + r.createdAt));
                 }
             } else {
-                for (Booking b : api.getBookingsForHost()) {
+                bookings.addAll(api.getBookingsForHost());
+                for (Booking b : bookings) {
                     lines.add(getString(R.string.host_booking_line, b.listingName, b.guestName, b.guests,
                             DateUtil.display(b.checkIn), DateUtil.display(b.checkOut),
                             PricingUtil.money(b.total), ViText.bookingStatus(b.status)));
                 }
             }
-            return new Object[]{lines, total};
+            return new Object[]{lines, total, bookings};
         }, r -> {
             @SuppressWarnings("unchecked")
             ArrayList<String> lines = (ArrayList<String>) r[0];
@@ -74,6 +76,17 @@ public class HostReportActivity extends AppCompatActivity {
             if (total >= 0 && !lines.isEmpty()) {
                 tvSummary.setText(getString(R.string.revenue_total, PricingUtil.money(total)));
                 tvSummary.setVisibility(View.VISIBLE);
+            }
+            // Đơn đặt: chạm vào một đơn để nhắn cho khách của đơn đó
+            @SuppressWarnings("unchecked")
+            ArrayList<Booking> bookings = (ArrayList<Booking>) r[2];
+            if (!bookings.isEmpty()) {
+                tvSummary.setText("Chạm vào một đơn để nhắn cho khách.");
+                tvSummary.setVisibility(View.VISIBLE);
+                lv.setOnItemClickListener((parent, view, position, id) -> {
+                    Booking b = bookings.get(position);
+                    startActivity(ChatActivity.openHost(this, b.listingId, b.guestId));
+                });
             }
             if (lines.isEmpty()) lines.add(getString(R.string.report_empty));
             lv.setAdapter(new ArrayAdapter<>(this, R.layout.item_text_card, lines));

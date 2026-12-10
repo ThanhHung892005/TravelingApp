@@ -19,8 +19,9 @@ public class ProfileFieldsTest {
     }
 
     @Test public void maskedPhoneExposesOnlyLastFourDigits() {
-        assertEquals("••• ••• 0101", ProfileFields.maskedMobile("+12025550101"));
-        assertEquals("", ProfileFields.maskedMobile("???"));
-        assertEquals("", ProfileFields.maskedMobile(null));
+        assertTrue(ProfileFields.validPhone(""));
+        assertTrue(ProfileFields.validPhone("0912345678"));
+        assertFalse(ProfileFields.validPhone("+12025550101"));
+        assertFalse(ProfileFields.validPhone("123"));
     }
 }

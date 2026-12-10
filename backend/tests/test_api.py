@@ -6,6 +6,8 @@ from app import rules
 from app.db import engine
 from tests.conftest import login
 
+from tests.conftest import paid
+
 API = "/api/v1"
 
 
@@ -15,12 +17,12 @@ def d(n):
 
 def book(client, h, listing, a, b, guests=2):
     return client.post(f"{API}/bookings", headers=h,
-                       json={"listingId": listing, "checkIn": d(a), "checkOut": d(b), "guests": guests})
+                       json=paid({"listingId": listing, "checkIn": d(a), "checkOut": d(b), "guests": guests}))
 
 
 # ---------- Quy tắc thuần ----------
 def test_rules():
-    assert rules.total(20, 3) == 70
+    assert rules.total(20, 3) == 66
     assert rules.refund(100, 3) == 100 and rules.refund(100, 2) == 50 and rules.refund(100, 0) == 0
     assert rules.is_valid_email("A.b@Gmail.com") and not rules.is_valid_email("a@yahoo.com")
     assert rules.strip_accents("Đà Lạt") == "Da Lat"
@@ -75,10 +77,12 @@ def test_reset_password(client):
 
 # ---------- Chỗ ở ----------
 def test_listings_search(client):
-    assert len(client.get(f"{API}/listings").json()) == 25
+    assert len(client.get(f"{API}/listings").json()) == 31
     assert len(client.get(f"{API}/listings", params={"category": "Beach"}).json()) == 11
     vn = client.get(f"{API}/listings", params={"location": "Vietnam"}).json()
-    assert len(vn) == 10
+    assert len(vn) == 16
+    assert len(client.get(f"{API}/listings", params={"category": "City"}).json()) == 3
+    assert len(client.get(f"{API}/listings", params={"category": "Rural"}).json()) == 3
     assert any(x["name"] == "Nhà nghỉ đồi chè" for x in client.get(f"{API}/listings", params={"q": "da lat"}).json())
     assert client.get(f"{API}/listings", params={"q": "Đà Lạt"}).json()      # có dấu vẫn khớp địa điểm
     prices = [x["price"] for x in client.get(f"{API}/listings", params={"sort": "price_asc"}).json()]
@@ -89,7 +93,7 @@ def test_listings_search(client):
 def test_listing_hidden_when_dates_taken(client, demo):
     assert book(client, demo, 2, 5, 7).status_code == 200
     ids = [x["id"] for x in client.get(f"{API}/listings", params={"checkIn": d(5), "checkOut": d(7)}).json()]
-    assert 2 not in ids and len(ids) == 24
+    assert 2 not in ids and len(ids) == 30
 
 
 # ---------- Đặt phòng ----------
@@ -97,11 +101,12 @@ def test_booking_basic_and_price_server_side(client, demo):
     r = book(client, demo, 2, 5, 8)
     assert r.status_code == 200
     b = r.json()
-    assert b["total"] == 20 * 3 + 10 and b["status"] == "PAID" and len(b["refCode"]) == 14
+    assert b["total"] == 66 and b["status"] == "PAID" and len(b["refCode"]) == 14
     # client không gửi được tổng tiền / trạng thái: trường lạ bị bỏ qua
-    r2 = client.post(f"{API}/bookings", headers=demo, json={
-        "listingId": 3, "checkIn": d(20), "checkOut": d(21), "guests": 1, "total": 0, "status": "COMPLETED"})
-    assert r2.json()["total"] == 28 + 10 and r2.json()["status"] == "PAID"
+    r2 = client.post(f"{API}/bookings", headers=demo, json=paid({
+        "listingId": 3, "checkIn": d(20), "checkOut": d(21), "guests": 1, "total": 0, "status": "COMPLETED"},
+        expectedTotal=30.8))
+    assert r2.json()["total"] == 30.8 and r2.json()["status"] == "PAID"
 
 
 def test_double_booking_rejected(client, demo, eli):
@@ -137,8 +142,8 @@ def test_cancel_refund_policy(client, demo):
     ids = {}
     for key, (a, b) in {"far": (50, 52), "mid": (2, 4), "near": (0, 2)}.items():
         ids[key] = book(client, demo, 2 + len(ids), a, b).json()["id"]
-    assert client.post(f"{API}/bookings/{ids['far']}/cancel", headers=demo).json()["refund"] == 50   # 40 + 10 phí
-    assert client.post(f"{API}/bookings/{ids['mid']}/cancel", headers=demo).json()["refund"] == 33.0
+    assert client.post(f"{API}/bookings/{ids['far']}/cancel", headers=demo).json()["refund"] == 44   # 40 + 10% phí
+    assert client.post(f"{API}/bookings/{ids['mid']}/cancel", headers=demo).json()["refund"] == 30.8
     assert client.post(f"{API}/bookings/{ids['near']}/cancel", headers=demo).json()["refund"] == 0
     assert client.post(f"{API}/bookings/{ids['far']}/cancel", headers=demo).status_code == 409   # huỷ lần 2
 
@@ -257,7 +262,7 @@ def test_host_request_validation(client, demo):
 
 LISTING = {"name": "Nhà thử nghiệm", "location": "Da Lat, Vietnam, Asia", "category": "Mountain",
            "type": "Entire place", "price": 40, "bedrooms": 1, "beds": 2, "baths": 1, "guestsMax": 4,
-           "description": "Mô tả", "amenities": "Wifi"}
+           "description": "Mô tả", "amenities": "Wifi", "address": "12 Lê Lợi, Đà Lạt"}
 
 
 def test_host_listing_crud(client, john, demo):
@@ -307,9 +312,41 @@ def test_host_reports(client, john, demo):
     bid = book(client, demo, 3, 0, 2).json()["id"]
     client.post(f"{API}/bookings/{bid}/cancel", headers=demo)
     rev = client.get(f"{API}/host/revenue", headers=john).json()
-    assert sum(r["total"] for r in rev) == 175 + 70 + (28 * 2 + 10)
+    assert sum(r["total"] for r in rev) == 175 + 70 + 61.6
 
 
 def test_profile_update(client, demo):
     assert client.put(f"{API}/auth/me", headers=demo, json={"name": "A"}).status_code == 400
     assert client.put(f"{API}/auth/me", headers=demo, json={"name": "Tên mới"}).json()["name"] == "Tên mới"
+
+
+def test_listing_adults_children_images_amenities(client, john, eli):
+    jpeg = "/9j/4AAQSkZJRgABAQ=="
+    assert client.post(f"{API}/host/images", headers=eli, json={"data": jpeg}).status_code == 403
+    assert client.post(f"{API}/host/images", headers=john, json={"data": "aGVsbG8="}).status_code == 400
+    name = client.post(f"{API}/host/images", headers=john, json={"data": jpeg}).json()["name"]
+    assert client.get(f"{API}/images/{name[4:]}").json()["data"] == jpeg
+    body = {**LISTING, "maxAdults": 2, "maxChildren": 2, "image": name, "galleryImages": f"{name},room2",
+            "amenities": "Wifi,Bồn tắm ngoài trời"}
+    l = client.post(f"{API}/host/listings", headers=john, json=body).json()
+    assert (l["guestsMax"], l["maxAdults"], l["maxChildren"], l["image"]) == (4, 2, 2, name)
+    assert l["galleryImages"] == f"{name},room2" and "Bồn tắm ngoài trời" in l["amenities"]
+    # ảnh phụ không giới hạn số lượng, giữ đúng thứ tự thêm
+    names = [client.post(f"{API}/host/images", headers=john, json={"data": jpeg}).json()["name"] for _ in range(40)]
+    gallery = ",".join(reversed(names))
+    many = client.put(f"{API}/host/listings/{l['id']}", headers=john, json={**body, "galleryImages": gallery})
+    assert many.status_code == 200 and many.json()["galleryImages"] == gallery
+    assert client.post(f"{API}/host/listings", headers=john, json={**body, "image": "img:999999"}).status_code == 400
+    book_body = {"listingId": l["id"], "checkIn": d(40), "checkOut": d(42), "guests": 3}
+    assert client.post(f"{API}/bookings", headers=eli, json=paid(book_body)).status_code == 400          # 3 người lớn
+    assert client.post(f"{API}/bookings", headers=eli, json=paid(book_body, children=1)).status_code == 200
+
+
+def test_listing_address_coordinates(client, john):
+    url = f"{API}/host/listings"
+    assert client.post(url, headers=john, json={k: v for k, v in LISTING.items() if k != "address"}).status_code == 400
+    for bad in ("abc", "91,10", "16.4", "nan,nan"):
+        assert client.post(url, headers=john, json={**LISTING, "coordinates": bad}).status_code == 400
+    l = client.post(url, headers=john, json={**LISTING, "coordinates": " 16.4637, 107.5909 "}).json()
+    assert (l["address"], l["coordinates"]) == ("12 Lê Lợi, Đà Lạt", "16.4637,107.5909")
+    assert client.put(f"{url}/{l['id']}", headers=john, json={**LISTING, "coordinates": ""}).json()["coordinates"] == ""

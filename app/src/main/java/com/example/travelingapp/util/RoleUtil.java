@@ -15,7 +15,8 @@ public class RoleUtil {
     }
 
     public static boolean needsProfile(User user) {
-        return !Constants.ROLE_ADMIN.equals(user.role) && ProfileFields.normalize(user.name).isEmpty();
+        return !Constants.ROLE_ADMIN.equals(user.role)
+                && (user.needsProfile || ProfileFields.normalize(user.name).isEmpty());
     }
 
     public static Intent sessionHome(Context context, User user, int tab) {

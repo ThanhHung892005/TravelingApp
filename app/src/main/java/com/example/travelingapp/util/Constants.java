@@ -7,10 +7,13 @@ public class Constants {
     public static final String EXTRA_CHECK_IN   = "check_in";
     public static final String EXTRA_CHECK_OUT  = "check_out";
     public static final String EXTRA_GUESTS     = "guests";
+    public static final String EXTRA_CHILDREN   = "children";   // số trẻ em trong EXTRA_GUESTS
     public static final String EXTRA_LOCATION   = "location";
     public static final String EXTRA_QUERY      = "query";      // chữ người dùng gõ ở ô tìm kiếm
+    public static final String EXTRA_FULL_SEARCH = "full_search";   // mở màn tìm đầy đủ từ trang chủ
     public static final String EXTRA_MAX_PRICE  = "max_price";
     public static final String EXTRA_TYPE       = "type";
+    public static final String EXTRA_CATEGORY  = "category";    // Beach, City...; "" = mọi loại
     public static final String EXTRA_AMENITIES  = "amenities";   // "Wifi,Pool,Gym"
     public static final String EXTRA_REF        = "ref_code";
     public static final String EXTRA_AMOUNT     = "amount";
@@ -48,9 +51,6 @@ public class Constants {
     public static final int MAX_DAYS_AHEAD   = 365;   // chỉ nhận ngày trong vòng 1 năm tới
     public static final int MAX_BLOCK_DAYS   = 90;    // một lần chặn lịch tối đa 90 ngày
 
-    // Phí phụ cố định (theo thiết kế: Kayak fee + Street parking fee)
-    public static final int EXTRA_FEES = 10;
-
-    // Thời gian giữ chỗ khi đang thanh toán: 10 phút
-    public static final long HOLD_MILLIS = 10 * 60 * 1000L;
+    // Phí dịch vụ
+    public static final int FEE_PERCENT = 10;   // phí dịch vụ: % tiền phòng (giống server)
 }

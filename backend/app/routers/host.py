@@ -1,6 +1,8 @@
 """Chủ nhà: đơn xin làm chủ nhà, chỗ ở, lịch bận, đơn đặt, doanh thu, đánh giá."""
 from datetime import date
 
+import base64
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -44,21 +46,72 @@ class ListingIn(BaseModel):
     beds: int
     baths: int
     guestsMax: int
+    maxAdults: int | None = None       # gửi kèm maxChildren thì guestsMax = tổng hai số
+    maxChildren: int = 0
+    galleryImages: str | None = None   # None = giữ nguyên
     image: str = "room1"
+    address: str | None = None         # None = giữ nguyên (đăng mới thì bắt buộc)
+    coordinates: str | None = None     # "vĩ độ,kinh độ"; "" = không có
     description: str = ""
     amenities: str = ""
 
 
+def _coordinates(text: str) -> str:
+    try:
+        lat, lng = (float(x) for x in text.split(","))
+    except ValueError:
+        fail(400, "Toạ độ không hợp lệ")
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        fail(400, "Toạ độ không hợp lệ")
+    return f"{lat},{lng}"
+
+
 def _fields(b: ListingIn) -> dict:
     f = b.model_dump()
+    if f["maxAdults"] is not None:
+        f["guestsMax"] = f["maxAdults"] + f["maxChildren"]
     services.check_listing_fields(f)
+    if f["address"] is not None:
+        f["address"] = f["address"].strip()
+        if not 5 <= len(f["address"]) <= 200:
+            fail(400, "Địa chỉ phải từ 5 đến 200 ký tự")
+    if f["coordinates"]:
+        f["coordinates"] = _coordinates(f["coordinates"])
     return f
 
 
 def _apply(l: m.Listing, f: dict):
     l.name, l.location, l.category, l.type = f["name"].strip(), f["location"].strip(), f["category"], f["type"]
     l.price, l.bedrooms, l.beds, l.baths, l.guests_max = f["price"], f["bedrooms"], f["beds"], f["baths"], f["guestsMax"]
+    l.max_adults, l.max_children = f["maxAdults"], f["maxChildren"] if f["maxAdults"] is not None else 0
     l.description, l.amenities = f["description"].strip(), f["amenities"]
+    l.image = f["image"] or "room1"
+    if f["galleryImages"] is not None:
+        l.gallery_images = f["galleryImages"]
+    if f["address"] is not None:
+        l.address = f["address"]
+    if f["coordinates"] is not None:
+        l.coordinates = f["coordinates"]
+
+
+class ImageIn(BaseModel):
+    data: str                          # JPEG base64
+
+
+@router.post("/images")
+def upload_image(body: ImageIn, u: m.User = Depends(host_only), db: Session = Depends(get_db)):
+    try:
+        head = base64.b64decode(body.data[:16])
+    except ValueError:
+        head = b""
+    if len(body.data) > 2_800_000:                 # ~2 MB ảnh
+        fail(413, "Ảnh quá lớn")
+    if not (head.startswith(b"\xff\xd8") or head.startswith(b"\x89PNG")):
+        fail(400, "Chỉ nhận ảnh JPEG hoặc PNG")
+    img = m.ListingImage(host_id=u.id, data=body.data)
+    db.add(img)
+    db.commit()
+    return {"name": f"img:{img.id}"}
 
 
 @router.get("/listings")
@@ -70,7 +123,10 @@ def my_listings(u: m.User = Depends(host_only), db: Session = Depends(get_db)):
 @router.post("/listings")
 def create_listing(body: ListingIn, u: m.User = Depends(host_only), db: Session = Depends(get_db)):
     f = _fields(body)
-    l = m.Listing(host_id=u.id, image=body.image or "room1", rating=0)
+    if f["address"] is None:
+        fail(400, "Hãy nhập địa chỉ chỗ ở")
+    services.check_images(db, u.id, f)
+    l = m.Listing(host_id=u.id, rating=0)
     _apply(l, f)
     db.add(l)
     db.commit()
@@ -87,7 +143,9 @@ def _own(db: Session, host: m.User, listing_id: int) -> m.Listing:
 @router.put("/listings/{listing_id}")
 def update_listing(listing_id: int, body: ListingIn, u: m.User = Depends(host_only), db: Session = Depends(get_db)):
     l = _own(db, u, listing_id)
-    _apply(l, _fields(body))
+    f = _fields(body)
+    services.check_images(db, u.id, f)
+    _apply(l, f)
     db.commit()
     return listing_json(l)
 

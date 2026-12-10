@@ -7,144 +7,14 @@
     android:background="@color/tv_page"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:id="@+id/headerBox"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_search_header"
-        android:clipToPadding="false"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="12dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/search_title"
-            android:textColor="@color/tv_text"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <!-- Ô tìm kiếm một dòng với nút lọc -->
-        <LinearLayout
-            android:id="@+id/searchBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:minHeight="52dp"
-            android:background="@drawable/bg_search_pill"
-            android:elevation="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="6dp">
-
-            <ImageView
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_circle_primary"
-                android:importantForAccessibility="no"
-                android:padding="9dp"
-                android:src="@drawable/ic_search_w"
-                app:tint="#FFFFFF" />
-
-            <TextView
-                android:id="@+id/tvSearchBar"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="10dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/where_do_you_want_to_stay"
-                android:textColor="@color/tv_text"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <ImageButton
-                android:id="@+id/btnFilter"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_circle_line"
-                android:contentDescription="@string/loc"
-                android:src="@drawable/ic_sliders"
-                android:stateListAnimator="@animator/press" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/categoryRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/chipBeach"
-                style="@style/CategoryTab"
-                android:drawableTop="@drawable/ic_cat_beach"
-                android:text="@string/beach" />
-            <TextView
-                android:id="@+id/chipMountain"
-                style="@style/CategoryTab"
-                android:drawableTop="@drawable/ic_cat_mountain"
-                android:text="@string/mountain" />
-            <TextView
-                android:id="@+id/chipCamping"
-                style="@style/CategoryTab"
-                android:drawableTop="@drawable/ic_cat_camping"
-                android:text="@string/camping" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Số kết quả bên trái, nút sắp xếp bên phải -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="10dp">
-
-        <TextView
-            android:id="@+id/tvCount"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textColor="@color/tv_hint" />
-
-        <TextView
-            android:id="@+id/btnSort"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:background="@drawable/bg_sort_button"
-            android:gravity="center"
-            android:paddingHorizontal="16dp"
-            android:stateListAnimator="@animator/press"
-            android:textColor="@color/tv_accent"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/tvNoResult"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="20dp"
-        android:gravity="center"
-        android:text="@string/khong_co_cho_o_phu_hop_hay_thu"
-        android:textColor="@color/tv_hint"
-        android:visibility="gone" />
-
     <ListView
         android:id="@+id/lvListings"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
         android:clipToPadding="false"
         android:divider="@android:color/transparent"
         android:dividerHeight="10dp"
         android:layoutAnimation="@anim/list_rise"
-        android:paddingHorizontal="10dp"
         android:paddingBottom="16dp"
         android:scrollbars="none" />
 </LinearLayout>

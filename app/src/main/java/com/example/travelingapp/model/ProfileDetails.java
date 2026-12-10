@@ -1,8 +1,8 @@
 package com.example.travelingapp.model;
 
-// Thông tin hồ sơ thêm ngoài User: số điện thoại demo, email liên hệ, ảnh đại diện
+// Thông tin hồ sơ thêm ngoài User: số điện thoại liên hệ, email liên hệ, ảnh đại diện
 public class ProfileDetails {
-    public String mobile;
+    public String phone;
     public String email;
     public boolean hasAvatar;
 }

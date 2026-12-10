@@ -10,6 +10,14 @@ import org.junit.Test;
 public class HostUtilTest {
 
     @Test
+    public void coordinates() {
+        org.junit.Assert.assertEquals("16.4637,107.5909", HostUtil.parseCoordinates(" (16.4637, 107.5909) "));
+        org.junit.Assert.assertEquals("", HostUtil.parseCoordinates("  "));
+        org.junit.Assert.assertNull(HostUtil.parseCoordinates("91, 10"));
+        org.junit.Assert.assertNull(HostUtil.parseCoordinates("Huế"));
+    }
+
+    @Test
     public void phone_10SoBatDauBang0() {
         assertTrue(HostUtil.isValidPhone("0912345678"));
         assertTrue(HostUtil.isValidPhone(" 0901234567 "));   // bỏ khoảng trắng hai đầu

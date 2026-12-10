@@ -1,8 +1,9 @@
 """Logic nghiệp vụ dùng CSDL (port từ DatabaseHelper). Router chỉ gọi các hàm này."""
 import random
-from datetime import date
+import re
+from datetime import date, timedelta
 
-from sqlalchemy import and_, case, exists, func, or_, select, update
+from sqlalchemy import and_, case, delete, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,7 +12,7 @@ from . import rules
 from .deps import fail
 from .seed import recalc_rating
 
-CATEGORIES = {"Beach", "Mountain", "Camping"}
+CATEGORIES = {"Beach", "Mountain", "Camping", "City", "Rural"}
 TYPES = {"Entire place", "Private room", "Dormitory"}
 SORTS = {"rating_desc": [m.Listing.rating.desc(), m.Listing.id],
          "price_asc": [m.Listing.price.asc(), m.Listing.id],
@@ -52,22 +53,19 @@ def overlap(listing_col, ci_col, co_col, ci: date, co: date):
 
 def search_listings(db: Session, category="", location="", max_price=0, type_="", amenities="",
                     guests=0, check_in: date | None = None, check_out: date | None = None,
-                    sort="rating_desc", query=""):
+                    sort="rating_desc", query="", children=0):
     q = select(m.Listing).where(m.Listing.hidden.is_(False), host_active())
     if category:
         q = q.where(m.Listing.category == category)
     if location and location != "Anywhere":
         q = q.where(m.Listing.location.ilike(f"%{location}%"))
-    if query and query.strip():
-        a, b = f"%{query.strip()}%", f"%{rules.strip_accents(query.strip())}%"
-        q = q.where(or_(m.Listing.name.ilike(a), m.Listing.location.ilike(a),
-                        m.Listing.name.ilike(b), m.Listing.location.ilike(b)))
     if max_price > 0:
         q = q.where(m.Listing.price <= max_price)
     if type_:
         q = q.where(m.Listing.type == type_)
     if guests > 0:
-        q = q.where(m.Listing.guests_max >= guests)
+        q = q.where(m.Listing.guests_max >= guests,
+                    func.coalesce(m.Listing.max_adults, m.Listing.guests_max) >= guests - children)
     if check_in and check_out:
         busy = select(m.Booking.listing_id).where(m.Booking.status != "CANCELLED",
                                                   m.Booking.check_in < check_out, m.Booking.check_out > check_in)
@@ -76,7 +74,10 @@ def search_listings(db: Session, category="", location="", max_price=0, type_=""
         q = q.where(~m.Listing.id.in_(busy), ~m.Listing.id.in_(blocked))
     for a in [x.strip() for x in amenities.split(",") if x.strip()]:
         q = q.where(m.Listing.amenities.ilike(f"%{a}%"))
-    return db.scalars(q.order_by(*SORTS.get(sort, SORTS["rating_desc"]))).all()
+    rows = db.scalars(q.order_by(*SORTS.get(sort, SORTS["rating_desc"]))).all()
+    if query and query.strip():   # lọc chữ bằng Python để so được không dấu
+        rows = [l for l in rows if rules.text_matches(query, l.name, l.location)]
+    return rows
 
 
 def is_blocked(db: Session, listing_id: int, date_from: date, date_to: date) -> bool:
@@ -90,17 +91,70 @@ def has_booking(db: Session, listing_id: int, ci: date, co: date) -> bool:
                                            m.Booking.check_in < co, m.Booking.check_out > ci)))
 
 
+# ---------------- Giữ chỗ ----------------
+def held_by_other(db: Session, user_id: int, listing_id: int, ci: date, co: date) -> bool:
+    return db.scalar(select(exists().where(m.Hold.listing_id == listing_id, m.Hold.user_id != user_id,
+                                           m.Hold.expires_at > m.now(), m.Hold.check_in < co, m.Hold.check_out > ci)))
+
+
+def own_booking(db: Session, user_id: int, listing_id: int, ci: date, co: date) -> bool:
+    return db.scalar(select(exists().where(m.Booking.user_id == user_id, m.Booking.listing_id == listing_id,
+                                           m.Booking.status != "CANCELLED", m.Booking.check_in == ci,
+                                           m.Booking.check_out == co)))
+
+
+def overlaps_own(db: Session, user_id: int, ci: date, co: date) -> bool:
+    return db.scalar(select(exists().where(m.Booking.user_id == user_id, m.Booking.status != "CANCELLED",
+                                           m.Booking.check_in < co, m.Booking.check_out > ci)))
+
+
+def hold_dates(db: Session, user: m.User, listing_id: int, ci: date, co: date) -> int:
+    """Giữ chỗ 10 phút; trả số giây còn lại. Gọi lại cùng chỗ, cùng ngày thì không cộng thêm giờ."""
+    l = db.scalar(select(m.Listing).where(m.Listing.id == listing_id).with_for_update())
+    if l is None:
+        fail(404, "Không tìm thấy chỗ ở")
+    if user.role == "ADMIN" or l.host_id == user.id or not is_bookable(db, l):
+        fail(409, "Chỗ ở này không đặt được")
+    if not rules.is_valid_stay(ci, co, rules.today()):
+        fail(400, "Ngày không hợp lệ")
+    if own_booking(db, user.id, listing_id, ci, co):   # gửi lại sau khi mất mạng
+        return rules.HOLD_MINUTES * 60
+    if overlaps_own(db, user.id, ci, co):   # báo ngay lúc vào thanh toán, đừng đợi trả tiền xong
+        fail(409, "Bạn đã có đơn khác trùng ngày này")
+    if has_booking(db, listing_id, ci, co) or is_blocked(db, listing_id, ci, co):
+        fail(409, "Chỗ ở đã kín ngày này")
+    if held_by_other(db, user.id, listing_id, ci, co):
+        fail(409, "Có người đang thanh toán cho ngày này. Hãy thử lại sau ít phút.")
+    h = db.get(m.Hold, user.id)
+    same = h is not None and (h.listing_id, h.check_in, h.check_out) == (listing_id, ci, co) and h.expires_at > m.now()
+    if not same:
+        if h is None:
+            h = m.Hold(user_id=user.id)
+            db.add(h)
+        h.listing_id, h.check_in, h.check_out = listing_id, ci, co
+        h.expires_at = m.now() + timedelta(minutes=rules.HOLD_MINUTES)
+    db.commit()
+    return int((h.expires_at - m.now()).total_seconds())
+
+
+def release_hold(db: Session, user: m.User) -> None:
+    db.execute(delete(m.Hold).where(m.Hold.user_id == user.id))
+    db.commit()
+
+
 # ---------------- Đặt phòng ----------------
 def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: date, guests: int,
-                   card_id: str | None = None, request_key: str | None = None,
-                   expected_total: float | None = None, policy_version: str | None = None,
-                   policy_reviewed: bool = True) -> m.Booking:
+                   card_id: str, expected_total: float, policy_version: str,
+                   policy_reviewed: bool, request_key: str | None = None, children: int = 0) -> m.Booking:
     # Khoá dòng chỗ ở và dòng người dùng: hai người đặt cùng lúc sẽ được xử lý lần lượt
     l = db.scalar(select(m.Listing).where(m.Listing.id == listing_id).with_for_update())
     db.scalar(select(m.User).where(m.User.id == user.id).with_for_update())
     if request_key:   # bấm đặt hai lần (hoặc gửi lại sau khi mất mạng): trả đơn đã tạo
         old = db.scalar(select(m.Booking).where(m.Booking.user_id == user.id, m.Booking.request_key == request_key))
-        if old:
+        if old:   # chỉ trả đơn cũ khi đúng là cùng một lần đặt
+            if old.status == "CANCELLED" or (old.listing_id, old.check_in, old.check_out, old.guests) \
+                    != (listing_id, ci, co, guests):
+                fail(409, "Yêu cầu đặt chỗ này đã dùng rồi. Hãy quay lại và đặt lại.")
             return old
     if l is None:
         fail(404, "Không tìm thấy chỗ ở")
@@ -112,28 +166,31 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
         fail(403, "Không đặt được chỗ của chính mình")
     if guests < 1 or guests > l.guests_max:
         fail(400, "Số khách không hợp lệ")
+    if not 0 <= children < guests or guests - children > (l.max_adults or l.guests_max):
+        fail(400, f"Chỗ ở này nhận tối đa {l.max_adults or l.guests_max} người lớn")
     if not rules.is_valid_stay(ci, co, rules.today()):
         fail(400, f"Ngày không hợp lệ (tối đa {rules.MAX_NIGHTS} đêm, trong {rules.MAX_DAYS_AHEAD} ngày tới)")
     total = rules.total(l.price, rules.nights(ci, co))
-    if (expected_total is not None and abs(expected_total - total) > 0.01) or \
-            (policy_version is not None and policy_version != l.policy_version):
+    if abs(expected_total - total) > 0.01 or policy_version != l.policy_version:
         fail(409, "Giá hoặc chính sách huỷ đã thay đổi. Hãy xem lại thanh toán.")
     if not policy_reviewed:
         fail(400, "Cần xem chính sách huỷ trước khi đặt")
-    if card_id is not None:
-        if card_id not in rules.DEMO_CARDS or rules.card_expired(card_id):
-            fail(400, "Thẻ không hợp lệ hoặc đã hết hạn")
-        if rules.DEMO_CARDS[card_id][2]:
-            fail(402, "Thanh toán demo bị từ chối. Hãy chọn thẻ demo khác.")
+    if card_id not in rules.DEMO_CARDS or rules.card_expired(card_id):
+        fail(400, "Thẻ không hợp lệ hoặc đã hết hạn")
+    if rules.DEMO_CARDS[card_id][2]:
+        fail(402, "Thanh toán demo bị từ chối. Hãy chọn thẻ demo khác.")
+    if own_booking(db, user.id, listing_id, ci, co):
+        fail(409, "Bạn đã đặt chỗ này cho ngày này rồi. Xem ở mục Đặt chỗ.")
     if has_booking(db, listing_id, ci, co) or is_blocked(db, listing_id, ci, co):
         fail(409, "Chỗ ở đã kín ngày này")
-    if db.scalar(select(exists().where(m.Booking.user_id == user.id, m.Booking.status != "CANCELLED",
-                                       m.Booking.check_in < co, m.Booking.check_out > ci))):
+    if held_by_other(db, user.id, listing_id, ci, co):
+        fail(409, "Có người đang thanh toán cho ngày này. Hãy thử lại sau ít phút.")
+    if overlaps_own(db, user.id, ci, co):
         fail(409, "Bạn đã có đơn khác trùng ngày này")
     b = m.Booking(user_id=user.id, listing_id=listing_id, check_in=ci, check_out=co, guests=guests,
                   total=total, status="PAID", ref_code="".join(random.choices("0123456789", k=14)),
-                  nightly_rate=l.price, service_fee=rules.EXTRA_FEES,
-                  payment_method=rules.card_label(card_id) if card_id else None,
+                  nightly_rate=l.price, service_fee=rules.fee(l.price * rules.nights(ci, co)),
+                  payment_method=rules.card_label(card_id),
                   policy_version=l.policy_version, policy_zone=l.policy_zone,
                   device_policy_zone=l.policy_zone is None, request_key=request_key)
     db.add(b)
@@ -142,6 +199,7 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
     except IntegrityError:        # ràng buộc EXCLUDE của PostgreSQL là chốt chặn cuối
         db.rollback()
         fail(409, "Chỗ ở đã kín ngày này")
+    db.execute(delete(m.Hold).where(m.Hold.user_id == user.id))
     note = f"{l.name} ({ci.isoformat()} → {co.isoformat()}), mã {b.ref_code}"
     notify(db, user.id, "Đặt phòng thành công", note, b.id, "confirmed")
     if l.host_id and l.host_id != user.id:
@@ -195,6 +253,9 @@ def create_review(db: Session, user: m.User, listing_id: int, rating: int, conte
     db.add(r)
     db.flush()
     recalc_rating(db, listing_id)
+    l = db.get(m.Listing, listing_id)
+    if l.host_id:
+        notify(db, l.host_id, "Có đánh giá mới", f"{user.name} đánh giá {l.name}: {rating} sao")
     db.commit()
     return r
 
@@ -259,10 +320,24 @@ def review_request(db: Session, admin: m.User, request_id: int, approve: bool, r
 def check_listing_fields(f: dict):
     ok = (rules.length_between(f["name"], 3, 60) and f["category"] in CATEGORIES and f["type"] in TYPES
           and 1 <= f["price"] <= 10000 and 1 <= f["guestsMax"] <= 20
+          and (f.get("maxAdults") is None or (f["maxAdults"] >= 1 and f.get("maxChildren", 0) >= 0))
+          and len(f["amenities"]) <= 500
           and all(0 <= f[k] <= 20 for k in ("bedrooms", "beds", "baths"))
           and f["location"] and f["location"].strip())
     if not ok:
         fail(400, "Thông tin chỗ ở không hợp lệ")
+
+
+def check_images(db: Session, host_id: int, f: dict):
+    """Ảnh phải là ảnh mẫu (room1..room5) hoặc ảnh do chính chủ nhà này tải lên (không giới hạn số ảnh phụ)."""
+    extra = [x for x in (f.get("galleryImages") or "").split(",") if x]
+    for name in [f.get("image") or "room1", *extra]:
+        if re.fullmatch(r"room[1-5]", name):
+            continue
+        ref = re.fullmatch(r"img:(\d{1,9})", name)
+        img = db.get(m.ListingImage, int(ref.group(1))) if ref else None
+        if img is None or img.host_id != host_id:
+            fail(400, "Ảnh không hợp lệ")
 
 
 def revenue_by_month(db: Session, host_id: int):

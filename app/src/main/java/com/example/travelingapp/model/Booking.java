@@ -20,6 +20,7 @@ public class Booking {
     public String image;        // giống listingImage (tên cũ của các màn mới)
     public String createdAt;
     public double refund;       // số tiền đã hoàn (đơn huỷ)
+    public int guestId;         // id khách đặt, để chủ nhà nhắn tin
     public String guestName;    // tên khách đặt, dùng cho màn đơn của chủ nhà
     // Ảnh chụp lúc thanh toán (đơn mẫu cũ có thể trống)
     public String policyVersion;

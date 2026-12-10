@@ -1,5 +1,7 @@
 package com.example.travelingapp.activity;
 
+import com.example.travelingapp.util.AuthUtil;
+import com.example.travelingapp.util.TextWatch;
 import com.example.travelingapp.R;
 
 import android.content.Intent;
@@ -44,6 +46,7 @@ public class AccountActivity extends AppCompatActivity {
     public static final String EDIT = "edit";
     private EditText name;
     private EditText email;
+    private EditText phone;
     private ImageView avatar;
     private MaterialButton save;
     private MaterialButton remove;
@@ -123,8 +126,8 @@ public class AccountActivity extends AppCompatActivity {
 
     private void editProfile() {
         SpecScreen screen = new SpecScreen(this, completing ? "Hoàn tất hồ sơ" : "Sửa hồ sơ", this::leaveEditor);
-        screen.heading(completing ? "Hãy làm nó của bạn" : "Sửa hồ sơ của bạn");
-        if (completing) screen.paragraph("Nhập tên để tiếp tục. Email và ảnh là tuỳ chọn.");
+        screen.heading(completing ? "Hoàn tất hồ sơ của bạn" : "Sửa hồ sơ của bạn");
+        if (completing) screen.paragraph("Điền họ tên, Gmail và số điện thoại để bắt đầu sử dụng. Ảnh là tuỳ chọn.");
         screen.scroll.setId(R.id.account_scroll);
         avatar = new ImageView(this);
         avatar.setContentDescription("Ảnh đại diện");
@@ -150,15 +153,18 @@ public class AccountActivity extends AppCompatActivity {
         photoStatus.setVisibility(android.view.View.GONE);
         screen.body.addView(photoStatus);
         name = field(screen, 1601, "Họ và tên", user.name, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, 160);
-        email = field(screen, 1602, "Email (tuỳ chọn)", details.email,
+        // Mới đăng ký: điền sẵn Gmail của tài khoản
+        email = field(screen, 1602, completing ? "Gmail" : "Email (tuỳ chọn)",
+                completing && details.email == null ? user.email : details.email,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 254);
-        screen.card("Số điện thoại", details.mobile == null ? "Chưa xác thực số" : details.mobile + " · Đã xác thực (demo)");
+        phone = field(screen, 1603, completing ? "Số điện thoại" : "Số điện thoại (tuỳ chọn)", details.phone, InputType.TYPE_CLASS_PHONE, 10);
         saveStatus = screen.text("", 14, SpecScreen.INK, false);
         saveStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         screen.body.addView(saveStatus);
         save = screen.action(completing ? "Tiếp tục" : "Lưu thay đổi", this::saveProfile, true);
-        PhoneAuthActivity.watch(name, this::updateSave);
-        PhoneAuthActivity.watch(email, this::updateSave);
+        TextWatch.on(name, this::updateSave);
+        TextWatch.on(email, this::updateSave);
+        TextWatch.on(phone, this::updateSave);
         renderPhoto();
         updateSave();
         setContentView(screen.root);
@@ -186,13 +192,19 @@ public class AccountActivity extends AppCompatActivity {
         email.setError(validEmail ? null : "Nhập địa chỉ email hợp lệ.");
         boolean validName = ProfileFields.validName(fullName);
         name.setError(!fullName.isEmpty() && !validName ? "Nhập tên từ 2 đến 80 ký tự." : null);
-        save.setEnabled(!loadingPhoto && validName && validEmail && dirty());
+        boolean validPhone = ProfileFields.validPhone(phone.getText().toString());
+        phone.setError(validPhone ? null : "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.");
+        // Hoàn tất hồ sơ: cả ba ô đều bắt buộc
+        boolean filled = !completing || (AuthUtil.isValidEmail(AuthUtil.normalizeEmail(address))
+                && !ProfileFields.normalize(phone.getText().toString()).isEmpty());
+        save.setEnabled(!loadingPhoto && validName && validEmail && validPhone && filled && dirty());
         remove.setEnabled(loadingPhoto || photo != null || (details.hasAvatar && !removePhoto));
     }
 
     private boolean dirty() {
         return !ProfileFields.normalize(name.getText().toString()).equals(ProfileFields.normalize(user.name))
                 || !ProfileFields.normalize(email.getText().toString()).equals(ProfileFields.normalize(details.email))
+                || !ProfileFields.normalize(phone.getText().toString()).equals(ProfileFields.normalize(details.phone))
                 || photo != null || removePhoto;
     }
 
@@ -204,6 +216,8 @@ public class AccountActivity extends AppCompatActivity {
         String contactEmail = ProfileFields.normalize(email.getText().toString());
         String nameChange = fullName.equals(ProfileFields.normalize(user.name)) ? null : fullName;
         String emailChange = contactEmail.equals(ProfileFields.normalize(details.email)) ? null : contactEmail;
+        String phoneValue = ProfileFields.normalize(phone.getText().toString());
+        String phoneChange = phoneValue.equals(ProfileFields.normalize(details.phone)) ? null : phoneValue;
         boolean removeAvatar = removePhoto;
         Bitmap newPhoto = photo != null ? photoPreview : null;
         boolean photoChosen = photo != null;
@@ -218,11 +232,12 @@ public class AccountActivity extends AppCompatActivity {
                 avatarBase64 = android.util.Base64.encodeToString(jpeg.toByteArray(), android.util.Base64.NO_WRAP);
             }
             try (ApiClient db = new ApiClient(this)) {
-                return db.saveProfile(nameChange, emailChange, avatarBase64);
+                return db.saveProfile(nameChange, emailChange, phoneChange, avatarBase64);
             }
         }, saved -> {
             releasePhoto();
             user.name = saved.name;
+            user.needsProfile = saved.needsProfile;
             new SessionManager(this).saveLogin(user.id, saved.name);
             finishSave();
         }, error -> {
@@ -359,7 +374,7 @@ public class AccountActivity extends AppCompatActivity {
                     releasePhoto();
                     if (completing) {
                         new SessionManager(this).logout();
-                        startActivity(new Intent(this, PhoneAuthActivity.class)
+                        startActivity(new Intent(this, LoginActivity.class)
                                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK));
                     }
                     finish();

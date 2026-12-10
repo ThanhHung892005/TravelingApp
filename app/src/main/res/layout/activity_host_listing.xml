@@ -12,12 +12,15 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <TextView
-            android:id="@+id/btnBack"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/lt_back"
-            android:textColor="@color/tv_accent" />
+        <ImageButton
+        android:id="@+id/btnBack"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/bg_back"
+        android:elevation="3dp"
+        android:stateListAnimator="@animator/press"
+        android:contentDescription="@string/cd_back"
+        android:src="@drawable/ic_back" />
 
         <TextView
             android:id="@+id/tvTitle"
@@ -47,6 +50,37 @@
             android:hint="@string/hint_city"
             android:inputType="textCapWords"
             android:paddingHorizontal="12dp" />
+
+        <EditText
+            android:id="@+id/edAddress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="50dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/hint_listing_address"
+            android:importantForAutofill="no"
+            android:inputType="textCapWords"
+            android:paddingHorizontal="12dp" />
+
+        <EditText
+            android:id="@+id/edCoordinates"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/hint_coordinates"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:paddingHorizontal="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/coordinates_help"
+            android:textColor="@color/tv_hint"
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -134,16 +168,37 @@
                 android:paddingHorizontal="12dp" />
         </LinearLayout>
 
-        <EditText
-            android:id="@+id/edGuestsMax"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/edit_rounded"
-            android:hint="@string/hint_guests_max"
-            android:inputType="number"
-            android:maxLength="2"
-            android:paddingHorizontal="12dp" />
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edAdults"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:background="@drawable/edit_rounded"
+                android:hint="@string/hint_max_adults"
+                android:inputType="number"
+                android:maxLength="2"
+                android:paddingHorizontal="12dp"
+                android:textSize="14sp" />
+
+            <EditText
+                android:id="@+id/edChildren"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/edit_rounded"
+                android:hint="@string/hint_max_children"
+                android:inputType="number"
+                android:maxLength="2"
+                android:paddingHorizontal="12dp"
+                android:textSize="14sp" />
+        </LinearLayout>
 
         <EditText
             android:id="@+id/edDesc"
@@ -169,6 +224,70 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
+
+        <EditText
+            android:id="@+id/edAmenityOther"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/edit_rounded"
+            android:hint="@string/hint_amenity_other"
+            android:inputType="textCapSentences"
+            android:paddingHorizontal="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/label_main_image"
+            android:textColor="@color/tv_hint" />
+
+        <ImageView
+            android:id="@+id/imgMain"
+            android:layout_width="match_parent"
+            android:layout_height="180dp"
+            android:layout_marginTop="8dp"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <Button
+            android:id="@+id/btnMainImage"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_outline"
+            android:text="@string/btn_pick_main_image"
+            android:textColor="@color/tv_text"
+            app:backgroundTint="@null" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/label_extra_images"
+            android:textColor="@color/tv_hint" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp">
+
+            <LinearLayout
+                android:id="@+id/layoutExtraImages"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <Button
+            android:id="@+id/btnExtraImages"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_outline"
+            android:text="@string/btn_add_extra_images"
+            android:textColor="@color/tv_text"
+            app:backgroundTint="@null" />
 
         <Button
             android:id="@+id/btnSave"

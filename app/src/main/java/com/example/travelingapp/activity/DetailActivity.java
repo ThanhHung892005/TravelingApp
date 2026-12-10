@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RatingBar;
@@ -23,10 +24,14 @@ import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
 import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
+import com.example.travelingapp.util.HostUtil;
+import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.CancellationPolicy;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.ViText;
 
+import java.time.Instant;
 import java.util.ArrayList;
 
 // Màn chi tiết chỗ ở. Nhận listing_id + ngày + số khách qua Intent.
@@ -37,6 +42,7 @@ public class DetailActivity extends AppCompatActivity {
     private int userId;
     private String checkIn, checkOut;   // đổi được ngay tại màn này
     private int guests;
+    private int children;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +57,7 @@ public class DetailActivity extends AppCompatActivity {
         checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
         checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
         guests = getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1);
+        children = getIntent().getIntExtra(Constants.EXTRA_CHILDREN, 0);
 
         // Tải chỗ ở từ server rồi mới dựng màn hình
         Net.run(this, () -> api.getListing(listingId), l -> {
@@ -69,43 +76,36 @@ public class DetailActivity extends AppCompatActivity {
         showListing();
         setupGallery();
         showReviews();
+        setupFavorite();
         ViewGroup content = findViewById(R.id.detailContent);
         for (int i = 0; i < 6; i++) Anim.riseIn(content.getChildAt(i), i);
 
         // Đổi ngày / số khách: mở SearchActivity (điền sẵn) rồi nhận kết quả
-        showTrip();
+        updateBooking();
         findViewById(R.id.tvTripDates).setOnClickListener(v -> {
             Intent i = new Intent(this, SearchActivity.class);
             i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
             i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
             i.putExtra(Constants.EXTRA_GUESTS, guests);
+            i.putExtra(Constants.EXTRA_CHILDREN, children);
             startActivityForResult(i, Constants.REQ_SEARCH);
         });
 
         View.OnClickListener map = v -> startActivity(StayInformationActivity.open(this, listing.id, null, true));
         findViewById(R.id.btnViewMap).setOnClickListener(map);
-        findViewById(R.id.btnDescriptionMap).setOnClickListener(map);
         findViewById(R.id.btnDetailPolicies).setOnClickListener(v ->
                 startActivity(StayInformationActivity.open(this, listing.id, checkIn, false)));
+
+        // "Nhắn chủ nhà": không hiện với chỗ ở của chính mình
+        View message = findViewById(R.id.btnMessageHost);
+        message.setVisibility(listing.hostId > 0 && listing.hostId != userId ? View.VISIBLE : View.GONE);
+        message.setOnClickListener(v -> startActivity(ChatActivity.openHost(this, listing.id, 0)));
 
         // "Viết đánh giá": mở hộp thoại đánh giá
         findViewById(R.id.btnWriteReview).setOnClickListener(v -> showReviewDialog());
 
         // "Đặt ngay": sang màn xác nhận, mang theo mọi thông tin cần thiết
         findViewById(R.id.btnBook).setOnClickListener(v -> {
-            if (listing.hostId == userId) {   // chủ nhà không được đặt chỗ ở của chính mình
-                Toast.makeText(this, getString(R.string.err_own_listing), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (!listing.bookable) {   // đã ẩn hoặc chủ bị khoá: mở từ đơn cũ cũng không đặt được
-                Toast.makeText(this, getString(R.string.err_listing_hidden), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (guests > listing.guestsMax) {
-                Toast.makeText(this, getString(R.string.err_max_guests, listing.guestsMax),
-                        Toast.LENGTH_SHORT).show();
-                return;
-            }
             // Hỏi server ngày còn trống không (lúc đặt thật server còn kiểm tra lại)
             Net.run(this, () -> api.isAvailable(listing.id, checkIn, checkOut), free -> {
                 if (!free) {
@@ -117,15 +117,83 @@ public class DetailActivity extends AppCompatActivity {
                 i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
                 i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
                 i.putExtra(Constants.EXTRA_GUESTS, guests);
+            i.putExtra(Constants.EXTRA_CHILDREN, children);
                 startActivity(i);
             });
         });
     }
 
-    // "Ngày 07/12 → 08/12 · 2 khách"
-    private void showTrip() {
+    // Nút tim trên ảnh: hỏi server trạng thái rồi bật/tắt khi chạm
+    private void setupFavorite() {
+        ImageButton heart = findViewById(R.id.btnFavorite);
+        Net.run(this, () -> api.isFavorite(listing.id), fav -> paintHeart(heart, fav), e -> { });
+        heart.setOnClickListener(v -> {
+            Anim.pop(heart);
+            heart.setEnabled(false);   // chờ server trả lời, tránh bấm đúp
+            Net.run(this, () -> api.toggleFavorite(listing.id), fav -> {
+                paintHeart(heart, fav);
+                heart.setEnabled(true);
+            }, e -> {
+                heart.setEnabled(true);
+                Net.defaultFail(this, e);
+            });
+        });
+    }
+
+    private void paintHeart(ImageButton heart, boolean fav) {
+        heart.setImageResource(fav ? R.drawable.ic_heart_on : R.drawable.ic_heart_off);
+    }
+
+    // Cập nhật thanh đặt phòng và chính sách theo ngày, số khách đang chọn
+    private void updateBooking() {
         ((TextView) findViewById(R.id.tvTripDates)).setText(getString(R.string.detail_trip,
                 shortDate(checkIn), shortDate(checkOut), guests));
+
+        int nights = (int) DateUtil.nights(checkIn, checkOut);
+        ((TextView) findViewById(R.id.tvTotal)).setText(nights > 0
+                ? "Tổng " + nights + " đêm: " + PricingUtil.money(PricingUtil.total(listing.price, nights)) + " (gồm phí)" : "");
+
+        CancellationPolicy.Terms terms = CancellationPolicy.forStay(listing);
+        ((TextView) findViewById(R.id.tvPolicy)).setText(terms == null ? "Chưa có chính sách đặt chỗ"
+                : terms.hours() + "\n" + terms.summary(checkIn, Instant.now()));
+
+        String blocker = blocker();
+        showBlocker(blocker);
+        if (blocker != null) return;
+
+        // Hỏi server ngày còn trống không; bỏ qua kết quả nếu người dùng đã đổi ngày khác
+        String in = checkIn, out = checkOut;
+        Net.run(this, () -> api.isAvailable(listing.id, in, out), free -> {
+            if (!free && in.equals(checkIn) && out.equals(checkOut) && blocker() == null) {
+                showBlocker(getString(R.string.err_date_booked));
+            }
+        });
+    }
+
+    // Lý do không đặt được, null nếu đặt được (chưa tính ngày kín do server báo)
+    private String blocker() {
+        if (listing.hostId == userId) return getString(R.string.err_own_listing);
+        if (!listing.bookable) return getString(R.string.err_listing_hidden);
+        if (!HostUtil.isValidStay(checkIn, checkOut, DateUtil.addDays(0))) return "Ngày không hợp lệ, hãy chọn lại";
+        if (guests - children > listing.maxAdults) return "Tối đa " + listing.maxAdults + " người lớn";
+        if (guests > listing.guestsMax) return getString(R.string.err_max_guests, listing.guestsMax);
+        return null;
+    }
+
+    private void showBlocker(String reason) {
+        TextView text = findViewById(R.id.tvBlocker);
+        text.setText(reason);
+        text.setVisibility(reason == null ? View.GONE : View.VISIBLE);
+        View book = findViewById(R.id.btnBook);
+        book.setEnabled(reason == null);
+        book.setAlpha(reason == null ? 1f : 0.4f);
+    }
+
+    // Quay lại màn này (vd sau khi đặt xong) thì kiểm tra lại ngày còn trống
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (listing != null) updateBooking();
     }
 
     private String shortDate(String date) {
@@ -139,21 +207,21 @@ public class DetailActivity extends AppCompatActivity {
         checkIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
         checkOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);
         guests = data.getIntExtra(Constants.EXTRA_GUESTS, guests);
-        showTrip();
+        children = data.getIntExtra(Constants.EXTRA_CHILDREN, 0);
+        updateBooking();
     }
 
     private void showListing() {
         ((TextView) findViewById(R.id.tvName)).setText(listing.name);
         ((TextView) findViewById(R.id.tvLocation)).setText(ViText.location(listing.location));
-        ((TextView) findViewById(R.id.tvInfo)).setText(listing.guestsMax + " khách · "
+        ((TextView) findViewById(R.id.tvInfo)).setText(listing.maxAdults + " người lớn"
+                + (listing.maxChildren > 0 ? ", " + listing.maxChildren + " trẻ em" : "") + " · "
                 + listing.bedrooms + " phòng ngủ · " + listing.beds + " giường · " + listing.baths + " phòng tắm");
         ((TextView) findViewById(R.id.tvAmenities)).setText(ViText.amenities(listing.amenities));
         ((TextView) findViewById(R.id.tvDescription)).setText(listing.description);
-        com.example.travelingapp.util.CancellationPolicy.Terms terms =
-                com.example.travelingapp.util.CancellationPolicy.forStay(listing);
-        ((TextView) findViewById(R.id.tvPolicy)).setText(terms == null ? "Chưa có chính sách đặt chỗ"
-                : terms.hours() + "\n" + terms.timeline(getIntent().getStringExtra(Constants.EXTRA_CHECK_IN)));
-        ((TextView) findViewById(R.id.tvPrice)).setText(getString(R.string.detail_price_from, listing.price));
+        ((TextView) findViewById(R.id.tvHost)).setText(listing.hostId == userId ? "Chủ nhà: bạn"
+                : listing.hostName.isEmpty() ? "" : "Chủ nhà: " + listing.hostName);
+        ((TextView) findViewById(R.id.tvPrice)).setText(getString(R.string.detail_price_from, PricingUtil.money(listing.price)));
     }
 
     private void setupGallery() {
@@ -161,7 +229,7 @@ public class DetailActivity extends AppCompatActivity {
         ViewPager2 pager = findViewById(R.id.viewPagerImages);
         TextView count = findViewById(R.id.tvImageCount);
         pager.setAdapter(new ImageSliderAdapter(this, names.length == 0 ? new String[]{""} : names));
-        count.setText(names.length + (names.length == 1 ? " photo" : " photos"));
+        count.setText(getString(R.string.photo_count, names.length));
         count.setOnClickListener(view -> openGallery());
     }
 
@@ -186,13 +254,18 @@ public class DetailActivity extends AppCompatActivity {
             r[2] = api.canReview(listing.id);
             return r;
         }, r -> {
-            listing = (Listing) r[0];
             @SuppressWarnings("unchecked")
             ArrayList<Review> reviews = (ArrayList<Review>) r[1];
             LinearLayout box = findViewById(R.id.llReviews);
             box.removeAllViews();                  // xoá nội dung cũ trước khi vẽ lại
-            ((TextView) findViewById(R.id.tvRating)).setText(
-                    "★ " + listing.rating + " (" + reviews.size() + " đánh giá)");
+            double rating = ((Listing) r[0]).rating;
+            ((TextView) findViewById(R.id.tvRating)).setText(reviews.isEmpty()
+                    ? "Chưa có đánh giá" : "★ " + rating + " (" + reviews.size() + " đánh giá)");
+            if (reviews.isEmpty()) {
+                TextView none = new TextView(this);
+                none.setText("Chưa có đánh giá nào cho chỗ ở này.");
+                box.addView(none);
+            }
 
             // Số review ít nên tạo TextView bằng code, tránh lồng ListView trong ScrollView
             for (Review rv : reviews) {

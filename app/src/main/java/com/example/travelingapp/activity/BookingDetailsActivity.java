@@ -131,7 +131,7 @@ public class BookingDetailsActivity extends AppCompatActivity {
         screen.paragraph(status(booking) + " · #" + Booking.displayId(booking.id));
         screen.card("Kỳ nghỉ của bạn", dates(booking));
         boolean hasReceipt = DemoReceipt.available(booking);
-        String amount = PricingUtil.money(booking.total) + " USD";
+        String amount = PricingUtil.money(booking.total);
         screen.card("Thanh toán", hasReceipt
                 ? "Tổng đã trả (demo) · " + amount + "\n" + DemoReceipt.payment(booking)
                         + "\nMã thanh toán · " + booking.refCode + "\nĐặt lúc " + booking.createdAt
@@ -150,7 +150,10 @@ public class BookingDetailsActivity extends AppCompatActivity {
                         .show(), false));
         screen.body.addView(screen.button("Xem chính sách huỷ", () ->
                 startActivity(StayInformationActivity.openBookedPolicy(this, booking.id)), false));
-        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, booking.id)), false));
+        screen.body.addView(screen.button("Nhắn chủ nhà",
+                () -> startActivity(ChatActivity.openHost(this, booking.listingId, 0)), false));
+        screen.body.addView(screen.button("Hỏi trợ lý AI về đơn này",
+                () -> startActivity(ChatActivity.open(this, booking.id)), false));
         if (Constants.STATUS_COMPLETED.equals(booking.status)) {
             screen.body.addView(screen.button("Xem chỗ ở và viết đánh giá", () -> startActivity(
                     new Intent(this, DetailActivity.class)

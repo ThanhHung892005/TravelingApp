@@ -19,8 +19,8 @@ public class CheckoutQuoteTest {
         assertNotNull(quote);
         assertEquals(8, quote.nights);
         assertEquals(160, quote.roomTotal, 0.001);
-        assertEquals(10, quote.fee, 0.001);
-        assertEquals(170, quote.total, 0.001);
+        assertEquals(16, quote.fee, 0.001);
+        assertEquals(176, quote.total, 0.001);
     }
 
     @Test public void changingDatesPriceOrPolicyInvalidatesReviewedQuote() {

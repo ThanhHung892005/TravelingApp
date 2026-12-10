@@ -16,6 +16,7 @@ import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.RoleUtil;
+import com.example.travelingapp.util.PricingUtil;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 // Màn hình chính: BottomNavigationView + ViewPager2 + 5 Fragment
@@ -24,6 +25,7 @@ public class MainActivity extends AppCompatActivity {
 
     private ViewPager2 viewPager;
     private BottomNavigationView bottomNav;
+    private String shownCurrency;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,7 +35,7 @@ public class MainActivity extends AppCompatActivity {
         SessionManager session = new SessionManager(this);
         int openTab = Math.max(0, Math.min(4, getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0)));
         if (!session.isLoggedIn()) {
-            startActivity(new Intent(this, PhoneAuthActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
+            startActivity(new Intent(this, LoginActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
             finish();
             return;
         }
@@ -45,7 +47,7 @@ public class MainActivity extends AppCompatActivity {
         }, me -> {
             if (me == null || me.locked) {
                 session.logout();
-                startActivity(new Intent(this, PhoneAuthActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
+                startActivity(new Intent(this, LoginActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
                 finish();
             } else if (Constants.ROLE_ADMIN.equals(me.role) || RoleUtil.needsProfile(me)) {
                 startActivity(RoleUtil.sessionHome(this, me, openTab));
@@ -53,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         setContentView(R.layout.activity_main);
+        shownCurrency = PricingUtil.currency();
 
         viewPager = findViewById(R.id.viewPager);
         bottomNav = findViewById(R.id.bottomNav);
@@ -92,11 +95,27 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Vừa đổi tiền tệ trong Cài đặt -> vẽ lại các tab
+        if (shownCurrency != null && !shownCurrency.equals(PricingUtil.currency())) {
+            getIntent().putExtra(Constants.EXTRA_OPEN_TAB, viewPager.getCurrentItem());
+            recreate();
+            return;
+        }
         if (bottomNav != null) {
             int userId = new SessionManager(this).getUserId();
-            if (ChatActivity.welcomeUnread(this, userId)) bottomNav.getOrCreateBadge(R.id.nav_inbox).setNumber(1);
-            else bottomNav.removeBadge(R.id.nav_inbox);
+            int welcome = ChatActivity.welcomeUnread(this, userId) ? 1 : 0;
+            showInboxBadge(welcome);
+            Net.run(this, () -> {
+                try (ApiClient db = new ApiClient(this)) {
+                    return db.unreadHostMessages();
+                }
+            }, unread -> showInboxBadge(welcome + unread), error -> { });
         }
+    }
+
+    private void showInboxBadge(int count) {
+        if (count > 0) bottomNav.getOrCreateBadge(R.id.nav_inbox).setNumber(count);
+        else bottomNav.removeBadge(R.id.nav_inbox);
     }
 
     public void openTab(int position) {

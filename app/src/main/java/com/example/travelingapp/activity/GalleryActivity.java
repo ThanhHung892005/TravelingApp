@@ -1,10 +1,10 @@
 package com.example.travelingapp.activity;
 
+import com.example.travelingapp.util.Images;
 import com.example.travelingapp.R;
 
 import android.content.Context;
 import android.os.Bundle;
-import android.content.res.Resources;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -49,7 +49,8 @@ public class GalleryActivity extends AppCompatActivity {
 
     private static void addPhoto(Context context, Set<String> photos, String name) {
         if (name != null && !name.isEmpty()
-                && context.getResources().getIdentifier(name, "drawable", context.getPackageName()) != 0) {
+                && (Images.isUploaded(name)
+                || context.getResources().getIdentifier(name, "drawable", context.getPackageName()) != 0)) {
             photos.add(name);
         }
     }
@@ -91,7 +92,7 @@ public class GalleryActivity extends AppCompatActivity {
         viewer = false;
         SpecScreen screen = new SpecScreen(this, "Ảnh", this::finish);
         screen.heading(stayName);
-        screen.paragraph(photos.length == 0 ? "Chưa có ảnh" : photos.length + (photos.length == 1 ? " photo" : " photos"));
+        screen.paragraph(photos.length == 0 ? "Chưa có ảnh" : photos.length + " ảnh");
         if (photos.length > 0) {
             GridView grid = new GridView(this);
             grid.setNumColumns(2);
@@ -114,7 +115,7 @@ public class GalleryActivity extends AppCompatActivity {
                     ImageView image = (ImageView) tile.getChildAt(0);
                     showPhoto(image, getItem(index), index);
                     image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                    tile.setContentDescription("Mở ảnh " + (index + 1) + " of " + stayName);
+                    tile.setContentDescription("Mở ảnh " + (index + 1) + " của " + stayName);
                     ((TextView) tile.getChildAt(1)).setText("Ảnh " + (index + 1));
                     return tile;
                 }
@@ -176,18 +177,8 @@ public class GalleryActivity extends AppCompatActivity {
 
     private void showPhoto(ImageView image, String drawable, int index) {
         String label = stayName + " · Ảnh " + (index + 1);
-        image.setOnClickListener(null);
-        image.setClickable(false);
         image.setContentDescription(label);
-        try {
-            int resId = getResources().getIdentifier(drawable, "drawable", getPackageName());
-            if (resId == 0) throw new Resources.NotFoundException();
-            image.setImageResource(resId);
-        } catch (Resources.NotFoundException error) {
-            image.setImageResource(android.R.drawable.ic_menu_gallery);
-            image.setContentDescription(label + " không tải được. Chạm để thử lại.");
-            image.setOnClickListener(view -> showPhoto(image, drawable, index));
-        }
+        Images.show(image, drawable);
     }
 
     private static final class ViewerPhoto extends RecyclerView.ViewHolder {

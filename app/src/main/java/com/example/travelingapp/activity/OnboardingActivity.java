@@ -25,7 +25,7 @@ public class OnboardingActivity extends AppCompatActivity {
             "Chọn ngày đi và tìm chỗ ở đủ chỗ cho mọi người.",
             "Xem giá và chính sách huỷ trước khi xác nhận."
     };
-    private static final int[] IMAGES = {R.drawable.onboarding_cover, R.drawable.room2, R.drawable.room3};
+    private static final int[] IMAGES = {R.drawable.pic1, R.drawable.pic2, R.drawable.pic3};
     private int page;
 
     public static boolean completed(Context context) {
@@ -85,7 +85,7 @@ public class OnboardingActivity extends AppCompatActivity {
     private void complete() {
         if (!getIntent().getBooleanExtra(REPLAY, false)) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(COMPLETED, true).apply();
-            startActivity(new Intent(this, PhoneAuthActivity.class).putExtra(PhoneAuthActivity.REGISTER, true));
+            startActivity(new Intent(this, LoginActivity.class));
         }
         finish();
     }
