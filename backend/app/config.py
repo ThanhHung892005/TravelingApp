@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     otp_max_per_hour: int = 5
     # Web client ID của Google (công khai, trùng strings.xml của app); token phải cấp cho đúng ID này
     google_client_id: str = "774056046558-k53ruo728pgahltti8gg2hnm83q2kp43.apps.googleusercontent.com"
+    # Cấu hình Google ADK / Gemini (chỉ lưu trong backend/.env, không đưa vào APK)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_embedding_model: str = "gemini-embedding-001"
 
     model_config = SettingsConfigDict(env_file=".env")
 

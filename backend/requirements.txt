@@ -6,4 +6,7 @@ pyjwt
 pydantic-settings
 email-validator
 httpx
+google-adk
+pgvector
+tzdata
 pytest

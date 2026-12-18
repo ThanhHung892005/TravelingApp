@@ -6,7 +6,8 @@ from sqlalchemy import select, text
 
 from . import models as m
 from .db import Base, SessionLocal, engine
-from .routers import admin, auth, chat, guest, host, messages
+from .policy_seed import seed_policies
+from .routers import admin, agent, auth, chat, guest, host, messages
 from .seed import add_extra_listings, seed
 
 @asynccontextmanager
@@ -16,14 +17,15 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Traveling API", version="2.0", lifespan=lifespan)
-for r in (auth.router, guest.router, host.router, admin.router, chat.router, messages.router):
+for r in (auth.router, guest.router, host.router, admin.router, chat.router, messages.router, agent.router):
     app.include_router(r, prefix="/api/v1")
 
 
 def init_db(with_seed: bool = True):
-    """Tạo bảng + ràng buộc chống trùng ngày; nạp dữ liệu mẫu nếu CSDL trống."""
+    """Tạo bảng + ràng buộc chống trùng ngày + extension pgvector; nạp dữ liệu mẫu nếu CSDL trống."""
     with engine.begin() as c:
         c.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
+        c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     inspector_has = engine.dialect.has_table(engine.connect(), "users")
     Base.metadata.create_all(engine)
     if not inspector_has:
@@ -36,6 +38,7 @@ def init_db(with_seed: bool = True):
             if db.scalar(select(m.User.id).limit(1)) is None:
                 seed(db)
             add_extra_listings(db)
+            seed_policies(db)
 
 
 # Cột thêm ở V2.1: CSDL dev cũ chưa có thì thêm vào (create_all không tự sửa bảng đã tồn tại)
@@ -68,6 +71,7 @@ MIGRATIONS = [
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_request ON bookings (user_id, request_key)",
     "UPDATE listings SET policy_version='local-bali-demo-v2', policy_zone='Asia/Makassar' "
     "WHERE name='Nhà trên cây Balian' AND policy_zone IS NULL",
+    "CREATE INDEX IF NOT EXISTS ix_policy_embedding ON policy_clauses USING hnsw (embedding vector_cosine_ops)",
 ]
 
 

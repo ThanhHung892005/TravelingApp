@@ -11,8 +11,12 @@ from datetime import date
 
 from app import models as m
 from app import rules
+from app.agent.embeddings import MockEmbedder, set_embedder_override
 from app.db import Base, SessionLocal, engine
 from app.main import app, init_db
+
+# Ensure pytest never calls live Gemini Embedding API during fresh_db() / init_db()
+set_embedder_override(MockEmbedder())
 
 
 @pytest.fixture(autouse=True)

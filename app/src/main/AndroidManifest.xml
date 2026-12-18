@@ -36,6 +36,7 @@
         <activity android:name=".activity.NotificationsActivity" />
         <activity android:name=".activity.PaymentMethodActivity" />
         <activity android:name=".activity.ChatActivity" />
+        <activity android:name=".activity.AgentChatActivity" />
         <activity android:name=".activity.MainActivity" />
         <activity android:name=".activity.SearchActivity"
             android:theme="@style/Theme.TravelingApp.Sheet" />
