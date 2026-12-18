@@ -274,7 +274,7 @@ def tool_check_availability_and_quote(
         "priceBreakdown": {
             "pricePerNight": l.price,
             "nights": n,
-            "extraFees": rules.EXTRA_FEES,
+            "serviceFee": rules.fee(l.price * n),  # phí dịch vụ theo % (V2), không còn phí phụ cố định
             "totalPrice": total,
             "currency": "USD",
         },
