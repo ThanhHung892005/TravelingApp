@@ -6,8 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.agent.embeddings import MockEmbedder, set_embedder_override
 from app.db import Base, SessionLocal, engine
 from app.main import app, init_db
+
+# Ensure pytest never calls live Gemini Embedding API during fresh_db() / init_db()
+set_embedder_override(MockEmbedder())
 
 
 @pytest.fixture(autouse=True)

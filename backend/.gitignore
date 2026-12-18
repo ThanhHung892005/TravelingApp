@@ -2,4 +2,6 @@
 .pgdata/
 __pycache__/
 .pytest_cache/
-.env
+.adk/
+.env*
+!.env.example
