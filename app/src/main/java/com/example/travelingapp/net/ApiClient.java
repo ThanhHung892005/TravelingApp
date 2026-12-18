@@ -3,6 +3,8 @@ package com.example.travelingapp.net;
 import android.content.Context;
 
 import com.example.travelingapp.R;
+import com.example.travelingapp.agent.model.ActionCard;
+import com.example.travelingapp.agent.model.AgentReply;
 import com.example.travelingapp.model.Booking;
 import com.example.travelingapp.model.DemoConversation;
 import com.example.travelingapp.model.DemoMessage;
@@ -53,11 +55,16 @@ public class ApiClient implements AutoCloseable {
 
     // Trả về JSON (JSONObject hoặc JSONArray) hoặc null nếu body rỗng
     private Object call(String method, String path, JSONObject body) {
+        return call(method, path, body, 15000);
+    }
+
+    // readTimeoutMs: trợ lý AI trả lời lâu hơn các API thường
+    private Object call(String method, String path, JSONObject body, int readTimeoutMs) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(base + path).openConnection();
             c.setConnectTimeout(8000);
-            c.setReadTimeout(15000);
+            c.setReadTimeout(readTimeoutMs);
             c.setRequestMethod(method);
             c.setRequestProperty("Accept", "application/json");
             String token = session.getToken();
@@ -667,5 +674,40 @@ public class ApiClient implements AutoCloseable {
     public boolean saveDemoMessage(int ignoredUserId, int threadId, String messageId, String text) {
         call("POST", "chat/" + threadId, json("messageId", messageId, "text", text));
         return true;
+    }
+
+    // ===================== TRỢ LÝ AI =====================
+    // optString của org.json trả về chữ "null" khi server gửi null; hàm này trả "" cho null hoặc thiếu
+    private static String str(JSONObject o, String key) {
+        return o.isNull(key) ? "" : o.optString(key, "");
+    }
+
+    // history: các lượt gần nhất, mỗi phần tử {"sender": "USER"/"ASSISTANT", "text": "..."}
+    // Server cho Gemini tối đa 25 giây nên chờ đọc 35 giây.
+    public AgentReply agentChat(String message, JSONArray history) {
+        JSONObject res = obj(call("POST", "agent/chat", json("message", message, "locale", "vi", "history", history), 35000));
+        AgentReply reply = new AgentReply(str(res, "messageText"), str(res, "errorType"),
+                str(res, "retryablePrompt"));
+        JSONArray cards = res.optJSONArray("actionCards");
+        for (int i = 0; cards != null && i < cards.length(); i++) {
+            JSONObject c = cards.optJSONObject(i);
+            if (c == null) continue;
+            ActionCard.Type type;
+            try {
+                type = ActionCard.Type.valueOf(c.optString("type"));
+            } catch (IllegalArgumentException e) {
+                continue;   // loại thẻ app chưa biết: bỏ qua
+            }
+            reply.cards.add(new ActionCard(type, str(c, "title"), str(c, "subtitle"),
+                    str(c, "priceOrBadge"), c.optInt("bookingId"), c.optInt("listingId"),
+                    str(c, "checkInDate"), str(c, "checkOutDate"),
+                    c.optInt("guestCount"), c.optInt("childCount"), str(c, "clauseId")));
+        }
+        JSONArray shortcuts = res.optJSONArray("quickShortcuts");
+        for (int i = 0; shortcuts != null && i < shortcuts.length(); i++) {
+            JSONObject s = shortcuts.optJSONObject(i);
+            if (s != null) reply.shortcuts.add(new AgentReply.Shortcut(str(s, "label"), str(s, "actionType")));
+        }
+        return reply;
     }
 }

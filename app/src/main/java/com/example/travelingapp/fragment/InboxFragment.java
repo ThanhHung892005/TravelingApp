@@ -19,6 +19,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import com.example.travelingapp.R;
+import com.example.travelingapp.activity.AgentChatActivity;
 import com.example.travelingapp.activity.ChatActivity;
 import com.example.travelingapp.activity.HostReportActivity;
 import com.example.travelingapp.model.User;
@@ -205,6 +206,12 @@ public class InboxFragment extends Fragment {
             if (!plain(all).contains(query)) continue;
             if (thread.bookingId == 0) support = thread;
             else byBooking.add(thread);
+        }
+        // Trợ lý du lịch AI thật (server + Gemini). Admin không có tab Hộp thư nên không cần kiểm tra vai trò ở đây.
+        if (plain("Trợ lý du lịch AI tìm chỗ ở báo giá đơn đặt").contains(query)) {
+            addRow("Trợ lý du lịch", "AI · tìm chỗ ở, báo giá, đơn đặt, chính sách", "Hỏi bằng lời của bạn", "",
+                    R.drawable.ic_tab_search, true, "",
+                    () -> startActivity(new Intent(requireContext(), AgentChatActivity.class)));
         }
         if (support != null) {
             // Chưa từng nhắn thì không thêm "Bạn:" vào lời mời
