@@ -240,12 +240,16 @@ def tool_check_availability_and_quote(
             )
         )
         return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "EXCEEDS_CAPACITY"}
-    if services.has_booking(db, l.id, ci, co):
-        return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "BOOKING_CONFLICT"}
-    if services.is_blocked(db, l.id, ci, co):
-        return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "BLOCKED_BY_HOST"}
-
+    # Đơn của chính mình trùng ngày phải báo trước "đã kín": nếu không, đơn của mình ở chính chỗ này bị báo nhầm là người khác đặt
     user_overlap = services.overlaps_own(db, user.id, ci, co)   # dùng chung luật với lúc đặt thật
+    if not user_overlap:
+        if services.has_booking(db, l.id, ci, co):
+            return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "BOOKING_CONFLICT"}
+        if services.is_blocked(db, l.id, ci, co):
+            return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "BLOCKED_BY_HOST"}
+        # Người khác đang giữ chỗ lúc thanh toán: đặt thật sẽ bị 409, nên báo giá không được nói "còn trống"
+        if services.held_by_other(db, user.id, l.id, ci, co):
+            return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "HELD_BY_OTHER"}
     if user_overlap:
         action_cards.append(
             ActionCard(

@@ -2,6 +2,38 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 18/12/2026 (nhánh V2, chưa push)
+
+### Gộp nhánh trợ lý AI vào V2
+- Gộp `001-ai-travel-agent` (trợ lý Gemini + tra chính sách bằng pgvector), giải quyết 5 xung đột.
+- Server mới cần **pgvector**: chạy bằng `docker compose up --build` (Postgres 14 cục bộ không có).
+
+### Sửa phía server cho khớp luật V2
+- Phí dịch vụ 10% thay phí phụ cố định (`extraFees` thành `serviceFee`); câu lệnh cho AI nói đúng phí.
+- Báo giá và tìm kiếm có người lớn / trẻ em như lúc đặt thật; dùng chung `services.overlaps_own`.
+- Thêm loại City, Rural; tiện nghi tự do; thẻ hành động đổi chữ theo vi/en.
+- `/agent/chat` không còn chặn cả server; giới hạn 8 tin/phút, 60 tin/giờ (429); timeout Gemini 25 giây.
+- `.env.example` đặt lại `OTP_DEV_ECHO=false`. 7 test mới, tổng 83 test qua.
+
+### Màn chat trợ lý du lịch (Android)
+- Tab Hộp thư, dòng "Trợ lý du lịch": bong bóng chat, thẻ mở Chi tiết / Xác nhận đặt / Đơn / Báo cáo, gợi ý nhanh, "Thử lại", lưu trong máy.
+- Sửa lỗi câu trả lời thành công bị hiện như lỗi (`optString` trả chữ "null").
+
+### Chạy không cần cáp
+- Thêm APK `share/TravelingApp-wifi.apk` trỏ tới IP Wi-Fi của Mac (`192.168.1.221`); `share/` đã vào `.gitignore`.
+- Đã đưa V2 lên `main`.
+
+### Chưa kiểm tra hoặc còn tồn tại
+- Chưa thử Gemini thật (cần `GEMINI_API_KEY`); chưa push V2 sau khi gộp agent.
+- Địa chỉ IP trong `strings.xml` chưa commit, đừng đưa lên main.
+- Chưa có nội dung đầy đủ khi bấm thẻ điều khoản, chưa hiện ảnh trên thẻ.
+- Hai dòng "Trợ lý du lịch" và "Trợ lý AI" ở Hộp thư dễ nhầm.
+
+## 18/12/2026 - kiểm tra nghiệp vụ trợ lý AI (chưa commit)
+- Thêm `backend/tests/test_agent_audit.py` (11 test): báo giá khớp đặt thật, biên ngày, quyền chỗ ở, xem trước hoàn tiền = huỷ thật (cả chính sách mặc định và Bali), doanh thu chủ nhà, tìm kiếm, phân quyền endpoint.
+- Sửa 2 lỗi nghiệp vụ trong `agent/tools.py` (báo giá): người khác đang giữ chỗ thì báo `HELD_BY_OTHER` (trước đây báo còn trống nhưng đặt thật bị 409); đơn của chính mình trùng ngày báo `USER_OVERLAP` (trước đây báo nhầm `BOOKING_CONFLICT`).
+- Pytest 94/94 qua (pgvector Docker).
+
 ## 10/12/2026 (chưa commit)
 
 ### Sửa tab Yêu thích
