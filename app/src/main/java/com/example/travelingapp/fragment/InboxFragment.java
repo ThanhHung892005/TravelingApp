@@ -132,6 +132,8 @@ public class InboxFragment extends Fragment {
                 return;
             }
             list.removeAllViews();
+            // Trợ lý du lịch tự gọi server riêng, không cần danh sách tin nhắn: vẫn cho mở khi danh sách tải lỗi
+            if (!hostTab) addTravelAssistantRow();
             list.addView(screen.text("Không tải được cuộc trò chuyện.", 15, SpecScreen.MUTED, false));
             list.addView(screen.button("Thử lại", this::load, false));
         });
@@ -208,11 +210,7 @@ public class InboxFragment extends Fragment {
             else byBooking.add(thread);
         }
         // Trợ lý du lịch AI thật (server + Gemini). Admin không có tab Hộp thư nên không cần kiểm tra vai trò ở đây.
-        if (plain("Trợ lý du lịch AI tìm chỗ ở báo giá đơn đặt").contains(query)) {
-            addRow("Trợ lý du lịch", "AI · tìm chỗ ở, báo giá, đơn đặt, chính sách", "Hỏi bằng lời của bạn", "",
-                    R.drawable.ic_tab_search, true, "",
-                    () -> startActivity(new Intent(requireContext(), AgentChatActivity.class)));
-        }
+        if (plain("Trợ lý du lịch AI tìm chỗ ở báo giá đơn đặt").contains(query)) addTravelAssistantRow();
         if (support != null) {
             // Chưa từng nhắn thì không thêm "Bạn:" vào lời mời
             addAiRow(support, ChatActivity.SUPPORT, support.time.isEmpty()
@@ -225,6 +223,13 @@ public class InboxFragment extends Fragment {
             for (DemoConversation thread : byBooking) addAiRow(thread, thread.subject, thread.preview, false);
         }
         if (list.getChildCount() == 0) empty("Không có cuộc trò chuyện phù hợp.");
+    }
+
+    /** Dòng "Trợ lý du lịch" (AgentChatActivity); dùng cả khi tải danh sách thành công lẫn lỗi. */
+    private void addTravelAssistantRow() {
+        addRow("Trợ lý du lịch", "AI · tìm chỗ ở, báo giá, đơn đặt, chính sách", "Hỏi bằng lời của bạn", "",
+                R.drawable.ic_tab_search, true, "",
+                () -> startActivity(new Intent(requireContext(), AgentChatActivity.class)));
     }
 
     private void addAiRow(DemoConversation thread, String title, String preview, boolean unread) {

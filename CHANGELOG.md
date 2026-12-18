@@ -29,6 +29,9 @@ Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới
 - Chưa có nội dung đầy đủ khi bấm thẻ điều khoản, chưa hiện ảnh trên thẻ.
 - Hai dòng "Trợ lý du lịch" và "Trợ lý AI" ở Hộp thư dễ nhầm.
 
+## 18/12/2026 - Hộp thư vẫn hiện "Trợ lý du lịch" khi tải tin nhắn lỗi (chưa commit)
+- `InboxFragment`: tách `addTravelAssistantRow()`; khi `messages/threads` lỗi (vd server cũ trả 404) vẫn hiện dòng trợ lý để mở chat, kèm thông báo lỗi và nút "Thử lại". Đã thử trên máy ảo với server cũ.
+
 ## 18/12/2026 - kiểm tra nghiệp vụ trợ lý AI (chưa commit)
 - Thêm `backend/tests/test_agent_audit.py` (11 test): báo giá khớp đặt thật, biên ngày, quyền chỗ ở, xem trước hoàn tiền = huỷ thật (cả chính sách mặc định và Bali), doanh thu chủ nhà, tìm kiếm, phân quyền endpoint.
 - Sửa 2 lỗi nghiệp vụ trong `agent/tools.py` (báo giá): người khác đang giữ chỗ thì báo `HELD_BY_OTHER` (trước đây báo còn trống nhưng đặt thật bị 409); đơn của chính mình trùng ngày báo `USER_OVERLAP` (trước đây báo nhầm `BOOKING_CONFLICT`).
