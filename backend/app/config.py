@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-001"
+    # Trợ lý AI: giới hạn lượt gọi mỗi người và thời gian chờ Gemini (app nên đặt thời gian chờ đọc lớn hơn số này)
+    agent_per_minute: int = 8
+    agent_per_hour: int = 60
+    agent_timeout_seconds: float = 25.0
 
     model_config = SettingsConfigDict(env_file=".env")
 

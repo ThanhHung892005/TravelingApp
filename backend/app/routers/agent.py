@@ -1,11 +1,15 @@
 """AI Travel Agent endpoint: POST /api/v1/agent/chat (authenticated via Bearer JWT)."""
+import asyncio
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models as m
+from ..config import settings
 from ..db import get_db
 from ..deps import current_user, fail
+from ..agent import ratelimit
 from ..agent.llm import AgentRunner
 from ..agent.orchestrator import AgentOrchestrator
 from ..agent.schemas import AgentChatIn, AgentResponse, PolicyClauseOut
@@ -25,8 +29,9 @@ def get_orchestrator() -> AgentOrchestrator:
     return AgentOrchestrator(runner=_runner_override)
 
 
+# Hàm thường (def), FastAPI chạy trong luồng riêng: truy vấn DB và gọi Gemini chờ lâu không làm đứng cả server.
 @router.post("/chat", response_model=AgentResponse)
-async def agent_chat(
+def agent_chat(
     body: AgentChatIn,
     u: m.User = Depends(current_user),
     db: Session = Depends(get_db),
@@ -36,7 +41,9 @@ async def agent_chat(
         fail(403, "Trợ lý đặt phòng chỉ dành cho Khách và Chủ nhà")
     if not body.message.strip():
         fail(400, "Tin nhắn không được để trống")
-    return await orchestrator.handle_chat(db, u, body)
+    if not ratelimit.allow(u.id, settings.agent_per_minute, settings.agent_per_hour):
+        fail(429, "Bạn gửi tin nhắn quá nhanh, vui lòng thử lại sau ít phút")
+    return asyncio.run(orchestrator.handle_chat(db, u, body))
 
 
 @router.get("/policies/{clause_id}", response_model=PolicyClauseOut)

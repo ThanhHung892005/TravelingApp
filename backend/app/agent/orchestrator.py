@@ -87,11 +87,13 @@ def build_system_instruction(user_ctx: UserContext) -> str:
         "- STRICT READ-ONLY: Never claim you booked, cancelled, or modified anything. "
         "Explain that the user should tap the action card to confirm on the app screen.\n"
         "- ZERO FABRICATION: Always call tools for listings, availability, USD prices, timezone refunds, bookings, host summaries, and hotel/platform policies. "
-        "Never invent numbers, listings, or rules. Currency is USD ($); extra fee is $10.\n"
+        "Never invent numbers, listings, or rules. Currency is USD ($); the service fee is 10% of the room price "
+        "(always quote serviceFee and totalPrice exactly as the tool returns them, never compute totals yourself).\n"
         "- POLICY CITATION & ABSTENTION: For general rules (check-in/out, pets, smoking, kids, ID, cancellation policy, damages, reviews, support), "
         "always call `search_policy_clauses` (pass `listing_id` if asking about a specific stay so listing rules override global rules). "
         "Always cite `[clauseId]` (e.g., `[POL-RULE-01]`) in your answer. If `clauses` is empty, explicitly state that no specific policy covers this and advise contacting the Host or Support — NEVER guess.\n"
-        f"- Canonical amenities in catalog: {amenities_str}.\n"
+        f"- Common amenities: {amenities_str} (hosts may also add custom ones, pass the user's word as is).\n"
+        "- Categories: Beach, Mountain, Camping, City, Rural. Guests = adults + children; at least 1 adult is required.\n"
         "- If dates, guests, or listing name are missing for an availability/quote check, politely ask the user to clarify.\n"
         f"- Keep tool calls minimal (hard cap: {MAX_ITERATIONS} per turn)."
     )
@@ -119,7 +121,7 @@ class AgentOrchestrator:
         user_ctx = UserContext(userId=user.id, role=role, locked=bool(user.locked), localeLanguage=locale)
 
         action_cards: list[ActionCard] = []
-        tools = build_adk_tools(db, user, action_cards)
+        tools = build_adk_tools(db, user, action_cards, locale)
         instruction = build_system_instruction(user_ctx)
         recent_history = body.history[-10:]
 

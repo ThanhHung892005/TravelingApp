@@ -11,6 +11,7 @@ from datetime import date
 
 from app import models as m
 from app import rules
+from app.agent import ratelimit
 from app.agent.embeddings import MockEmbedder, set_embedder_override
 from app.db import Base, SessionLocal, engine
 from app.main import app, init_db
@@ -24,6 +25,7 @@ def fresh_db():
     """Mỗi test bắt đầu với CSDL mẫu mới."""
     Base.metadata.drop_all(engine)
     init_db()
+    ratelimit.reset()
     yield
 
 

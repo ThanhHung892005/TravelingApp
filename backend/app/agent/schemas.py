@@ -39,6 +39,7 @@ class ActionCard(BaseModel):
     checkInDate: str | None = None
     checkOutDate: str | None = None
     guestCount: int = Field(default=0, ge=0)
+    childCount: int = Field(default=0, ge=0)   # trong số guestCount có bao nhiêu trẻ em
 
 
 class PolicyClauseOut(BaseModel):

@@ -9,7 +9,7 @@ from ..config import settings
 from .guardrails import GuardrailGate
 from .schemas import AgentErrorType, HistoryTurn, UserContext
 
-TURN_TIMEOUT_SECONDS = 30.0
+TURN_TIMEOUT_SECONDS = 25.0   # mặc định; chạy thật lấy từ settings.agent_timeout_seconds
 
 
 @dataclass
@@ -50,10 +50,10 @@ def _classify_exception(exc: Exception) -> AgentErrorType:
 class AdkAgentRunner:
     """Production runner powered by Google ADK (LlmAgent + Runner + InMemorySessionService)."""
 
-    def __init__(self, api_key: str | None = None, model: str | None = None, timeout_seconds: float = TURN_TIMEOUT_SECONDS):
+    def __init__(self, api_key: str | None = None, model: str | None = None, timeout_seconds: float | None = None):
         self._api_key = api_key
         self._model = model
-        self._timeout = timeout_seconds
+        self._timeout = timeout_seconds if timeout_seconds is not None else settings.agent_timeout_seconds
 
     async def run_turn(
         self,
@@ -68,8 +68,9 @@ class AdkAgentRunner:
         if not api_key:
             return RunnerResult(error_type=AgentErrorType.UNCONFIGURED_API_KEY)
 
-        # Google ADK reads GOOGLE_API_KEY from environment
-        os.environ["GOOGLE_API_KEY"] = api_key
+        # Google ADK đọc GOOGLE_API_KEY từ biến môi trường; chỉ ghi khi đổi để nhiều yêu cầu song song không giẫm nhau
+        if os.environ.get("GOOGLE_API_KEY") != api_key:
+            os.environ["GOOGLE_API_KEY"] = api_key
         model_name = (self._model or settings.gemini_model or "gemini-3.5-flash-lite").strip()
 
         try:
