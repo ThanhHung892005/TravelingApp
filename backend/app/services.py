@@ -106,8 +106,10 @@ def own_booking(db: Session, user_id: int, listing_id: int, ci: date, co: date) 
                                            m.Booking.check_out == co)))
 
 
-def overlaps_own(db: Session, user_id: int, ci: date, co: date) -> bool:
-    return db.scalar(select(exists().where(m.Booking.user_id == user_id, m.Booking.status != "CANCELLED",
+def overlaps_own_listing(db: Session, user_id: int, listing_id: int, ci: date, co: date) -> bool:
+    """Chính mình đã có đơn chồng ngày Ở CHỖ NÀY (chỗ khác thì được: một người đặt nhiều chỗ cùng ngày)."""
+    return db.scalar(select(exists().where(m.Booking.user_id == user_id, m.Booking.listing_id == listing_id,
+                                           m.Booking.status != "CANCELLED",
                                            m.Booking.check_in < co, m.Booking.check_out > ci)))
 
 
@@ -122,8 +124,6 @@ def hold_dates(db: Session, user: m.User, listing_id: int, ci: date, co: date) -
         fail(400, "Ngày không hợp lệ")
     if own_booking(db, user.id, listing_id, ci, co):   # gửi lại sau khi mất mạng
         return rules.HOLD_MINUTES * 60
-    if overlaps_own(db, user.id, ci, co):   # báo ngay lúc vào thanh toán, đừng đợi trả tiền xong
-        fail(409, "Bạn đã có đơn khác trùng ngày này")
     if has_booking(db, listing_id, ci, co) or is_blocked(db, listing_id, ci, co):
         fail(409, "Chỗ ở đã kín ngày này")
     if held_by_other(db, user.id, listing_id, ci, co):
@@ -188,8 +188,6 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
         fail(409, "Chỗ ở đã kín ngày này")
     if held_by_other(db, user.id, listing_id, ci, co):
         fail(409, "Có người đang thanh toán cho ngày này. Hãy thử lại sau ít phút.")
-    if overlaps_own(db, user.id, ci, co):
-        fail(409, "Bạn đã có đơn khác trùng ngày này")
     b = m.Booking(user_id=user.id, listing_id=listing_id, check_in=ci, check_out=co, guests=guests,
                   total=total, status="PAID", ref_code="".join(random.choices("0123456789", k=14)),
                   nightly_rate=l.price, service_fee=rules.fee(l.price * rules.nights(ci, co)),

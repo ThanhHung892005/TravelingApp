@@ -241,7 +241,8 @@ def tool_check_availability_and_quote(
         )
         return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "EXCEEDS_CAPACITY"}
     # Đơn của chính mình trùng ngày phải báo trước "đã kín": nếu không, đơn của mình ở chính chỗ này bị báo nhầm là người khác đặt
-    user_overlap = services.overlaps_own(db, user.id, ci, co)   # dùng chung luật với lúc đặt thật
+    # Một người được đặt nhiều chỗ cùng ngày; chỉ đơn của mình ở CHÍNH chỗ này mới báo USER_OVERLAP
+    user_overlap = services.overlaps_own_listing(db, user.id, l.id, ci, co)
     if not user_overlap:
         if services.has_booking(db, l.id, ci, co):
             return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "BOOKING_CONFLICT"}

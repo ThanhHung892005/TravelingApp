@@ -123,9 +123,10 @@ def test_double_booking_rejected(client, demo, eli):
     assert book(client, eli, 2, 8, 10).status_code == 200          # sát ngày trả phòng thì được
 
 
-def test_same_user_overlap_rejected(client, demo):
+def test_same_user_can_book_several_listings_same_dates(client, demo):
     assert book(client, demo, 2, 5, 8).status_code == 200
-    assert book(client, demo, 3, 6, 9).status_code == 409
+    assert book(client, demo, 3, 6, 9).status_code == 200            # chỗ khác, cùng ngày: được
+    assert book(client, demo, 2, 6, 9).status_code == 409            # cùng chỗ chồng ngày: vẫn bị chặn
 
 
 def test_booking_validation(client, demo, john, admin):

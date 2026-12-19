@@ -2,7 +2,15 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
-## 19/12/2026 - chỉnh giao diện theo ý user (chưa commit)
+## 19/12/2026 - chỉnh giao diện theo ý user
+- Trang chủ: tiêu đề "Bạn muốn đi đâu?", ô tìm kiếm "Chọn địa điểm và ngày đến" (1 dòng) kèm dòng phụ "Điểm đến · Ngày · Số khách".
+- Màn Tìm kiếm: logo riêng cho từng vùng (vector): Toàn quốc = cờ, Miền Bắc = núi + ruộng bậc thang, Miền Trung = biển + bình minh, Miền Nam = dừa + sông nước (`ic_region_north/central/south`).
+- Hộp thư thành bong bóng chat nổi (góc phải dưới, logo máy bay giấy, nền gradient cam→hồng, số tin chủ nhà chưa đọc); bấm mở bảng Hộp thư nhỏ cao ~65% (`InboxSheetFragment`). Tab thứ 4 của thanh dưới đổi thành **Thông báo** (`NotificationsFragment`, có số chưa đọc); gỡ dòng Thông báo khỏi Hồ sơ, xoá `NotificationsActivity`.
+- Hộp thư: bỏ "Trợ lý AI" cũ (dòng chung, tin theo đơn, nút "Hỏi trợ lý về một đơn") và ô "Tìm theo tên, chỗ ở, nội dung"; ô đầu đổi tên "Trợ lý", chỉ còn "Trợ lý du lịch".
+- Đặt chỗ: bỏ nút "Làm mới đặt chỗ" (tab tự tải lại); "Retry" khi lỗi đổi thành "Thử lại". Chi tiết đơn bỏ "Xem chính sách huỷ", "Nhắn chủ nhà", "Hỏi trợ lý AI về đơn này"; đơn đã hoàn thành chỉ còn nút "Viết đánh giá". Màn Thành công cũng bỏ "Xem chính sách huỷ".
+- Sửa lỗi: bấm "Xem chỗ ở" trong chat trợ lý AI bị văng (màn Chi tiết nhận ngày rỗng, cắt chuỗi gây NullPointerException). Thẻ giờ gửi kèm ngày/số khách (mặc định ngày mai→ngày kia, 1 khách); `DetailActivity` tự đặt ngày mặc định nếu thiếu.
+- Đăng ký / đăng nhập Google lần đầu vào thẳng trang chủ, bỏ màn "Hoàn tất hồ sơ" (server tạo tài khoản với `needs_profile=False`, app `RoleUtil.needsProfile` luôn false). SĐT và ảnh sửa sau ở Hồ sơ.
+- Đặt phòng: một người được đặt NHIỀU chỗ ở cùng ngày (bỏ luật "không trùng đơn của chính mình" ở giữ chỗ/đặt/báo giá AI). Vẫn chặn đặt chồng ngày ở CÙNG một chỗ (kể cả của chính mình). Điều khoản POL-BOOK-01 cập nhật; `seed_policies` nay tự cập nhật điều khoản đã đổi nội dung.
 - Chi tiết chỗ ở: vẫn bỏ dòng "Chủ nhà: tên", nhưng GIỮ nút nhắn tin, nhãn đổi thành "Liên hệ với chỗ ở". Màn chat của khách ghi "Liên hệ với chỗ ở" thay vì tên chủ nhà (chủ nhà vẫn thấy tên khách).
 - Tab đầu đổi "Tìm kiếm" thành **Trang chủ** (icon ngôi nhà mới `ic_tab_home`). Ô tìm kiếm đổi chữ thành "Chọn ngày và địa điểm bạn muốn đến" (cả màn Tìm kiếm), cho phép xuống 2 dòng. Số khách mặc định = 1 (trước là 2).
 - **Chỉ Việt Nam**: server ẩn chỗ ở nước ngoài ở tìm kiếm, yêu thích và trợ lý AI (`search_listings`, `/favorites`); chỗ ở cũ vẫn mở được từ đơn đã đặt. Bộ chọn vùng chỉ còn Toàn quốc / Miền Bắc / Miền Trung / Miền Nam (`rules.VN_REGIONS` ánh xạ thành phố -> miền; thành phố lạ chỉ hiện ở "Toàn quốc"). Form đăng chỗ ở của chủ nhà chỉ còn vùng Việt Nam.

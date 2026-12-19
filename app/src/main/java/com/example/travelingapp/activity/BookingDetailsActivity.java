@@ -148,14 +148,8 @@ public class BookingDetailsActivity extends AppCompatActivity {
                         .setPositiveButton("Lưu bản sao", (dialog, which) ->
                                 receiptFile.launch(Booking.displayId(booking.id) + "-demo-receipt.txt"))
                         .show(), false));
-        screen.body.addView(screen.button("Xem chính sách huỷ", () ->
-                startActivity(StayInformationActivity.openBookedPolicy(this, booking.id)), false));
-        screen.body.addView(screen.button("Nhắn chủ nhà",
-                () -> startActivity(ChatActivity.openHost(this, booking.listingId, 0)), false));
-        screen.body.addView(screen.button("Hỏi trợ lý AI về đơn này",
-                () -> startActivity(ChatActivity.open(this, booking.id)), false));
         if (Constants.STATUS_COMPLETED.equals(booking.status)) {
-            screen.body.addView(screen.button("Xem chỗ ở và viết đánh giá", () -> startActivity(
+            screen.body.addView(screen.button("Viết đánh giá", () -> startActivity(
                     new Intent(this, DetailActivity.class)
                             .putExtra(Constants.EXTRA_LISTING_ID, booking.listingId)
                             .putExtra(Constants.EXTRA_CHECK_IN, DateUtil.addDays(1))

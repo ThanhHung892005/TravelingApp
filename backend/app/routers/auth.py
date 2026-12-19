@@ -107,8 +107,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     if _find(db, email):
         fail(409, "Email này đã có tài khoản")
     _check_otp(db, email, "REGISTER", body.otp)
-    u = m.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password),
-               needs_profile=True)
+    u = m.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password))   # đăng ký xong vào thẳng trang chủ
     db.add(u)
     db.commit()
     return _auth_response(u)
@@ -160,7 +159,7 @@ def google(body: GoogleIn, db: Session = Depends(get_db)):
     u = _find(db, email)
     if u is None:
         u = m.User(email=email, name=(name or email.split("@")[0])[:50], password_hash=hash_password(
-            secrets.token_hex(16)), needs_profile=True)
+            secrets.token_hex(16)))
         db.add(u)
         db.commit()
     if u.locked:

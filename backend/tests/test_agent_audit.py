@@ -92,8 +92,8 @@ def test_own_booking_same_dates_reports_user_overlap(client, demo):
     with SessionLocal() as db:
         q = quote(db, user(db, "demo@gmail.com"), 6, 20, 23)
         assert q["reasonCode"] == "USER_OVERLAP", q["reasonCode"]
-        # Cùng ngày nhưng chỗ khác của chính mình
-        assert quote(db, user(db, "demo@gmail.com"), 7, 21, 22)["reasonCode"] == "USER_OVERLAP"
+        # Cùng ngày nhưng chỗ KHÁC: được đặt (một người đặt nhiều chỗ cùng ngày)
+        assert quote(db, user(db, "demo@gmail.com"), 7, 21, 22)["available"] is True
 
 
 # ---------- 6. Xem trước hoàn tiền phải bằng số tiền huỷ thật ----------

@@ -20,6 +20,7 @@ import com.example.travelingapp.agent.model.AgentReply;
 import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.util.Constants;
+import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.TextWatch;
 import com.example.travelingapp.view.SpecScreen;
@@ -285,7 +286,14 @@ public class AgentChatActivity extends AppCompatActivity {
     private void openCard(ActionCard c) {
         switch (c.type) {
             case OPEN_DETAIL: {
-                Intent i = new Intent(this, DetailActivity.class).putExtra(Constants.EXTRA_LISTING_ID, c.listingId);
+                // Màn Chi tiết cần ngày + số khách: lấy từ thẻ, thiếu thì mặc định ngày mai -> ngày kia, 1 khách
+                boolean hasDates = c.checkIn != null && c.checkIn.length() >= 10 && c.checkOut != null && c.checkOut.length() >= 10;
+                Intent i = new Intent(this, DetailActivity.class)
+                        .putExtra(Constants.EXTRA_LISTING_ID, c.listingId)
+                        .putExtra(Constants.EXTRA_CHECK_IN, hasDates ? c.checkIn : DateUtil.addDays(1))
+                        .putExtra(Constants.EXTRA_CHECK_OUT, hasDates ? c.checkOut : DateUtil.addDays(2))
+                        .putExtra(Constants.EXTRA_GUESTS, Math.max(1, c.guests))
+                        .putExtra(Constants.EXTRA_CHILDREN, c.children);
                 startActivity(i);
                 break;
             }

@@ -61,6 +61,11 @@ public class DetailActivity extends AppCompatActivity {
         checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
         guests = getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1);
         children = getIntent().getIntExtra(Constants.EXTRA_CHILDREN, 0);
+        // Mở từ nơi không kèm ngày (vd thẻ trợ lý AI): mặc định ngày mai -> ngày kia, tránh lỗi khi hiện ngày
+        if (checkIn == null || checkOut == null || checkIn.length() < 10 || checkOut.length() < 10) {
+            checkIn = DateUtil.addDays(1);
+            checkOut = DateUtil.addDays(2);
+        }
 
         // Tải chỗ ở từ server rồi mới dựng màn hình
         Net.run(this, () -> api.getListing(listingId), l -> {

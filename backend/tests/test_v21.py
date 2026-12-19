@@ -103,16 +103,13 @@ def test_profile_phone(client, eli):
     assert client.put(f"{API}/auth/me/profile", json={"phone": ""}, headers=eli).json()["phone"] == ""
 
 
-def test_new_account_must_complete_profile(client):
+def test_new_account_goes_straight_in(client):
     code = client.post(f"{API}/auth/otp/send", json={"email": "moi@gmail.com", "purpose": "REGISTER"}).json()["devOtp"]
     r = client.post(f"{API}/auth/register", json={"email": "moi@gmail.com", "name": "Moi",
                                                   "password": "abcd", "otp": code}).json()
-    assert r["user"]["needsProfile"]
+    assert not r["user"]["needsProfile"]       # không còn bước "Hoàn tất hồ sơ"
     h = {"Authorization": "Bearer " + r["token"]}
-    half = client.put(f"{API}/auth/me/profile", json={"phone": "0912345678"}, headers=h)
-    assert half.json()["needsProfile"]
-    full = client.put(f"{API}/auth/me/profile", json={"contactEmail": "moi@gmail.com"}, headers=h)
-    assert not full.json()["needsProfile"]
+    assert client.put(f"{API}/auth/me/profile", json={"phone": "0912345678"}, headers=h).status_code == 200
 
 
 def test_google_needs_valid_token(client):
@@ -178,11 +175,11 @@ def test_qr_transfer_demo(client, eli):
     assert r.status_code == 200 and r.json()["paymentMethod"] == "Chuyển khoản QR (demo)"
 
 
-def test_hold_rejects_own_overlapping_trip(client, eli):
+def test_hold_allows_other_listing_same_dates(client, eli):
+    # một người đặt được nhiều chỗ khác nhau trong cùng ngày
     assert book(client, eli, listing=2).status_code == 200
     body = {"listingId": 3, "checkIn": add_days(21).isoformat(), "checkOut": add_days(23).isoformat()}
-    r = client.post(f"{API}/holds", json=body, headers=eli)
-    assert r.status_code == 409 and "trùng ngày" in r.json()["detail"]
+    assert client.post(f"{API}/holds", json=body, headers=eli).status_code == 200
 
 
 def test_search_text_ignores_accents():

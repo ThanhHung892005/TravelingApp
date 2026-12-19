@@ -14,9 +14,9 @@ public class RoleUtil {
         return Constants.ROLE_ADMIN.equals(role) ? AdminRequestsActivity.class : MainActivity.class;
     }
 
+    // Không còn bắt "Hoàn tất hồ sơ": đăng ký / đăng nhập xong vào thẳng trang chủ (SĐT, ảnh sửa sau ở Hồ sơ)
     public static boolean needsProfile(User user) {
-        return !Constants.ROLE_ADMIN.equals(user.role)
-                && (user.needsProfile || ProfileFields.normalize(user.name).isEmpty());
+        return false;
     }
 
     public static Intent sessionHome(Context context, User user, int tab) {

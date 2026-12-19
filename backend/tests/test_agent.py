@@ -148,8 +148,8 @@ def test_tool_check_availability_and_quote_rules():
         conflict = tool_check_availability_and_quote(db, eli, action_cards=[], listing_id=1, check_in=d(11), check_out=d(12), guests=2)
         assert conflict["available"] is False and conflict["reasonCode"] == "BOOKING_CONFLICT"
 
-        # User overlap (demo already booked d(10)..d(13) on listing #1, tries listing #2 same dates)
-        overlap = tool_check_availability_and_quote(db, demo, action_cards=[], listing_id=2, check_in=d(11), check_out=d(12), guests=2)
+        # User overlap (demo already booked d(10)..d(13) on listing #1, tries the SAME listing again)
+        overlap = tool_check_availability_and_quote(db, demo, action_cards=[], listing_id=1, check_in=d(11), check_out=d(12), guests=2)
         assert overlap["available"] is False and overlap["reasonCode"] == "USER_OVERLAP"
 
         # Blocked by host

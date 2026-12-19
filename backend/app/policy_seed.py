@@ -21,7 +21,7 @@ POLICY_CLAUSES: list[dict] = [
         "exact_text": (
             "Mỗi đơn đặt phòng trên TravelingApp kéo dài tối thiểu 1 đêm và tối đa 30 đêm, "
             "ngày trả phòng nằm trong vòng 365 ngày kể từ hôm nay. Hệ thống không cho phép đặt trùng ngày "
-            "với đơn đang hoạt động khác trên cùng chỗ ở hoặc trùng lịch cá nhân của chính khách."
+            "với đơn đang hoạt động khác trên cùng chỗ ở. Một khách được đặt nhiều chỗ ở khác nhau trong cùng ngày."
         ),
     },
     {
@@ -247,6 +247,13 @@ def seed_policies(db: Session, embedder: Embedder | None = None) -> int:
     """Idempotently seed all 16 policy clauses and backfill missing embeddings in 1 batch call."""
     emb = embedder or get_embedder()
     existing = {c.clause_id: c for c in db.scalars(select(m.PolicyClause)).all()}
+
+    # Điều khoản đã đổi nội dung trong code thì cập nhật vào DB cũ và nhúng lại vector
+    for item in POLICY_CLAUSES:
+        row = existing.get(item["clause_id"])
+        if row is not None and (row.exact_text != item["exact_text"] or row.title != item["title"]):
+            row.exact_text, row.title, row.keywords = item["exact_text"], item["title"], item["keywords"]
+            row.embedding = None
 
     to_embed_items: list[dict] = []
     for item in POLICY_CLAUSES:
