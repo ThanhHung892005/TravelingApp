@@ -52,10 +52,11 @@ public class SearchActivity extends AppCompatActivity {
     private int children = 0;
 
     // Giá trị lưu/lọc giữ tiếng Anh (khớp chuỗi địa điểm trong DB), hiển thị đổi qua ViText.region
-    private static final String[] REGIONS = {"Anywhere", "Vietnam", "Asia", "Europe", "USA", "Africa"};
+    // App chỉ phục vụ trong Việt Nam: toàn quốc hoặc một trong 3 miền (server đổi miền thành danh sách thành phố)
+    private static final String[] REGIONS = {"Anywhere", "North", "Central", "South"};
     private static final int[] REGION_ICONS = {
-            R.drawable.ic_region_anywhere, R.drawable.ic_region_vietnam, R.drawable.ic_region_asia,
-            R.drawable.ic_region_europe, R.drawable.ic_region_usa, R.drawable.ic_region_africa};
+            R.drawable.ic_region_vietnam, R.drawable.ic_region_north,     // Toàn quốc = cờ; Bắc = núi
+            R.drawable.ic_region_central, R.drawable.ic_region_south};    // Trung = biển; Nam = dừa, sông nước
 
     // Tìm gần đây lưu trong SharedPreferences (tối đa 5 cụm, mới nhất đứng đầu)
     private static final String PREFS_RECENT = "recent_search";

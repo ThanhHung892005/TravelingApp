@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Số tin chưa đọc: nền trắng, chữ và viền đỏ, rõ trên nền cam/hồng của bong bóng -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+    <stroke android:width="2dp" android:color="#D32F2F" />
+    <corners android:radius="12dp" />
+</shape>

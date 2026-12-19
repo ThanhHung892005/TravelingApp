@@ -60,12 +60,12 @@ def test_quote_card_carries_children_and_total_uses_service_fee():
 
 def test_search_children_filter_and_new_categories():
     with SessionLocal() as db:
-        l = db.get(m.Listing, 2)
+        l = db.get(m.Listing, 5)
         l.guests_max, l.max_adults = 4, 1
         db.commit()
         ids = lambda **kw: {x["listingId"] for x in tool_search_listings(db, action_cards=[], limit=50, **kw)["listings"]}
-        assert 2 not in ids(guests=3, children=0)
-        assert 2 in ids(guests=3, children=2)
+        assert 5 not in ids(guests=3, children=0)
+        assert 5 in ids(guests=3, children=2)
         cities = tool_search_listings(db, action_cards=[], category="thành phố", limit=50)["listings"]
         assert cities and all(x["category"] == "City" for x in cities)
 

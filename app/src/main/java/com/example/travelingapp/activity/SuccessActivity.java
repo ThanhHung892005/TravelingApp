@@ -30,7 +30,7 @@ public class SuccessActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_success);
         Anim.pop(findViewById(R.id.imgSuccess));
-        int[] rows = {R.id.tvRef, R.id.tvTime, R.id.tvMethod, R.id.tvAmount, R.id.btnReceipt, R.id.btnViewBooking};
+        int[] rows = {R.id.tvRef, R.id.tvTime, R.id.tvMethod, R.id.tvAmount, R.id.btnReceipt, R.id.btnPolicy, R.id.btnViewBooking};
         for (int i = 0; i < rows.length; i++) Anim.riseIn(findViewById(rows[i]), i + 3);
 
         int bookingId = getIntent().getIntExtra(BookingDetailsActivity.BOOKING_ID, -1);
@@ -68,6 +68,10 @@ public class SuccessActivity extends AppCompatActivity {
                 Toast.makeText(this, getString(R.string.receipt_error), Toast.LENGTH_SHORT).show();
             }
         });
+
+        // Chính sách huỷ chỉ hiện sau khi đã thanh toán
+        findViewById(R.id.btnPolicy).setOnClickListener(v ->
+                startActivity(StayInformationActivity.openBookedPolicy(this, bookingId)));
 
         // "Xem đơn đặt": về MainActivity và mở tab Bookings (vị trí 2)
         findViewById(R.id.btnViewBooking).setOnClickListener(v -> {

@@ -1,19 +1,24 @@
-package com.example.travelingapp.activity;
+package com.example.travelingapp.fragment;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 
+import com.example.travelingapp.activity.BookingDetailsActivity;
+import com.example.travelingapp.model.FeedItem;
 import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
-import com.example.travelingapp.model.FeedItem;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.view.SpecScreen;
@@ -22,61 +27,74 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class NotificationsActivity extends AppCompatActivity {
-    private final ExecutorService reader = Executors.newSingleThreadExecutor();
+// Tab "Thông báo" (trước đây nằm trong Hồ sơ): danh sách thông báo từ server, bấm để đánh dấu đã đọc / mở đơn
+public class NotificationsFragment extends Fragment {
+    private ExecutorService reader;
+    private FrameLayout container;     // khung chứa màn đang hiện (đang tải / lỗi / danh sách)
     private SpecScreen screen;
     private int userId;
     private int restoreScroll;
     private int revision;
 
-    @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        userId = new SessionManager(this).getUserId();
+    @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater,
+            @Nullable ViewGroup parent, @Nullable Bundle state) {
+        userId = new SessionManager(requireContext()).getUserId();
         if (state != null) restoreScroll = state.getInt("scroll");
+        reader = Executors.newSingleThreadExecutor();
+        container = new FrameLayout(requireContext());
+        return container;
     }
 
-    @Override protected void onResume() {
+    @Override public void onResume() {
         super.onResume();
-        if (!currentSession()) {
-            finish();
-            return;
-        }
+        if (!currentSession()) return;
         refresh(screen == null ? restoreScroll : screen.scroll.getScrollY(), null);
     }
 
-    @Override protected void onSaveInstanceState(Bundle state) {
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
         state.putInt("scroll", screen == null ? restoreScroll : screen.scroll.getScrollY());
         super.onSaveInstanceState(state);
     }
 
-    @Override protected void onDestroy() {
+    @Override public void onDestroyView() {
+        revision++;
         reader.shutdownNow();
-        super.onDestroy();
+        screen = null;
+        super.onDestroyView();
+    }
+
+    private void show(View view) {
+        container.removeAllViews();
+        container.addView(view, -1, -1);
     }
 
     private boolean currentSession() {
-        return userId > 0 && new SessionManager(this).getUserId() == userId;
+        return userId > 0 && new SessionManager(requireContext()).getUserId() == userId;
     }
 
     private void refresh(int scrollY, String message) {
         int request = ++revision;
         int accountId = userId;
-        SpecScreen loading = new SpecScreen(this, "Thông báo", this::finish);
-        loading.heading("Cập nhật");
-        ProgressBar progress = new ProgressBar(this);
-        progress.setContentDescription("Đang tải thông báo");
-        loading.body.addView(progress, loading.dp(32), loading.dp(32));
-        setContentView(loading.root);
+        android.content.Context app = requireContext().getApplicationContext();
+        if (screen == null) {   // lần đầu: hiện vòng tải; các lần sau giữ danh sách cũ cho đỡ nháy
+            SpecScreen loading = new SpecScreen(requireContext(), "Thông báo", null);
+            loading.heading("Thông báo");
+            ProgressBar progress = new ProgressBar(requireContext());
+            progress.setContentDescription("Đang tải thông báo");
+            loading.body.addView(progress, loading.dp(32), loading.dp(32));
+            show(loading.root);
+        }
         reader.execute(() -> {
-            try (ApiClient db = new ApiClient(getApplicationContext())) {
+            try (ApiClient db = new ApiClient(app)) {
                 ArrayList<FeedItem> items = db.getFeed(accountId);
-                runOnUiThread(() -> {
+                postUi(() -> {
                     if (canRender(request)) showFeed(items, scrollY, message);
                 });
             } catch (ApiException error) {
-                runOnUiThread(() -> {
+                postUi(() -> {
+                    if (!isAdded()) return;
                     if (error.status == 401) {
-                        Net.defaultFail(this, error);
+                        Net.defaultFail(requireActivity(), error);
                         return;
                     }
                     if (canRender(request)) showReadError(scrollY, message);
@@ -85,20 +103,24 @@ public class NotificationsActivity extends AppCompatActivity {
         });
     }
 
+    private void postUi(Runnable run) {
+        if (getActivity() != null) getActivity().runOnUiThread(run);
+    }
+
     private boolean canRender(int request) {
-        return !isDestroyed() && !isFinishing() && request == revision && currentSession();
+        return isAdded() && getView() != null && request == revision && currentSession();
     }
 
     private void showReadError(int scrollY, String message) {
-        screen = new SpecScreen(this, "Thông báo", this::finish);
+        screen = new SpecScreen(requireContext(), "Thông báo", null);
         screen.heading("Không tải được thông báo");
         screen.body.addView(screen.button("Thử lại", () -> refresh(scrollY, message), false));
-        setContentView(screen.root);
+        show(screen.root);
     }
 
     private void showFeed(ArrayList<FeedItem> items, int scrollY, String message) {
-        screen = new SpecScreen(this, "Thông báo", this::finish);
-        screen.heading("Cập nhật");
+        screen = new SpecScreen(requireContext(), "Thông báo", null);
+        screen.heading("Thông báo");
         long unread = items.stream().filter(item -> item.unread).count();
         screen.paragraph(unread + " chưa đọc");
         if (message != null) {
@@ -122,13 +144,13 @@ public class NotificationsActivity extends AppCompatActivity {
             }
             addItem(item, group.equals("Hôm nay"));
         }
-        setContentView(screen.root);
+        show(screen.root);
         SpecScreen active = screen;
         active.scroll.post(() -> active.scroll.scrollTo(0, scrollY));
     }
 
     private void addItem(FeedItem item, boolean today) {
-        LinearLayout row = new LinearLayout(this);
+        LinearLayout row = new LinearLayout(requireContext());
         row.setMinimumHeight(screen.dp(56));
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(screen.dp(12), screen.dp(10), screen.dp(12), screen.dp(10));
@@ -165,7 +187,7 @@ public class NotificationsActivity extends AppCompatActivity {
         if (!currentSession()) return;
         int scrollY = screen.scroll.getScrollY();
         Net.run(this, () -> {
-            try (ApiClient db = new ApiClient(this)) {
+            try (ApiClient db = new ApiClient(requireContext())) {
                 db.markFeedRead(userId, item == null ? -1 : item.id);
                 // true = đơn của thông báo còn tồn tại
                 return item != null && item.bookingId > 0 ? db.getOwnedBooking(userId, item.bookingId) != null : null;
@@ -174,12 +196,12 @@ public class NotificationsActivity extends AppCompatActivity {
             if (bookingExists == null) {
                 refresh(scrollY, null);
             } else if (bookingExists) {
-                startActivity(BookingDetailsActivity.open(this, item.bookingId));
+                startActivity(BookingDetailsActivity.open(requireContext(), item.bookingId));
             } else {
                 refresh(scrollY, "Đơn đặt chỗ của thông báo này không còn.");
             }
         }, error -> {
-            if (error.status == 401) Net.defaultFail(this, error);
+            if (error.status == 401) Net.defaultFail(requireActivity(), error);
             else refresh(scrollY, "Không cập nhật được trạng thái đã đọc. Hãy thử lại.");
         });
     }

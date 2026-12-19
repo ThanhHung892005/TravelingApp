@@ -27,7 +27,6 @@ import com.example.travelingapp.activity.ChatActivity;
 import com.example.travelingapp.activity.HostHomeActivity;
 import com.example.travelingapp.activity.HostRequestActivity;
 import com.example.travelingapp.activity.MainActivity;
-import com.example.travelingapp.activity.NotificationsActivity;
 import com.example.travelingapp.activity.LoginActivity;
 import com.example.travelingapp.activity.SettingsActivity;
 import com.example.travelingapp.net.ApiClient;
@@ -157,8 +156,6 @@ public class ProfileFragment extends Fragment {
                 () -> ((MainActivity) requireActivity()).openTab(2));
 
         LinearLayout account = menuGroup("Tài khoản");
-        menuRow(account, R.drawable.ic_bell, "Thông báo", unread,
-                () -> startActivity(new Intent(requireContext(), NotificationsActivity.class)));
         menuRow(account, R.drawable.ic_sliders, "Cài đặt", 0,
                 () -> startActivity(new Intent(requireContext(), SettingsActivity.class)));
         menuRow(account, R.drawable.ic_tab_inbox, "Liên hệ hỗ trợ", 0,

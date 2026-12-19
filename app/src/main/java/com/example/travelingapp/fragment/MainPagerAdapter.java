@@ -18,7 +18,7 @@ public class MainPagerAdapter extends FragmentStateAdapter {
         switch (position) {
             case 1:  return new FavoritesFragment();
             case 2:  return new BookingsFragment();
-            case 3:  return new InboxFragment();
+            case 3:  return new NotificationsFragment();
             case 4:  return new ProfileFragment();
             default: return new SearchFragment();
         }

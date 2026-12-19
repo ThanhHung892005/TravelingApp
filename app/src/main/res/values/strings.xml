@@ -19,7 +19,7 @@
     <string name="facilities_amp_services">Tiện nghi &amp; dịch vụ</string>
     <string name="reviews">Đánh giá</string>
     <string name="write_a_review">Viết đánh giá</string>
-    <string name="policies">Chính sách</string>
+    <string name="policies">Nội quy</string>
     <string name="earliest_check_in_14_00_nlates">Nhận phòng sớm nhất: 14:00\nTrả phòng muộn nhất: 12:00</string>
     <string name="description">Mô tả</string>
     <string name="price_range">Khoảng giá</string>
@@ -47,7 +47,7 @@
     <string name="continue_with_google">Tiếp tục với Google</string>
     <string name="text">✕</string>
     <string name="see_all">Xem tất cả</string>
-    <string name="where_to">Bạn muốn đi đâu?</string>
+    <string name="where_to">Chọn ngày và địa điểm bạn muốn đến</string>
     <string name="when">Bạn đi ngày nào?</string>
     <string name="check_in">Nhận phòng</string>
     <string name="check_out">Trả phòng</string>
@@ -73,17 +73,19 @@
     <string name="email">Email</string>
     <string name="save_changes">Lưu thay đổi</string>
     <string name="log_out">Đăng xuất</string>
-    <string name="where_do_you_want_to_stay">Bạn muốn ở đâu?</string>
+    <string name="where_do_you_want_to_stay">Chọn địa điểm và ngày đến</string>
+    <string name="search_hint_sub">Điểm đến · Ngày · Số khách</string>
     <string name="beach">Biển</string>
     <string name="mountain">Núi</string>
     <string name="camping">Cắm trại</string>
     <string name="khong_co_cho_o_phu_hop_hay_thu">Không có chỗ ở phù hợp. Hãy thử đổi ngày, số khách hoặc bộ lọc.</string>
     <string name="vung">Vùng</string>
     <!-- Tab dưới cùng -->
-    <string name="tab_search">Tìm kiếm</string>
+    <string name="tab_search">Trang chủ</string>
     <string name="tab_favorites">Yêu thích</string>
     <string name="tab_bookings">Đặt chỗ</string>
     <string name="tab_inbox">Hộp thư</string>
+    <string name="tab_notifications">Thông báo</string>
     <string name="tab_profile">Hồ sơ</string>
     <!-- Đăng ký / đăng nhập -->
     <string name="login_title_login">Đăng nhập</string>
@@ -114,10 +116,8 @@
     <!-- Chuỗi chuyển từ code Java (Toast, setText, dialog) -->
     <string name="err_date_just_booked">Ngày này vừa có người đặt</string>
     <string name="err_overlap_other_booking">Bạn đã có đơn khác trùng ngày này</string>
-    <string name="confirm_name_price">%1$s  (%2$s/đêm)</string>
+    <string name="confirm_name_price">%1$s</string>
     <string name="confirm_trip">Ngày: %1$s → %2$s (%3$s)\nKhách: %4$d</string>
-    <string name="hold_remaining">Giữ chỗ còn %1$d:%2$02d</string>
-    <string name="hold_expired">Hết thời gian giữ chỗ</string>
     <string name="err_checkin_past">Ngày nhận phòng không được ở quá khứ</string>
     <string name="err_max_guests">Chỗ này chỉ chứa tối đa %1$d khách</string>
     <string name="err_new_date_booked">Ngày mới đã có người đặt</string>
@@ -335,7 +335,7 @@
     <string name="booking_tap_cancel">Chạm để huỷ đơn</string>
     <string name="booking_tap_review">Chạm để xem và đánh giá</string>
     <string name="inbox_empty">Chưa có thông báo nào</string>
-    <string name="search_title">Chuyến đi tiếp theo của bạn</string>
+    <string name="search_title">Bạn muốn đi đâu?</string>
     <string name="per_night">/ đêm</string>
     <string name="view_room">Xem phòng</string>
     <string name="listing_guests">👤 %1$d khách</string>
@@ -362,6 +362,6 @@
     <string name="coordinates_help">Lấy toạ độ: mở Google Maps, nhấn giữ vào đúng vị trí nhà, chạm vào dãy số để sao chép rồi dán vào đây.</string>
     <string name="err_listing_address">Địa chỉ từ 5 đến 200 ký tự</string>
     <string name="err_coordinates">Toạ độ không đúng, dạng: 16.4637, 107.5909</string>
-    <string name="message_host">Nhắn chủ nhà</string>
+    <string name="message_host">Liên hệ với chỗ ở</string>
     <string name="policies_more">Xem nội quy và hỗ trợ</string>
 </resources>

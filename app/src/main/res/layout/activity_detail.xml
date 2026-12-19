@@ -95,11 +95,8 @@
                     android:layout_height="wrap_content" android:layout_marginTop="8dp"
                     android:textColor="@color/tv_hint" />
 
-                <TextView android:id="@+id/tvHost" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="16dp"
-                    android:textColor="@color/tv_text" android:textStyle="bold" />
                 <Button android:id="@+id/btnMessageHost" android:layout_width="match_parent"
-                    android:layout_height="48dp" android:layout_marginTop="8dp"
+                    android:layout_height="48dp" android:layout_marginTop="16dp"
                     android:text="@string/message_host" android:visibility="gone" />
 
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -117,6 +114,14 @@
                     android:layout_height="wrap_content" android:layout_marginTop="4dp" />
 
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp" android:text="@string/policies"
+                    android:textColor="@color/tv_text" android:textSize="18sp"
+                    android:textStyle="bold" />
+                <Button android:id="@+id/btnDetailPolicies" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:minHeight="48dp"
+                    android:layout_marginTop="8dp" android:text="@string/policies_more" />
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="20dp" android:text="@string/reviews"
                     android:textColor="@color/tv_text" android:textSize="18sp"
                     android:textStyle="bold" />
@@ -129,17 +134,6 @@
                     android:background="@drawable/btn_outline" android:text="@string/write_a_review"
                     android:textColor="@color/tv_text" android:visibility="gone"
                     app:backgroundTint="@null" />
-
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp" android:text="@string/policies"
-                    android:textColor="@color/tv_text" android:textSize="18sp"
-                    android:textStyle="bold" />
-                <TextView android:id="@+id/tvPolicy" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="4dp" />
-
-                <Button android:id="@+id/btnDetailPolicies" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:minHeight="48dp"
-                    android:layout_marginTop="8dp" android:text="@string/policies_more" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

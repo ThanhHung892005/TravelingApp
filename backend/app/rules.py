@@ -110,6 +110,19 @@ def add_days(n: int) -> date:
 
 
 # ---------------- Chính sách huỷ theo múi giờ (port từ CancellationPolicy.java) ----------------
+# ---------------- Khu vực Việt Nam (app chỉ hiện chỗ ở trong nước) ----------------
+# Miền theo tên thành phố trong cột location ("Ha Noi, Vietnam, Asia"); thành phố lạ chỉ hiện ở "Toàn quốc"
+VN_REGIONS = {
+    "North": ["Ha Noi", "Sapa", "Ha Long", "Ha Giang", "Moc Chau", "Ninh Binh", "Hai Phong", "Cao Bang", "Mai Chau", "Tam Dao"],
+    "Central": ["Hoi An", "Da Nang", "Da Lat", "Nha Trang", "Hue", "Quy Nhon", "Phong Nha", "Phan Thiet", "Mui Ne"],
+    "South": ["Ho Chi Minh City", "Phu Quoc", "Can Tho", "Ben Tre", "Vung Tau", "Con Dao", "Ca Mau", "Dong Thap"],
+}
+
+
+def is_vietnam(location: str) -> bool:
+    return "vietnam" in (location or "").lower()
+
+
 from datetime import datetime, time, timezone  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 

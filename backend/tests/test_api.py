@@ -77,10 +77,18 @@ def test_reset_password(client):
 
 # ---------- Chỗ ở ----------
 def test_listings_search(client):
-    assert len(client.get(f"{API}/listings").json()) == 31
-    assert len(client.get(f"{API}/listings", params={"category": "Beach"}).json()) == 11
+    # App chỉ hiện chỗ ở trong Việt Nam: 16 chỗ ở, chỗ ở nước ngoài bị ẩn hẳn
+    everything = client.get(f"{API}/listings").json()
+    assert len(everything) == 16 and all("Vietnam" in x["location"] for x in everything)
+    assert len(client.get(f"{API}/listings", params={"category": "Beach"}).json()) == 4
     vn = client.get(f"{API}/listings", params={"location": "Vietnam"}).json()
     assert len(vn) == 16
+    # Lọc theo miền: Bắc 6, Trung 6, Nam 4 (đủ 16, không trùng nhau)
+    regions = {r: {x["id"] for x in client.get(f"{API}/listings", params={"location": r}).json()}
+               for r in ("North", "Central", "South")}
+    assert [len(regions[r]) for r in ("North", "Central", "South")] == [6, 6, 4]
+    assert regions["North"] | regions["Central"] | regions["South"] == {x["id"] for x in everything}
+    assert any(x["location"].startswith("Ha Noi") for x in client.get(f"{API}/listings", params={"location": "North"}).json())
     assert len(client.get(f"{API}/listings", params={"category": "City"}).json()) == 3
     assert len(client.get(f"{API}/listings", params={"category": "Rural"}).json()) == 3
     assert any(x["name"] == "Nhà nghỉ đồi chè" for x in client.get(f"{API}/listings", params={"q": "da lat"}).json())
@@ -91,9 +99,9 @@ def test_listings_search(client):
 
 
 def test_listing_hidden_when_dates_taken(client, demo):
-    assert book(client, demo, 2, 5, 7).status_code == 200
+    assert book(client, demo, 5, 5, 7).status_code == 200
     ids = [x["id"] for x in client.get(f"{API}/listings", params={"checkIn": d(5), "checkOut": d(7)}).json()]
-    assert 2 not in ids and len(ids) == 30
+    assert 5 not in ids and len(ids) == 15
 
 
 # ---------- Đặt phòng ----------
@@ -200,10 +208,13 @@ def test_review_rules(client, demo, eli):
 
 # ---------- Yêu thích ----------
 def test_favorites(client, demo):
-    assert client.post(f"{API}/favorites/3/toggle", headers=demo).json()["favorite"] is True
-    assert client.get(f"{API}/favorites/3", headers=demo).json()["favorite"] is True
-    assert [x["id"] for x in client.get(f"{API}/favorites", headers=demo).json()] == [3]
-    assert client.post(f"{API}/favorites/3/toggle", headers=demo).json()["favorite"] is False
+    assert client.post(f"{API}/favorites/9/toggle", headers=demo).json()["favorite"] is True
+    assert client.get(f"{API}/favorites/9", headers=demo).json()["favorite"] is True
+    assert [x["id"] for x in client.get(f"{API}/favorites", headers=demo).json()] == [9]
+    assert client.post(f"{API}/favorites/9/toggle", headers=demo).json()["favorite"] is False
+    # chỗ ở nước ngoài đã thích từ trước thì không hiện nữa
+    client.post(f"{API}/favorites/3/toggle", headers=demo)
+    assert client.get(f"{API}/favorites", headers=demo).json() == []
 
 
 # ---------- Khoá chủ nhà ----------

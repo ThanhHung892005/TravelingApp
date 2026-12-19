@@ -25,7 +25,10 @@ public class ViTextTest {
         assertEquals("Việt Nam", ViText.region("Vietnam"));
         assertEquals("Mỹ", ViText.region("USA"));
         assertEquals("Châu Phi", ViText.region("Africa"));
-        assertEquals("Mọi nơi", ViText.region("Anywhere"));
+        assertEquals("Toàn quốc", ViText.region("Anywhere"));
+        assertEquals("Miền Bắc", ViText.region("North"));
+        assertEquals("Miền Trung", ViText.region("Central"));
+        assertEquals("Miền Nam", ViText.region("South"));
     }
 
     @Test

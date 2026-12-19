@@ -2,13 +2,13 @@
 <!-- 5 tab dưới cùng, dùng Vector Drawable (xem DemoViewerPaperNNavigation.pdf) -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/nav_search" android:title="@string/tab_search"
-        android:icon="@drawable/ic_tab_search" />
+        android:icon="@drawable/ic_tab_home" />
     <item android:id="@+id/nav_favorites" android:title="@string/tab_favorites"
         android:icon="@drawable/ic_tab_heart" />
     <item android:id="@+id/nav_bookings" android:title="@string/tab_bookings"
         android:icon="@drawable/ic_tab_bookings" />
-    <item android:id="@+id/nav_inbox" android:title="@string/tab_inbox"
-        android:icon="@drawable/ic_tab_inbox" />
+    <item android:id="@+id/nav_notifications" android:title="@string/tab_notifications"
+        android:icon="@drawable/ic_bell" />
     <item android:id="@+id/nav_profile" android:title="@string/tab_profile"
         android:icon="@drawable/ic_tab_profile" />
 </menu>

@@ -3,6 +3,11 @@ package com.example.travelingapp.activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
@@ -26,12 +31,10 @@ import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.HostUtil;
 import com.example.travelingapp.util.DateUtil;
-import com.example.travelingapp.util.CancellationPolicy;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.ViText;
 
-import java.time.Instant;
 import java.util.ArrayList;
 
 // Màn chi tiết chỗ ở. Nhận listing_id + ngày + số khách qua Intent.
@@ -96,7 +99,7 @@ public class DetailActivity extends AppCompatActivity {
         findViewById(R.id.btnDetailPolicies).setOnClickListener(v ->
                 startActivity(StayInformationActivity.open(this, listing.id, checkIn, false)));
 
-        // "Nhắn chủ nhà": không hiện với chỗ ở của chính mình
+        // "Hỏi chủ nhà về chỗ ở này": không hiện với chỗ ở của chính mình
         View message = findViewById(R.id.btnMessageHost);
         message.setVisibility(listing.hostId > 0 && listing.hostId != userId ? View.VISIBLE : View.GONE);
         message.setOnClickListener(v -> startActivity(ChatActivity.openHost(this, listing.id, 0)));
@@ -152,10 +155,6 @@ public class DetailActivity extends AppCompatActivity {
         int nights = (int) DateUtil.nights(checkIn, checkOut);
         ((TextView) findViewById(R.id.tvTotal)).setText(nights > 0
                 ? "Tổng " + nights + " đêm: " + PricingUtil.money(PricingUtil.total(listing.price, nights)) + " (gồm phí)" : "");
-
-        CancellationPolicy.Terms terms = CancellationPolicy.forStay(listing);
-        ((TextView) findViewById(R.id.tvPolicy)).setText(terms == null ? "Chưa có chính sách đặt chỗ"
-                : terms.hours() + "\n" + terms.summary(checkIn, Instant.now()));
 
         String blocker = blocker();
         showBlocker(blocker);
@@ -219,8 +218,6 @@ public class DetailActivity extends AppCompatActivity {
                 + listing.bedrooms + " phòng ngủ · " + listing.beds + " giường · " + listing.baths + " phòng tắm");
         ((TextView) findViewById(R.id.tvAmenities)).setText(ViText.amenities(listing.amenities));
         ((TextView) findViewById(R.id.tvDescription)).setText(listing.description);
-        ((TextView) findViewById(R.id.tvHost)).setText(listing.hostId == userId ? "Chủ nhà: bạn"
-                : listing.hostName.isEmpty() ? "" : "Chủ nhà: " + listing.hostName);
         ((TextView) findViewById(R.id.tvPrice)).setText(getString(R.string.detail_price_from, PricingUtil.money(listing.price)));
     }
 
@@ -270,7 +267,14 @@ public class DetailActivity extends AppCompatActivity {
             // Số review ít nên tạo TextView bằng code, tránh lồng ListView trong ScrollView
             for (Review rv : reviews) {
                 TextView tv = new TextView(this);
-                tv.setText(rv.userName + "  " + stars(rv.rating) + "\n" + rv.content);
+                // Tên người đánh giá in đậm, sao màu vàng, nội dung ở dòng dưới
+                SpannableStringBuilder line = new SpannableStringBuilder(rv.userName + "  ");
+                line.setSpan(new StyleSpan(Typeface.BOLD), 0, rv.userName.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                int from = line.length();
+                line.append(stars(rv.rating));
+                line.setSpan(new ForegroundColorSpan(0xFFFFB400), from, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                line.append("\n").append(rv.content);
+                tv.setText(line);
                 tv.setPadding(0, 16, 0, 16);
                 box.addView(tv);
             }

@@ -12,7 +12,10 @@ public class ViText {
     }
 
     public static String region(String region) {
-        if ("Anywhere".equals(region)) return "Mọi nơi";
+        if ("Anywhere".equals(region)) return "Toàn quốc";
+        if ("North".equals(region)) return "Miền Bắc";
+        if ("Central".equals(region)) return "Miền Trung";
+        if ("South".equals(region)) return "Miền Nam";
         if ("Europe".equals(region)) return "Châu Âu";
         if ("Asia".equals(region)) return "Châu Á";
         if ("Vietnam".equals(region)) return "Việt Nam";

@@ -3,11 +3,13 @@ package com.example.travelingapp.activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.travelingapp.R;
+import com.example.travelingapp.fragment.InboxSheetFragment;
 import com.example.travelingapp.fragment.MainPagerAdapter;
 import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.ApiException;
@@ -69,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
             if (id == R.id.nav_search) viewPager.setCurrentItem(0, false);
             else if (id == R.id.nav_favorites) viewPager.setCurrentItem(1, false);
             else if (id == R.id.nav_bookings) viewPager.setCurrentItem(2, false);
-            else if (id == R.id.nav_inbox) viewPager.setCurrentItem(3, false);
+            else if (id == R.id.nav_notifications) viewPager.setCurrentItem(3, false);
             else if (id == R.id.nav_profile) viewPager.setCurrentItem(4, false);
             return true;
         });
@@ -88,6 +90,13 @@ public class MainActivity extends AppCompatActivity {
         // Đặt chấm ngay khi thanh tab đã đo xong kích thước
         bottomNav.post(() -> moveDot(viewPager.getCurrentItem(), false));
 
+        // Bong bóng chat: bấm mở bảng Hộp thư nhỏ (không phủ kín màn hình)
+        findViewById(R.id.inboxBubble).setOnClickListener(v -> {
+            if (getSupportFragmentManager().findFragmentByTag("inbox_sheet") == null) {
+                new InboxSheetFragment().show(getSupportFragmentManager(), "inbox_sheet");
+            }
+        });
+
         // Nếu được mở từ màn "Payment success" thì nhảy tới tab Bookings
         viewPager.setCurrentItem(openTab, false);
     }
@@ -101,21 +110,32 @@ public class MainActivity extends AppCompatActivity {
             recreate();
             return;
         }
-        if (bottomNav != null) {
-            int userId = new SessionManager(this).getUserId();
-            int welcome = ChatActivity.welcomeUnread(this, userId) ? 1 : 0;
-            showInboxBadge(welcome);
-            Net.run(this, () -> {
-                try (ApiClient db = new ApiClient(this)) {
-                    return db.unreadHostMessages();
-                }
-            }, unread -> showInboxBadge(welcome + unread), error -> { });
-        }
+        refreshBadges();
     }
 
-    private void showInboxBadge(int count) {
-        if (count > 0) bottomNav.getOrCreateBadge(R.id.nav_inbox).setNumber(count);
-        else bottomNav.removeBadge(R.id.nav_inbox);
+    // Số tin nhắn chủ nhà chưa đọc -> bong bóng chat; số thông báo chưa đọc -> tab Thông báo
+    public void refreshBadges() {
+        if (bottomNav == null) return;
+        Net.run(this, () -> {
+            try (ApiClient db = new ApiClient(this)) {
+                int userId = new SessionManager(this).getUserId();
+                return new int[]{db.unreadHostMessages(), db.unreadFeedCount(userId)};
+            }
+        }, counts -> {
+            showBubbleBadge(counts[0]);
+            showNotificationBadge(counts[1]);
+        }, error -> { });
+    }
+
+    private void showBubbleBadge(int count) {
+        TextView badge = findViewById(R.id.inboxBadge);
+        badge.setText(count > 99 ? "99+" : String.valueOf(count));
+        badge.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void showNotificationBadge(int count) {
+        if (count > 0) bottomNav.getOrCreateBadge(R.id.nav_notifications).setNumber(count);
+        else bottomNav.removeBadge(R.id.nav_notifications);
     }
 
     public void openTab(int position) {

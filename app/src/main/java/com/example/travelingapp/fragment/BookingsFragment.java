@@ -92,7 +92,6 @@ public class BookingsFragment extends Fragment {
         LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
         tabsParams.setMargins(0, screen.dp(12), 0, screen.dp(8));
         screen.body.addView(tabs, tabsParams);
-        screen.body.addView(screen.button("Làm mới đặt chỗ", () -> refresh(screen.scroll.getScrollY()), false));
         cards = screen.column();
         screen.body.addView(cards, -1, -2);
         load(scrollY);
@@ -166,7 +165,7 @@ public class BookingsFragment extends Fragment {
             cards.addView(progress, screen.dp(32), screen.dp(32));
         } else if (error != null) {
             cards.addView(screen.text(error, 15, SpecScreen.MUTED, false));
-            cards.addView(screen.button("Retry", () -> load(screen.scroll.getScrollY()), false));
+            cards.addView(screen.button("Thử lại", () -> load(screen.scroll.getScrollY()), false));
         } else if (bookings.isEmpty()) {
             String group = Constants.STATUS_PAID.equals(status) ? "upcoming"
                     : Constants.STATUS_COMPLETED.equals(status) ? "past" : "cancelled";

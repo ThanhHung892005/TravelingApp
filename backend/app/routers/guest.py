@@ -63,7 +63,8 @@ def availability(listing_id: int, checkIn: str, checkOut: str, db: Session = Dep
 @router.get("/favorites")
 def favorites(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
     q = (select(m.Listing).join(m.Favorite, m.Favorite.listing_id == m.Listing.id)
-         .where(m.Favorite.user_id == u.id, m.Listing.hidden.is_(False), services.host_active())
+         .where(m.Favorite.user_id == u.id, m.Listing.hidden.is_(False), services.host_active(),
+                m.Listing.location.ilike("%Vietnam%"))
          .order_by(m.Favorite.created_at.desc(), m.Listing.id.desc()))
     return [listing_json(l) for l in db.scalars(q)]
 

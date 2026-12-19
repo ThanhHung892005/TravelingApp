@@ -171,16 +171,17 @@ def test_search_excludes_hidden_locked_and_booked():
             rows = tool_search_listings(db, action_cards=[], query=name, limit=10, **kw)["listings"]
             return any(x["listingId"] == lid for x in rows)
 
-        assert found(11)
-        db.get(m.Listing, 11).hidden = True
+        assert found(10)
+        db.get(m.Listing, 10).hidden = True
         db.commit()
-        assert not found(11)                                                     # chỗ ở ẩn không hiện
+        assert not found(10)                                                     # chỗ ở ẩn không hiện
         _make_booking(db, demo, 12, 20)
         assert not found(12, check_in=d(20), check_out=d(22))                    # đã có đơn trùng ngày
         assert found(12, check_in=d(22), check_out=d(24))                        # liền kề thì còn
         john = user(db, "john@gmail.com")
         total_visible = tool_search_listings(db, action_cards=[])["totalMatched"]
-        john_visible = len(db.scalars(select(m.Listing).where(m.Listing.host_id == john.id, m.Listing.hidden.is_(False))).all())
+        john_visible = len(db.scalars(select(m.Listing).where(m.Listing.host_id == john.id, m.Listing.hidden.is_(False),
+                                                       m.Listing.location.ilike("%Vietnam%"))).all())
         john.locked = True
         db.commit()
         assert tool_search_listings(db, action_cards=[])["totalMatched"] == total_visible - john_visible   # chủ nhà bị khoá: ẩn hết

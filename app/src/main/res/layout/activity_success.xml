@@ -48,6 +48,16 @@
         android:textColor="@color/tv_text"
         app:backgroundTint="@null" />
 
+    <Button
+        android:id="@+id/btnPolicy"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/btn_outline"
+        android:text="Xem chính sách huỷ"
+        android:textColor="@color/tv_text"
+        app:backgroundTint="@null" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="0dp"

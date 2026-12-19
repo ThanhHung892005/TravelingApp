@@ -198,7 +198,7 @@ def test_search_text_ignores_accents():
 
 
 def test_favorites_newest_first(client, eli):
-    for listing in (3, 2, 5):
+    for listing in (10, 9, 5):
         client.post(f"{API}/favorites/{listing}/toggle", headers=eli)
     ids = [l["id"] for l in client.get(f"{API}/favorites", headers=eli).json()]
-    assert ids[:3] == [5, 2, 3]
+    assert ids[:3] == [5, 9, 10]

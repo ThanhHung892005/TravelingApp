@@ -42,7 +42,7 @@ public class SearchFragment extends Fragment {
     private String location = "Anywhere";
     private String checkIn = DateUtil.addDays(1);
     private String checkOut = DateUtil.addDays(2);
-    private int guests = 2;
+    private int guests = 1;
     private int children = 0;
     private int maxPrice = 0;        // 0 = không giới hạn
     private String type = "";        // "" = mọi loại
@@ -155,7 +155,7 @@ public class SearchFragment extends Fragment {
         location = "Anywhere";
         checkIn = DateUtil.addDays(1);
         checkOut = DateUtil.addDays(2);
-        guests = 2;
+        guests = 1;
         children = 0;
         maxPrice = 0;
         loadData();
@@ -192,9 +192,11 @@ public class SearchFragment extends Fragment {
         tvFilterBadge.setText(String.valueOf(filters));
         tvFilterBadge.setVisibility(filters > 0 ? View.VISIBLE : View.GONE);
         btnReset.setVisibility(searched || filters > 0 || !category.isEmpty() ? View.VISIBLE : View.GONE);
-        tvSearchSub.setVisibility(searched ? View.VISIBLE : View.GONE);
+        // Chưa tìm: dòng phụ nhắc 3 thứ cần chọn; đã tìm: hiện ngày và số khách
+        tvSearchSub.setVisibility(View.VISIBLE);
         if (!searched) {
             tvSearchBar.setText(R.string.where_do_you_want_to_stay);
+            tvSearchSub.setText(R.string.search_hint_sub);
             return;
         }
         tvSearchBar.setText(query.isEmpty() ? ViText.region(location)
@@ -290,7 +292,7 @@ public class SearchFragment extends Fragment {
             location = data.getStringExtra(Constants.EXTRA_LOCATION);
             checkIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
             checkOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);
-            guests = data.getIntExtra(Constants.EXTRA_GUESTS, 2);
+            guests = data.getIntExtra(Constants.EXTRA_GUESTS, 1);
             children = data.getIntExtra(Constants.EXTRA_CHILDREN, 0);
         } else if (requestCode == Constants.REQ_FILTER) {
             maxPrice = data.getIntExtra(Constants.EXTRA_MAX_PRICE, 0);

@@ -33,7 +33,6 @@
         <activity android:name=".activity.CancelBookingActivity" />
         <activity android:name=".activity.AccountActivity" />
         <activity android:name=".activity.SettingsActivity" />
-        <activity android:name=".activity.NotificationsActivity" />
         <activity android:name=".activity.PaymentMethodActivity" />
         <activity android:name=".activity.ChatActivity" />
         <activity

@@ -54,10 +54,13 @@ def overlap(listing_col, ci_col, co_col, ci: date, co: date):
 def search_listings(db: Session, category="", location="", max_price=0, type_="", amenities="",
                     guests=0, check_in: date | None = None, check_out: date | None = None,
                     sort="rating_desc", query="", children=0):
-    q = select(m.Listing).where(m.Listing.hidden.is_(False), host_active())
+    # App chỉ hiện chỗ ở trong Việt Nam; "location" có thể là miền (North/Central/South) hoặc chữ tự do
+    q = select(m.Listing).where(m.Listing.hidden.is_(False), host_active(), m.Listing.location.ilike("%Vietnam%"))
     if category:
         q = q.where(m.Listing.category == category)
-    if location and location != "Anywhere":
+    if location in rules.VN_REGIONS:
+        q = q.where(or_(*[m.Listing.location.ilike(f"{city},%") for city in rules.VN_REGIONS[location]]))
+    elif location and location != "Anywhere":
         q = q.where(m.Listing.location.ilike(f"%{location}%"))
     if max_price > 0:
         q = q.where(m.Listing.price <= max_price)

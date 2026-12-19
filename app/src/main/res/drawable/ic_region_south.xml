@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Miền Nam: cây dừa và sông nước miền Tây -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#1F9D6B" android:pathData="M32,32m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+    <path android:pathData="M29,49Q31,36 36,24" android:strokeColor="#FFFFFF"
+        android:strokeWidth="3" android:strokeLineCap="round" />
+    <path android:pathData="M36,24Q28,18 19,24M36,24Q36,15 28,12M36,24Q44,17 53,22M36,24Q45,24 50,32"
+        android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" />
+    <path android:fillColor="#FFE08A" android:pathData="M34,28m-2.2,0a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0" />
+    <path android:pathData="M14,51q4,-3 8,0t8,0t8,0t8,0" android:strokeColor="#BFE9FF"
+        android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

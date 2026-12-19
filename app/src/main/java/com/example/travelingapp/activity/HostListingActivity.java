@@ -46,9 +46,9 @@ import java.util.HashMap;
 public class HostListingActivity extends AppCompatActivity {
 
     // Giá trị lưu trong DB giữ tiếng Anh (để lọc), chữ hiển thị là tiếng Việt qua ViText
-    // Phần đuôi của location; Việt Nam lồng trong Châu Á nên lọc "Châu Á" vẫn thấy
-    private static final String[] REGIONS = {"Vietnam, Asia", "Asia", "Europe", "USA", "Africa"};
-    private static final String[] REGION_LABELS = {"Việt Nam", "Châu Á", "Châu Âu", "Mỹ", "Châu Phi"};
+    // Phần đuôi của location; app chỉ hiện chỗ ở trong Việt Nam nên chỉ còn một lựa chọn
+    private static final String[] REGIONS = {"Vietnam, Asia"};
+    private static final String[] REGION_LABELS = {"Việt Nam"};
     private static final String[] CATEGORIES = {"Beach", "Mountain", "Camping", "City", "Rural"};
     private static final String[] TYPES = {"Entire place", "Private room", "Dormitory"};
     private static final String[] AMENITIES = {"Wifi", "Kitchen", "Pool", "Gym", "Outdoor space",
@@ -174,7 +174,7 @@ public class HostListingActivity extends AppCompatActivity {
     private void fillForm(Listing l) {
         edName.setText(l.name);
         String city = l.location;
-        int region = 1;   // không khớp vùng nào thì để Châu Á
+        int region = 0;   // không khớp vùng nào thì để Việt Nam
         for (int i = 0; i < REGIONS.length; i++) {
             if (l.location.endsWith(", " + REGIONS[i])) {
                 city = l.location.substring(0, l.location.length() - REGIONS[i].length() - 2);

@@ -26,13 +26,6 @@
         android:textSize="26sp"
         android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/tvTimer"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/tv_accent" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -74,17 +67,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp" />
 
-    <Button
-        android:id="@+id/btnEdit"
-        android:layout_width="wrap_content"
-        android:layout_height="40dp"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/btn_outline"
-        android:paddingHorizontal="16dp"
-        android:text="@string/edit_dates_guests"
-        android:textColor="@color/tv_text"
-        app:backgroundTint="@null" />
-
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -94,11 +76,12 @@
         android:textSize="20sp"
         android:textStyle="bold" />
 
-    <Button android:id="@+id/btnPaymentMethod" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:minHeight="48dp" />
-
-    <Button android:id="@+id/btnPolicies" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:minHeight="48dp" />
+    <RadioGroup
+        android:id="@+id/rgPayment"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
 
     <TextView
         android:layout_width="wrap_content"
@@ -109,11 +92,12 @@
         android:textSize="20sp"
         android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/tvPriceDetail"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:id="@+id/llPrice"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" />
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
 
     <TextView
         android:id="@+id/checkoutFeedback"

@@ -2,6 +2,14 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 19/12/2026 - chỉnh giao diện theo ý user (chưa commit)
+- Chi tiết chỗ ở: vẫn bỏ dòng "Chủ nhà: tên", nhưng GIỮ nút nhắn tin, nhãn đổi thành "Liên hệ với chỗ ở". Màn chat của khách ghi "Liên hệ với chỗ ở" thay vì tên chủ nhà (chủ nhà vẫn thấy tên khách).
+- Tab đầu đổi "Tìm kiếm" thành **Trang chủ** (icon ngôi nhà mới `ic_tab_home`). Ô tìm kiếm đổi chữ thành "Chọn ngày và địa điểm bạn muốn đến" (cả màn Tìm kiếm), cho phép xuống 2 dòng. Số khách mặc định = 1 (trước là 2).
+- **Chỉ Việt Nam**: server ẩn chỗ ở nước ngoài ở tìm kiếm, yêu thích và trợ lý AI (`search_listings`, `/favorites`); chỗ ở cũ vẫn mở được từ đơn đã đặt. Bộ chọn vùng chỉ còn Toàn quốc / Miền Bắc / Miền Trung / Miền Nam (`rules.VN_REGIONS` ánh xạ thành phố -> miền; thành phố lạ chỉ hiện ở "Toàn quốc"). Form đăng chỗ ở của chủ nhà chỉ còn vùng Việt Nam.
+- **Chi tiết chỗ ở**: bỏ dòng "Chủ nhà" và nút "Nhắn chủ nhà"; mục "Chính sách" đổi tên "Nội quy", bỏ đoạn chữ giờ nhận/trả phòng và hoàn tiền, chỉ còn nút "Xem nội quy và hỗ trợ"; "Đánh giá" xuống sau Nội quy, hiện tên người đánh giá (đậm) và sao màu vàng.
+- **Xác nhận và thanh toán**: bỏ đồng hồ giữ chỗ (server vẫn giữ chỗ 10 phút), bỏ nút sửa ngày/số khách, bỏ "/đêm" cạnh tên, hình thức thanh toán là danh sách chọn ngay trên màn (QR, Visa 4242, thẻ bị từ chối, thẻ hết hạn), bỏ nút và điều kiện "Xem chính sách huỷ" trước khi thanh toán (chính sách huỷ xem ở màn Thành công và Chi tiết đơn). Chi tiết giá có thứ bậc: tiền phòng thường, phí/thuế nhạt nhỏ, dòng Tổng to đậm màu nhấn.
+- Test: backend 94 test qua (sửa test cho 16 chỗ ở trong nước, thêm kiểm tra lọc miền), unit test Android qua.
+
 ## 18/12/2026 (nhánh V2, chưa push)
 
 ### Gộp nhánh trợ lý AI vào V2

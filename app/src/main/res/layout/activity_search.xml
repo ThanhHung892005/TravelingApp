@@ -110,14 +110,14 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- Chọn vùng: GridView 3 cột x 2 hàng, tự giãn cao trong ScrollView -->
+            <!-- Chọn vùng: GridView 2 cột x 2 hàng (Toàn quốc, Bắc, Trung, Nam), tự giãn cao trong ScrollView -->
             <com.example.travelingapp.view.ExpandedGridView
                 android:id="@+id/gridRegion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:horizontalSpacing="10dp"
-                android:numColumns="3"
+                android:numColumns="2"
                 android:verticalSpacing="10dp" />
 
             <TextView

@@ -3,7 +3,7 @@ package com.example.travelingapp.util;
 // Ngày và số khách đang chọn ở trang chủ, để tab khác mở chỗ ở đúng theo đó.
 public class TripState {
     private static String checkIn, checkOut;
-    public static int guests = 2, children = 0;
+    public static int guests = 1, children = 0;
 
     public static void set(String in, String out, int g, int c) {
         checkIn = in;

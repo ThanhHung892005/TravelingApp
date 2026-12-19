@@ -116,7 +116,7 @@ public class ChatActivity extends AppCompatActivity {
         }, found -> {
             if (screen != current) return;
             thread = listingId > 0 ? (HostThread) found[1] : null;
-            screen = new SpecScreen(this, thread != null ? thread.otherName : SUPPORT, this::finish);
+            screen = new SpecScreen(this, thread == null ? SUPPORT : thread.asHost ? thread.otherName : "Liên hệ với chỗ ở", this::finish);
             beforeRowId = Long.MAX_VALUE;
             setContentView(screen.root);
             if (!(Boolean) found[0]) {
@@ -145,7 +145,7 @@ public class ChatActivity extends AppCompatActivity {
     private void hostHeader() {
         LinearLayout card = screen.card(thread.listingName, thread.asHost
                 ? "Bạn đang nhắn với khách " + thread.otherName + "."
-                : "Bạn đang nhắn với chủ nhà " + thread.otherName + ".");
+                : "Bạn đang nhắn tin với chỗ ở này.");
         card.addView(screen.button(!thread.asHost && thread.canReview ? "Xem chỗ ở và đánh giá" : "Xem chỗ ở",
                 () -> startActivity(new Intent(this, DetailActivity.class)
                         .putExtra(Constants.EXTRA_LISTING_ID, thread.listingId)
