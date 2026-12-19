@@ -29,7 +29,6 @@ import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.TripState;
-import com.example.travelingapp.util.ViText;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -39,7 +38,6 @@ public class SearchFragment extends Fragment {
 
     // Điều kiện tìm kiếm hiện tại (giữ trong Fragment, truyền sang Detail/Confirm khi cần)
     private String category = "";        // "" = mọi danh mục (không chọn tab)
-    private String location = "Anywhere";
     private String checkIn = DateUtil.addDays(1);
     private String checkOut = DateUtil.addDays(2);
     private int guests = 1;
@@ -140,7 +138,6 @@ public class SearchFragment extends Fragment {
         Intent i = new Intent(getActivity(), SearchActivity.class);
         i.putExtra(Constants.EXTRA_FULL_SEARCH, true);
         i.putExtra(Constants.EXTRA_QUERY, query);
-        i.putExtra(Constants.EXTRA_LOCATION, location);
         i.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
         i.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
         i.putExtra(Constants.EXTRA_GUESTS, guests);
@@ -152,7 +149,6 @@ public class SearchFragment extends Fragment {
     private void resetSearch() {
         searched = false;
         query = category = type = amenities = "";
-        location = "Anywhere";
         checkIn = DateUtil.addDays(1);
         checkOut = DateUtil.addDays(2);
         guests = 1;
@@ -192,16 +188,11 @@ public class SearchFragment extends Fragment {
         tvFilterBadge.setText(String.valueOf(filters));
         tvFilterBadge.setVisibility(filters > 0 ? View.VISIBLE : View.GONE);
         btnReset.setVisibility(searched || filters > 0 || !category.isEmpty() ? View.VISIBLE : View.GONE);
-        // Chưa tìm: dòng phụ nhắc 3 thứ cần chọn; đã tìm: hiện ngày và số khách
-        tvSearchSub.setVisibility(View.VISIBLE);
-        if (!searched) {
-            tvSearchBar.setText(R.string.where_do_you_want_to_stay);
-            tvSearchSub.setText(R.string.search_hint_sub);
-            return;
+        tvSearchBar.setText(query.isEmpty() ? getString(R.string.where_do_you_want_to_stay) : query);
+        tvSearchSub.setVisibility(searched ? View.VISIBLE : View.GONE);
+        if (searched) {
+            tvSearchSub.setText(shortDate(checkIn) + " – " + shortDate(checkOut) + " · " + guests + " khách");
         }
-        tvSearchBar.setText(query.isEmpty() ? ViText.region(location)
-                : query + " · " + ViText.region(location));
-        tvSearchSub.setText(shortDate(checkIn) + " – " + shortDate(checkOut) + " · " + guests + " khách");
     }
 
     // "2026-12-11" -> "11/12"
@@ -248,12 +239,12 @@ public class SearchFragment extends Fragment {
         paintSearchBar();
         btnSort.setText(getString(R.string.sort_button, sortLabels[sortIndex]));
         // Chụp điều kiện lúc gọi để luồng nền dùng đúng giá trị (chưa chọn ngày/khách thì không lọc theo chúng)
-        final String cat = category, loc = location, ty = type, am = amenities, ord = orderBy, q = query;
+        final String cat = category, ty = type, am = amenities, ord = orderBy, q = query;
         final int price = maxPrice, g = searched ? guests : 0, kids = searched ? children : 0;
         final String in = searched ? checkIn : "", out = searched ? checkOut : "";
         Net.run(this, () -> {
             Object[] r = new Object[2];
-            r[0] = api.getListings(cat, loc, price, ty, am, g, kids, in, out, ord, q);
+            r[0] = api.getListings(cat, "Anywhere", price, ty, am, g, kids, in, out, ord, q);
             HashSet<Integer> fav = new HashSet<>();
             for (Listing f : api.getFavorites()) fav.add(f.id);
             r[1] = fav;
@@ -289,7 +280,6 @@ public class SearchFragment extends Fragment {
             searched = true;
             String q = data.getStringExtra(Constants.EXTRA_QUERY);
             query = q == null ? "" : q;
-            location = data.getStringExtra(Constants.EXTRA_LOCATION);
             checkIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
             checkOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);
             guests = data.getIntExtra(Constants.EXTRA_GUESTS, 1);

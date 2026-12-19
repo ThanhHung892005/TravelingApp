@@ -29,6 +29,8 @@
         <activity android:name=".activity.OnboardingActivity" />
         <activity android:name=".activity.GalleryActivity" />
         <activity android:name=".activity.StayInformationActivity" />
+        <activity android:name=".activity.StayDetailsActivity" />
+        <activity android:name=".activity.StayReviewsActivity" />
         <activity android:name=".activity.BookingDetailsActivity" />
         <activity android:name=".activity.CancelBookingActivity" />
         <activity android:name=".activity.AccountActivity" />

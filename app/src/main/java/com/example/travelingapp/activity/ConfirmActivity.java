@@ -1,12 +1,16 @@
 package com.example.travelingapp.activity;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -29,6 +33,7 @@ import com.example.travelingapp.util.DemoCard;
 import com.example.travelingapp.util.PricingUtil;
 import com.example.travelingapp.util.SessionManager;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -43,9 +48,12 @@ public class ConfirmActivity extends AppCompatActivity {
     private int userId;
     private CheckoutQuote quote;
     private DemoCard payment;
+    private AlertDialog paymentDialog;
     private AlertDialog qrDialog;     // hộp thoại mã QR đang mở
     private String blocked;           // lý do server không cho đặt (kín, trùng đơn của mình…)
-    private String shownHint = "";   // gợi ý đang hiện ở ô thông báo
+    private boolean checkingQuote;
+    private boolean submitting;
+    private int reviewCount = -1;
     private String requestKey;
     private CheckoutQuote keyQuote;   // báo giá ứng với requestKey, giữ cả khi mất mạng
 
@@ -77,7 +85,8 @@ public class ConfirmActivity extends AppCompatActivity {
         }
 
         findViewById(R.id.btnBack).setOnClickListener(view -> finish());
-        buildPaymentList();   // danh sách hình thức thanh toán chọn ngay trên màn
+        findViewById(R.id.editCheckoutDates).setOnClickListener(view -> editTrip());
+        findViewById(R.id.editCheckoutGuests).setOnClickListener(view -> editTrip());
         findViewById(R.id.btnBook).setOnClickListener(this::confirm);
     }
 
@@ -88,19 +97,58 @@ public class ConfirmActivity extends AppCompatActivity {
             finish();
             return;
         }
-        reloadQuote();
+        if (!submitting) reloadQuote();
+    }
+
+    private void editTrip() {
+        startActivityForResult(new Intent(this, SearchActivity.class)
+                .putExtra(Constants.EXTRA_CHECK_IN, checkIn)
+                .putExtra(Constants.EXTRA_CHECK_OUT, checkOut)
+                .putExtra(Constants.EXTRA_GUESTS, guests)
+                .putExtra(Constants.EXTRA_CHILDREN, children), Constants.REQ_SEARCH);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != Constants.REQ_SEARCH || resultCode != RESULT_OK || data == null) return;
+        String newCheckIn = data.getStringExtra(Constants.EXTRA_CHECK_IN);
+        String newCheckOut = data.getStringExtra(Constants.EXTRA_CHECK_OUT);
+        int newGuests = data.getIntExtra(Constants.EXTRA_GUESTS, guests);
+        int newChildren = data.getIntExtra(Constants.EXTRA_CHILDREN, children);
+        if (Objects.equals(checkIn, newCheckIn) && Objects.equals(checkOut, newCheckOut)
+                && guests == newGuests && children == newChildren) return;
+        checkIn = newCheckIn;
+        checkOut = newCheckOut;
+        guests = newGuests;
+        children = newChildren;
+        quote = null;
+        keyQuote = null;
+        payment = null;
+        blocked = null;
+        requestKey = UUID.randomUUID().toString();
+        feedback("");
     }
 
     // Tải lại chỗ ở từ server rồi tính lại báo giá (chạy nền, tránh chặn giao diện)
     private void reloadQuote() {
+        checkingQuote = true;
+        showSummary();
         Net.run(this, () -> db.getListing(listingId), found -> {
+            boolean firstLoad = listing == null;
             listing = found;
+            if (firstLoad && listing != null) Net.run(this, () -> db.getReviews(listingId).size(), count -> {
+                reviewCount = count;
+                showStayRating();
+            }, error -> { });
             CheckoutQuote current = CheckoutQuote.from(listing, checkIn, checkOut, guests);
+            if (current != null && (children > listing.maxChildren || guests - children > listing.maxAdults)) {
+                current = null;
+                feedback("Chỗ ở không đủ sức chứa cho số người lớn và trẻ em đã chọn.");
+            }
             if (!Objects.equals(quote, current)) {
                 if (quote != null) feedback("Giá đã thay đổi. Hãy xem lại tổng tiền và chọn lại hình thức thanh toán.");
                 quote = current;
                 payment = null;
-                buildPaymentList();
             }
             // Chỉ đổi mã chống đặt trùng khi báo giá thật sự khác lần trước
             if (current != null && !current.equals(keyQuote)) {
@@ -108,6 +156,7 @@ public class ConfirmActivity extends AppCompatActivity {
                 keyQuote = current;
             }
             if (listing == null || CancellationPolicy.forStay(listing) == null) feedback("Cần có chính sách đặt chỗ.");
+            checkingQuote = quote != null;
             showSummary();
             holdDates();
         }, error -> {
@@ -117,18 +166,51 @@ public class ConfirmActivity extends AppCompatActivity {
             }
             feedback("Không tải được thanh toán. Quay lại và thử lại.");
             quote = null;
+            checkingQuote = false;
             showSummary();
         });
     }
 
     private void confirm(View button) {
-        if (!button.isEnabled() || isFinishing()) return;
+        if (!button.isEnabled() || isFinishing() || paymentDialog != null) return;
         CheckoutQuote reviewed = quote;
-        DemoCard card = payment;
-        if (reviewed == null || card == null || card.expired()
-                || new SessionManager(this).getUserId() != userId) return;
-        if (card == DemoCard.QR) showQr(button, reviewed);
-        else pay(button, reviewed, card);
+        if (reviewed == null || new SessionManager(this).getUserId() != userId) return;
+
+        DemoCard[] cards = DemoCard.values();
+        String[] labels = new String[cards.length];
+        int initialSelection = -1;
+        for (int i = 0; i < cards.length; i++) {
+            DemoCard card = cards[i];
+            String state = card.expired() ? " · Hết hạn" : card.declines ? " · Thẻ thử bị từ chối" : "";
+            labels[i] = card == DemoCard.QR ? card.label() + "\nQuét mã, không dùng thẻ"
+                    : card.label() + "\nHạn dùng " + card.expiresText() + state;
+            if (payment == card && !card.expired()) initialSelection = i;
+        }
+
+        paymentDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.payment_options)
+                .setSingleChoiceItems(labels, initialSelection, (dialog, position) ->
+                        updatePaymentAction((AlertDialog) dialog, cards[position]))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton("Tiếp tục", (dialog, which) -> {
+                    int selected = ((AlertDialog) dialog).getListView().getCheckedItemPosition();
+                    if (selected < 0 || !reviewed.equals(quote) || !button.isEnabled()
+                            || new SessionManager(this).getUserId() != userId) return;
+                    DemoCard card = cards[selected];
+                    if (card.expired()) return;
+                    payment = card;
+                    feedback("");
+                    if (card == DemoCard.QR) showQr(button, reviewed);
+                    else pay(button, reviewed, card);
+                }).show();
+        updatePaymentAction(paymentDialog, initialSelection < 0 ? null : cards[initialSelection]);
+        paymentDialog.setOnDismissListener(dialog -> paymentDialog = null);
+    }
+
+    private void updatePaymentAction(AlertDialog dialog, DemoCard card) {
+        TextView action = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        action.setText(card == DemoCard.QR ? "Hiện mã QR" : "Xác nhận đặt chỗ demo");
+        action.setEnabled(card != null && !card.expired());
     }
 
     // Chuyển khoản QR mô phỏng: hiện mã, số tiền, nội dung; khách bấm "đã chuyển" thì mới tạo đơn
@@ -164,7 +246,10 @@ public class ConfirmActivity extends AppCompatActivity {
     }
 
     private void pay(View button, CheckoutQuote reviewed, DemoCard card) {
+        submitting = true;
         button.setEnabled(false);
+        findViewById(R.id.editCheckoutDates).setEnabled(false);
+        findViewById(R.id.editCheckoutGuests).setEnabled(false);
         feedback("Đang xác nhận thanh toán demo…");
         // Server kiểm tra lại giá, chính sách, lịch trống, thẻ rồi mới tạo đơn
         Net.run(this, () -> db.confirmBooking(reviewed, card, true, requestKey, children), bookingId -> {
@@ -173,13 +258,13 @@ public class ConfirmActivity extends AppCompatActivity {
                     .putExtra(BookingDetailsActivity.BOOKING_ID, bookingId));
             finish();
         }, error -> {
+            submitting = false;
             if (error.status == 401) {
                 Net.defaultFail(this, error);
                 return;
             }
             if (error.status == ApiClient.PAYMENT_DECLINED) {
                 payment = null;
-                buildPaymentList();
                 feedback("Thanh toán demo bị từ chối. Hãy chọn thẻ demo khác.");
                 showSummary();
             } else {
@@ -192,97 +277,103 @@ public class ConfirmActivity extends AppCompatActivity {
 
     private void showSummary() {
         TextView book = findViewById(R.id.btnBook);
-        String action = payment == DemoCard.QR ? "Hiện mã QR" : "Xác nhận đặt chỗ demo";
-        book.setText(quote == null ? action : action + " · " + PricingUtil.money(quote.total));
-        boolean ready = blocked == null && quote != null && payment != null && !payment.expired();
+        boolean editable = !checkingQuote && !submitting;
+        boolean ready = editable && blocked == null && quote != null;
+        findViewById(R.id.editCheckoutDates).setEnabled(editable);
+        findViewById(R.id.editCheckoutGuests).setEnabled(editable);
         book.setEnabled(ready);
-        book.setAlpha(ready ? 1f : 0.5f);   // nút mờ khi chưa đủ điều kiện
-        // Gợi ý lý do nút đang khoá (chỉ ghi đè khi ô thông báo trống hoặc đang là gợi ý cũ)
-        String hint = "";
-        if (quote != null && payment == null) hint = "Chọn hình thức thanh toán để tiếp tục.";
-        else if (payment != null && payment.expired()) hint = "Thẻ đã hết hạn, hãy chọn thẻ khác.";
-        TextView fb = findViewById(R.id.checkoutFeedback);
-        CharSequence current = fb.getText();
-        if (blocked != null) hint = blocked;
-        if (blocked != null || current.length() == 0 || current.toString().equals(shownHint)) fb.setText(hint);
-        shownHint = hint;
+        book.setAlpha(ready ? 1f : 0.5f);
         if (listing != null) {
-            ((TextView) findViewById(R.id.tvName)).setText(getString(R.string.confirm_name_price, listing.name, PricingUtil.money(listing.price)));
+            String amount = PricingUtil.money(listing.price);
+            SpannableString rate = new SpannableString(getString(R.string.checkout_rate, amount));
+            rate.setSpan(new StyleSpan(Typeface.BOLD), 0, amount.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            rate.setSpan(new RelativeSizeSpan(1.25f), 0, amount.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ((TextView) findViewById(R.id.tvCheckoutRate)).setText(rate);
+            ((TextView) findViewById(R.id.tvName)).setText(listing.name);
+            showStayRating();
             if (listing.image != null) com.example.travelingapp.util.Images.show(findViewById(R.id.imgThumb), listing.image);
         }
-        ((TextView) findViewById(R.id.tvTrip)).setText(DateUtil.stayDates(checkIn, checkOut) + " · " + guests + " khách");
+        ((TextView) findViewById(R.id.tvCheckoutDates)).setText(DateUtil.stayDates(checkIn, checkOut));
+        ((TextView) findViewById(R.id.tvCheckoutGuests)).setText(getString(R.string.checkout_guest_count, guests));
+        showPaymentOption(R.id.checkoutPayInFull, R.string.pay_in_full, quote == null ? "" :
+                getString(R.string.checkout_pay_full_summary, PricingUtil.money(quote.total)));
+        showPaymentOption(R.id.checkoutPayPartial, R.string.pay_a_part_now_coming_soon,
+                getString(R.string.checkout_pay_partial_summary));
         showPrice();
     }
 
-    // Chi tiết giá: tiền phòng bình thường, phí/thuế nhạt và nhỏ, dòng Tổng to, đậm, màu nhấn
+    private void showStayRating() {
+        TextView label = findViewById(R.id.tvCheckoutRating);
+        label.setVisibility(listing.rating > 0 ? View.VISIBLE : View.GONE);
+        if (listing.rating <= 0) return;
+        String score = String.format(Locale.forLanguageTag("vi"), "★ %.1f", listing.rating);
+        if (reviewCount > 0) score += " (" + reviewCount + ")";
+        SpannableString rating = new SpannableString(score);
+        rating.setSpan(new ForegroundColorSpan(0xFFB97800), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        label.setText(rating);
+    }
+
+    private void showPaymentOption(int id, int titleId, String description) {
+        String title = getString(titleId);
+        SpannableString text = new SpannableString(description.isEmpty() ? title : title + "\n" + description);
+        text.setSpan(new StyleSpan(Typeface.BOLD), 0, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!description.isEmpty()) {
+            text.setSpan(new ForegroundColorSpan(getColor(R.color.tv_hint)), title.length() + 1,
+                    text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        ((TextView) findViewById(id)).setText(text);
+    }
+
     private void showPrice() {
         LinearLayout box = findViewById(R.id.llPrice);
         box.removeAllViews();
         if (quote == null) {
-            box.addView(priceRow("Không có báo giá", "", 16, 0xFF17181C, false));
+            box.addView(priceRow(checkingQuote ? "Đang tải báo giá…" : "Không có báo giá cho ngày và số khách này.", ""));
             return;
         }
         box.addView(priceRow(PricingUtil.money(quote.nightlyRate) + " × " + quote.nights + " đêm",
-                PricingUtil.money(quote.roomTotal), 16, 0xFF17181C, false));
-        box.addView(priceRow("Phí dịch vụ (" + Constants.FEE_PERCENT + "%)", PricingUtil.money(quote.fee), 14, 0xFF8A8D96, false));
-        box.addView(priceRow("Thuế demo", PricingUtil.money(0), 14, 0xFF8A8D96, false));
+                PricingUtil.money(quote.roomTotal)));
+        box.addView(priceRow("Phí dịch vụ (" + Constants.FEE_PERCENT + "%)", PricingUtil.money(quote.fee)));
+        box.addView(priceRow("Thuế demo", PricingUtil.money(0)));
         View line = new View(this);
-        line.setBackgroundColor(0xFFDADCE0);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 2);
-        lp.topMargin = (int) (10 * getResources().getDisplayMetrics().density);
+        line.setBackgroundColor(getColor(R.color.tv_border));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lp.topMargin = dp(8);
+        lp.bottomMargin = dp(5);
         box.addView(line, lp);
-        box.addView(priceRow("Tổng", PricingUtil.money(quote.total), 22, 0xFF00838F, true));
+        box.addView(priceRow(getString(R.string.checkout_total_currency, PricingUtil.currency()),
+                PricingUtil.money(quote.total)));
     }
 
     // Một dòng giá: nhãn bên trái, số tiền bên phải
-    private LinearLayout priceRow(String label, String value, int sp, int color, boolean bold) {
-        float d = getResources().getDisplayMetrics().density;
+    private LinearLayout priceRow(String label, String value) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, (int) (6 * d), 0, (int) (6 * d));
+        row.setPadding(0, dp(6), 0, dp(6));
+        int color = getColor(R.color.tv_text);
         TextView left = new TextView(this);
         left.setText(label);
-        left.setTextSize(sp);
+        left.setTextSize(14);
         left.setTextColor(color);
+        left.setPadding(0, 0, dp(8), 0);
         TextView right = new TextView(this);
         right.setText(value);
-        right.setTextSize(sp);
+        right.setTextSize(14);
         right.setTextColor(color);
-        if (bold) {
-            left.setTypeface(null, android.graphics.Typeface.BOLD);
-            right.setTypeface(null, android.graphics.Typeface.BOLD);
-        }
+        right.setTypeface(null, Typeface.BOLD);
         row.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(right);
         return row;
     }
 
-    // Danh sách hình thức thanh toán demo: chọn một dòng là xong (không cần màn riêng)
-    private void buildPaymentList() {
-        RadioGroup group = findViewById(R.id.rgPayment);
-        group.setOnCheckedChangeListener(null);
-        group.removeAllViews();
-        float d = getResources().getDisplayMetrics().density;
-        for (DemoCard card : DemoCard.values()) {
-            RadioButton row = new RadioButton(this);
-            row.setId(View.generateViewId());
-            row.setMinHeight((int) (52 * d));
-            String state = card.expired() ? " · Hết hạn" : card.declines ? " · Thẻ thử bị từ chối" : "";
-            row.setText(card == DemoCard.QR ? card.label() + "\nQuét mã, không dùng thẻ"
-                    : card.label() + "\nHạn dùng " + card.expiresText() + state);
-            row.setEnabled(!card.expired());
-            group.addView(row);
-            if (payment == card) group.check(row.getId());
-            row.setOnClickListener(v -> {
-                payment = card;
-                feedback("");
-                showSummary();
-            });
-        }
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void feedback(String text) {
-        ((TextView) findViewById(R.id.checkoutFeedback)).setText(text);
+        TextView label = findViewById(R.id.checkoutFeedback);
+        label.setText(text);
+        label.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     // Giữ chỗ ở server để người khác không đặt mất trong lúc đang thanh toán
@@ -290,7 +381,9 @@ public class ConfirmActivity extends AppCompatActivity {
         if (quote == null) return;
         String in = checkIn, out = checkOut;
         Net.run(this, () -> db.holdDates(listingId, in, out), seconds -> {
+            if (blocked != null) feedback("");
             blocked = null;   // server tự giữ chỗ và tự nhả sau thời hạn, màn hình không đếm giờ
+            checkingQuote = false;
             showSummary();
         }, error -> {
             if (error.status == 401) {
@@ -299,7 +392,8 @@ public class ConfirmActivity extends AppCompatActivity {
             }
             // Mất mạng (0) thì vẫn cho bấm lại; server từ chối thì khoá nút ngay
             blocked = error.status == 0 ? null : error.getMessage();
-            if (blocked == null) feedback(error.getMessage());
+            feedback(error.getMessage());
+            checkingQuote = false;
             showSummary();
         });
     }
@@ -318,6 +412,7 @@ public class ConfirmActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
+        if (paymentDialog != null) paymentDialog.dismiss();
         if (qrDialog != null) qrDialog.dismiss();
         if (isFinishing() && db != null) {   // rời màn thanh toán thì trả chỗ đang giữ
             ApiClient api = db;

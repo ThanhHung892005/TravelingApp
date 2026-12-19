@@ -1,5 +1,8 @@
 package com.example.travelingapp.util;
 
+import java.util.ArrayList;
+import java.util.List;
+
 // Đổi các giá trị lưu trong DB (tiếng Anh, dùng để lọc) sang chữ tiếng Việt để HIỂN THỊ.
 // Dữ liệu trong SQLite giữ nguyên nên các câu lọc không bị ảnh hưởng.
 public class ViText {
@@ -46,9 +49,9 @@ public class ViText {
 
     public static String amenity(String a) {
         String[] en = {"Wifi", "Kitchen", "Pool", "Gym", "Outdoor space", "Garden",
-                "Washer", "Iron", "Hair dryer", "Fireplace", "BBQ", "Kayak"};
+                "Washer", "Iron", "Hair dryer", "Fireplace", "BBQ", "Kayak", "Dryer", "Bathtub"};
         String[] vi = {"Wifi", "Bếp", "Hồ bơi", "Phòng gym", "Không gian ngoài trời", "Vườn",
-                "Máy giặt", "Bàn ủi", "Máy sấy tóc", "Lò sưởi", "Nướng BBQ", "Thuyền kayak"};
+                "Máy giặt", "Bàn ủi", "Máy sấy tóc", "Lò sưởi", "Nướng BBQ", "Thuyền kayak", "Máy sấy quần áo", "Bồn tắm"};
         for (int i = 0; i < en.length; i++) if (en[i].equals(a)) return vi[i];
         return a;
     }
@@ -61,6 +64,17 @@ public class ViText {
             sb.append(amenity(a.trim()));
         }
         return sb.toString();
+    }
+
+    public static List<String> amenityNames(String csv) {
+        List<String> names = new ArrayList<>();
+        if (csv != null) {
+            for (String item : csv.split(",")) {
+                String name = item.trim();
+                if (!name.isEmpty()) names.add(name);
+            }
+        }
+        return names;
     }
 
     // Trạng thái đơn xin làm chủ nhà

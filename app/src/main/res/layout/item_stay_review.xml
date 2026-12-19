@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="6dp"
+    android:paddingTop="16dp">
+
+    <LinearLayout style="@style/DetailRow">
+        <TextView
+            android:id="@+id/stayReviewAvatar"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_stay_review_avatar"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:textColor="@color/tv_accent"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/stayReviewAuthor"
+                style="@style/DetailBody"
+                android:textColor="@color/tv_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/stayReviewDate"
+                style="@style/DetailBody"
+                android:layout_marginTop="2dp"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <RatingBar
+            android:id="@+id/stayReviewStars"
+            style="?android:attr/ratingBarStyleSmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:isIndicator="true"
+            android:numStars="5"
+            android:stepSize="1" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/stayReviewContent"
+        style="@style/DetailBody"
+        android:layout_width="match_parent"
+        android:layout_marginTop="10dp"
+        android:lineSpacingExtra="3dp"
+        android:textColor="@color/tv_text"
+        android:textSize="14sp" />
+
+    <View
+        style="@style/DetailDivider"
+        android:layout_marginTop="16dp" />
+</LinearLayout>
