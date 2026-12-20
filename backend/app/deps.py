@@ -75,9 +75,3 @@ def booking_json(b: m.Booking, listing_name: str, guest_name: str = "", image: s
 def review_json(r: m.Review, user_name: str, listing_name: str = "") -> dict:
     return {"id": r.id, "userName": user_name, "listingName": listing_name, "rating": r.rating,
             "content": r.content, "createdAt": fmt_dt(r.created_at)}
-
-
-def request_json(r: m.HostRequest, email: str) -> dict:
-    return {"id": r.id, "userId": r.user_id, "userEmail": email, "fullName": r.full_name,
-            "phone": r.phone, "address": r.address, "description": r.description,
-            "status": r.status, "reason": r.reason or "", "createdAt": fmt_dt(r.created_at)}

@@ -25,6 +25,7 @@ import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.MarkdownLite;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.TextWatch;
 import com.example.travelingapp.view.SpecScreen;
@@ -256,8 +257,9 @@ public class AgentChatActivity extends AppCompatActivity {
         text.setBackground(screen.shape(m.user ? SpecScreen.TEAL : m.error ? 0xfffdecea : 0xfff0f3f4, 0, 18));
         text.setPadding(screen.dp(14), screen.dp(10), screen.dp(14), screen.dp(10));
         text.setMaxWidth(Math.round(getResources().getDisplayMetrics().widthPixels * 0.75f));
+        if (!m.user) text.setText(MarkdownLite.toSpannable(m.text));   // trợ lý hay trả markdown
         text.setTextIsSelectable(true);
-        text.setContentDescription((m.user ? "Bạn: " : "Trợ lý: ") + m.text);
+        text.setContentDescription((m.user ? "Bạn: " : "Trợ lý: ") + MarkdownLite.toPlain(m.text));
         row.addView(text, -2, -2);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, screen.dp(10), 0, 0);
@@ -286,7 +288,6 @@ public class AgentChatActivity extends AppCompatActivity {
             case OPEN_CONFIRM: return "Tiếp tục đặt phòng ›";
             case OPEN_DETAIL: return "Xem chỗ ở ›";
             case OPEN_BOOKINGS: return card.bookingId > 0 ? "Xem đơn ›" : "Mở Đặt chỗ ›";
-            case OPEN_HOST_REPORT: return "Xem báo cáo ›";
             default: return "Xem điều khoản ›";
         }
     }
@@ -325,10 +326,6 @@ public class AgentChatActivity extends AppCompatActivity {
             case "OPEN_MY_BOOKINGS":
                 startActivity(new Intent(this, MainActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, 2));
                 break;
-            case "OPEN_HOST_SUMMARY":
-                startActivity(new Intent(this, HostReportActivity.class)
-                        .putExtra(Constants.EXTRA_REPORT_MODE, Constants.REPORT_REVENUE));
-                break;
             default:   // ASK, BROWSE_BEACH, BROWSE_MOUNTAIN, BROWSE_CAMPING: hỏi trợ lý bằng chữ trên nút
                 ask(s.label, true);
         }
@@ -366,10 +363,6 @@ public class AgentChatActivity extends AppCompatActivity {
                 } else {
                     startActivity(new Intent(this, MainActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, 2));
                 }
-                break;
-            case OPEN_HOST_REPORT:
-                startActivity(new Intent(this, HostReportActivity.class)
-                        .putExtra(Constants.EXTRA_REPORT_MODE, Constants.REPORT_REVENUE));
                 break;
             default:   // OPEN_POLICY
                 new AlertDialog.Builder(this)

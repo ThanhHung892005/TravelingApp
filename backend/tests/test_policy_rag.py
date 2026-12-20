@@ -10,7 +10,6 @@ from app.agent.schemas import ActionCardType, UserRole
 from app.agent.tools import (
     build_adk_tools,
     tool_check_availability_and_quote,
-    tool_get_host_summary,
     tool_get_my_bookings,
     tool_search_listings,
     tool_search_policy_clauses,
@@ -113,7 +112,7 @@ def test_policy_tool_guardrails_for_guest_host_and_admin():
         guest_names = [fn.__name__ for fn in build_adk_tools(db, demo, [])]
         host_names = [fn.__name__ for fn in build_adk_tools(db, john, [])]
         assert "search_policy_clauses" in guest_names and len(guest_names) == 5
-        assert "search_policy_clauses" in host_names and len(host_names) == 6
+        assert "search_policy_clauses" in host_names and len(host_names) == 5   # tài khoản cũ HOST dùng như Khách
 
 
 def test_action_cards_complete_with_image_policy_and_host_report():
@@ -148,13 +147,6 @@ def test_action_cards_complete_with_image_policy_and_host_report():
         clause_ids = [c.clauseId for c in deduped if c.type == ActionCardType.OPEN_POLICY]
         assert "POL-RULE-01" in clause_ids and "POL-CHK-01" in clause_ids
         assert len(clause_ids) == len(set(clause_ids))
-
-        # 3. OPEN_HOST_REPORT emitted for HOST
-        host_cards = []
-        tool_get_host_summary(db, john, action_cards=host_cards)
-        assert len(host_cards) == 1
-        assert host_cards[0].type == ActionCardType.OPEN_HOST_REPORT
-        assert host_cards[0].priceOrBadge.startswith("$")
 
 
 def test_get_policy_clause_endpoint(client, demo):

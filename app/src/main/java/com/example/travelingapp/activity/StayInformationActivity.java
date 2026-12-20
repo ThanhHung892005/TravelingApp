@@ -129,7 +129,8 @@ public class StayInformationActivity extends AppCompatActivity {
                 + getString(R.string.trip_children_policy));
         String checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
         screen.card("Huỷ đơn", terms.summary(checkIn, java.time.Instant.now()));
-        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, 0)), false));
+        screen.body.addView(screen.button("Hỏi trợ lý du lịch", () ->
+                startActivity(new Intent(this, AgentChatHistoryActivity.class)), false));
         screen.action("Xong", () -> {
             if (quote != null) setResult(RESULT_OK, new Intent().putExtra(CheckoutQuote.EXTRA, quote));
             finish();
@@ -153,6 +154,7 @@ public class StayInformationActivity extends AppCompatActivity {
         screen.card("Huỷ đơn", terms.timeline(checkIn));
         screen.paragraph(terms.deviceZone ? "Múi giờ thiết bị (" + terms.zone.getId() + ")"
                 : "Múi giờ chỗ ở (" + terms.zone.getId() + ")");
-        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, bookingId)), false));
+        screen.body.addView(screen.button("Hỏi trợ lý du lịch", () ->
+                startActivity(new Intent(this, AgentChatHistoryActivity.class)), false));
     }
 }

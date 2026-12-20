@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.agent.AgentConversationStore;
+import com.example.travelingapp.util.MarkdownLite;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.view.SpecScreen;
 
@@ -83,7 +84,7 @@ public class AgentChatHistoryActivity extends AppCompatActivity {
             LinearLayout card = screen.card(conversations, conversation.title, null);
             limitLines((TextView) card.getChildAt(0), 2);
             if (!conversation.title.equals(conversation.preview)) {
-                TextView preview = screen.text(conversation.preview, 14, SpecScreen.MUTED, false);
+                TextView preview = screen.text(MarkdownLite.toPlain(conversation.preview), 14, SpecScreen.MUTED, false);
                 limitLines(preview, 2);
                 card.addView(preview, -1, -2);
             }

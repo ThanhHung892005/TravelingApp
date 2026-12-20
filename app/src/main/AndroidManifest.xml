@@ -35,7 +35,6 @@
         <activity android:name=".activity.CancelBookingActivity" />
         <activity android:name=".activity.AccountActivity" />
         <activity android:name=".activity.SettingsActivity" />
-        <activity android:name=".activity.ChatActivity" />
         <activity android:name=".activity.AgentChatHistoryActivity" />
         <activity
             android:name=".activity.AgentChatActivity"
@@ -48,12 +47,5 @@
         <activity android:name=".activity.DetailActivity" />
         <activity android:name=".activity.ConfirmActivity" />
         <activity android:name=".activity.SuccessActivity" />
-        <!-- Vai trò Chủ nhà / Admin -->
-        <activity android:name=".activity.HostRequestActivity" />
-        <activity android:name=".activity.HostHomeActivity" />
-        <activity android:name=".activity.AdminRequestsActivity" />
-        <activity android:name=".activity.HostListingActivity" />
-        <activity android:name=".activity.HostBlockedActivity" />
-        <activity android:name=".activity.HostReportActivity" />
     </application>
 </manifest>

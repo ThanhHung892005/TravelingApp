@@ -8,7 +8,7 @@ from . import models as m
 from .db import Base, SessionLocal, engine
 from .policy_seed import seed_policies
 from .review_seed import seed_reviews
-from .routers import admin, agent, auth, chat, guest, host, messages
+from .routers import agent, auth, guest
 from .seed import add_extra_listings, seed
 
 @asynccontextmanager
@@ -18,7 +18,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Traveling API", version="2.0", lifespan=lifespan)
-for r in (auth.router, guest.router, host.router, admin.router, chat.router, messages.router, agent.router):
+for r in (auth.router, guest.router, agent.router):
     app.include_router(r, prefix="/api/v1")
 
 

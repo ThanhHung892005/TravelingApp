@@ -49,8 +49,23 @@ def refund(total_amount: float, days_before: int) -> float:
     return 0.0
 
 
+# Giá trong DB tính theo "USD" nhưng app hiển thị VND theo tỷ giá demo cố định (khớp PricingUtil.VND_PER_USD của app)
+VND_PER_USD = 25000
+
+CATEGORY_VI = {"Beach": "Biển", "Mountain": "Núi", "Camping": "Cắm trại", "City": "Thành phố", "Rural": "Nông thôn"}
+AMENITY_VI = {"Wifi": "Wifi", "Kitchen": "Bếp", "Pool": "Hồ bơi", "Gym": "Phòng gym", "Outdoor space": "Không gian ngoài trời",
+              "Garden": "Vườn", "Washer": "Máy giặt", "Iron": "Bàn ủi", "Hair dryer": "Máy sấy tóc", "Fireplace": "Lò sưởi",
+              "BBQ": "Nướng BBQ", "Kayak": "Thuyền kayak", "Dryer": "Máy sấy quần áo", "Bathtub": "Bồn tắm"}
+TYPE_VI = {"Entire place": "Nguyên căn", "Private room": "Phòng riêng", "Dormitory": "Phòng tập thể"}
+
+
+def to_vnd(amount: float) -> int:
+    return int(round(float(amount) * VND_PER_USD))
+
+
 def money(amount: float) -> str:
-    return f"${int(amount)}" if amount == int(amount) else f"${amount:.2f}"
+    """Tiền hiển thị cho người dùng: 1.125.000 ₫"""
+    return f"{to_vnd(amount):,}".replace(",", ".") + " ₫"
 
 
 def nights(check_in: date, check_out: date) -> int:

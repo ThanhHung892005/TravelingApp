@@ -100,6 +100,7 @@ _CATEGORY_MAP: dict[str, str] = {
 _CATEGORY_MAP.update({"thanh pho": "City", "nong thon": "Rural"})
 
 _TYPE_MAP: dict[str, str] = {t.lower(): t for t in services.TYPES}
+_TYPE_MAP.update({"nguyen can": "Entire place", "phong rieng": "Private room", "phong tap the": "Dormitory"})
 
 
 def _t(locale: str, vi: str, en: str) -> str:
@@ -151,7 +152,7 @@ def tool_search_listings(
     norm_amenities = normalize_amenities(amenities)
     cat_key = " ".join(rules.strip_accents((category or "").strip()).lower().split())
     cat = _CATEGORY_MAP.get(cat_key, "")
-    type_key = " ".join((type_ or "").strip().lower().split())
+    type_key = " ".join(rules.strip_accents((type_ or "").strip()).lower().split())
     t = _TYPE_MAP.get(type_key, "")
     s = sort if sort in services.SORTS else "rating_desc"
     cap = max(1, min(_safe_int(limit, 5) or 5, MAX_LISTING_RESULTS))
@@ -178,7 +179,7 @@ def tool_search_listings(
             ActionCard(
                 type=ActionCardType.OPEN_DETAIL,
                 title=l.name,
-                subtitle=f"{dto['location']} · {l.category} · ★ {dto['rating']:.1f}",
+                subtitle=f"{dto['location']} · {_t(locale, rules.CATEGORY_VI.get(l.category, l.category), l.category)} · ★ {dto['rating']:.1f}",
                 priceOrBadge=f"{rules.money(l.price)}{_t(locale, '/đêm', '/night')}",
                 image=l.image,
                 listingId=l.id,
@@ -421,119 +422,7 @@ def tool_calculate_refund_preview(
     }
 
 
-# ---------------- Tool 5: get_host_summary (HOST only) ----------------
-def tool_get_host_summary(
-    db: Session,
-    user: m.User,
-    *,
-    action_cards: list[ActionCard] | None = None,
-    listing_id: int | None = None,
-    locale: str = "vi",
-) -> dict:
-    if user.role != UserRole.HOST.value:
-        return {
-            "authorized": False,
-            "propertyCount": 0,
-            "totalBookings": 0,
-            "totalRevenue": 0.0,
-            "reviewCount": 0,
-            "error": "HOST_ROLE_REQUIRED",
-        }
-
-    listings_q = select(m.Listing).where(m.Listing.host_id == user.id).order_by(m.Listing.id)
-    owned = list(db.scalars(listings_q).all())
-    lid = _safe_int(listing_id, 0) if listing_id is not None else 0
-    if lid > 0:
-        owned = [l for l in owned if l.id == lid]
-        if not owned:
-            return {
-                "authorized": False,
-                "propertyCount": 0,
-                "totalBookings": 0,
-                "totalRevenue": 0.0,
-                "reviewCount": 0,
-                "error": "LISTING_NOT_OWNED",
-            }
-
-    if not owned:
-        return {
-            "authorized": True,
-            "propertyCount": 0,
-            "totalBookings": 0,
-            "upcomingBookings": 0,
-            "cancelledBookings": 0,
-            "totalRevenue": 0.0,
-            "averageRating": 0.0,
-            "reviewCount": 0,
-            "revenueByMonth": [],
-            "perListing": [],
-        }
-
-    owned_ids = [l.id for l in owned]
-    today = rules.today()
-
-    b_rows = list(db.scalars(select(m.Booking).where(m.Booking.listing_id.in_(owned_ids))).all())
-    upcoming = 0
-    cancelled = 0
-    per_listing_stats: dict[int, dict] = {
-        l.id: {"listingId": l.id, "name": l.name, "bookings": 0, "revenue": 0.0, "rating": float(l.rating or 0)}
-        for l in owned
-    }
-    total_revenue = 0.0
-    for b in b_rows:
-        eff = effective_booking_status(b, today)
-        per_listing_stats[b.listing_id]["bookings"] += 1
-        if eff == "PAID":
-            upcoming += 1
-            amt = float(b.total)
-        elif eff == "COMPLETED":
-            amt = float(b.total)
-        else:
-            cancelled += 1
-            amt = max(0.0, float(b.total) - float(b.refund or 0))
-        per_listing_stats[b.listing_id]["revenue"] += amt
-        total_revenue += amt
-
-    rev_by_month = services.revenue_by_month(db, user.id) if lid == 0 else []
-
-    r_rows = db.execute(
-        select(m.Review, m.User.name, m.Listing.name)
-        .join(m.User, m.User.id == m.Review.user_id)
-        .join(m.Listing, m.Listing.id == m.Review.listing_id)
-        .where(m.Review.listing_id.in_(owned_ids))
-        .order_by(m.Review.id.desc())
-    ).all()
-    avg_rating = round(sum(r.rating for r, _, _ in r_rows) / len(r_rows), 1) if r_rows else 0.0
-
-    if action_cards is not None:
-        action_cards.append(
-            ActionCard(
-                type=ActionCardType.OPEN_HOST_REPORT,
-                title=owned[0].name if lid > 0 else _t(locale, "Báo cáo Chủ nhà", "Host report"),
-                subtitle=_t(locale, f"{len(owned)} chỗ ở · {len(b_rows)} đơn", f"{len(owned)} stays · {len(b_rows)} bookings")
-                + f" · ★ {avg_rating:.1f}",
-                priceOrBadge=rules.money(round(total_revenue, 2)),
-                image=owned[0].image if lid > 0 else None,
-                listingId=lid,
-            )
-        )
-
-    return {
-        "authorized": True,
-        "propertyCount": len(owned),
-        "totalBookings": len(b_rows),
-        "upcomingBookings": upcoming,
-        "cancelledBookings": cancelled,
-        "totalRevenue": round(total_revenue, 2),
-        "averageRating": avg_rating,
-        "reviewCount": len(r_rows),
-        "revenueByMonth": rev_by_month[:12],
-        "recentReviews": [map_review_snippet(r, uname, lname) for r, uname, lname in r_rows[:5]],
-        "perListing": list(per_listing_stats.values())[:MAX_LISTING_RESULTS],
-    }
-
-
-# ---------------- Tool 6: search_policy_clauses (Hybrid pgvector + Keyword Fallback) ----------------
+# ---------------- Tool 5: search_policy_clauses (Hybrid pgvector + Keyword Fallback) ----------------
 POLICY_CATEGORIES = frozenset({
     "booking",
     "payment",
@@ -691,6 +580,34 @@ def tool_search_policy_clauses(
     }
 
 
+_MONEY_KEYS = {"price", "pricePerNight", "serviceFee", "totalPrice", "originalTotal", "refundAmount",
+               "total"}
+
+
+def llm_view(data, locale: str = "vi"):
+    """Kết quả công cụ gửi cho LLM: tiền đổi sang VND, nhãn loại/hạng mục tiếng Việt.
+    Công cụ gốc vẫn trả số theo DB (USD nội bộ) để test và so khớp hoàn tiền không đổi."""
+    if isinstance(data, list):
+        return [llm_view(x, locale) for x in data]
+    if not isinstance(data, dict):
+        return data
+    out = {}
+    for k, v in data.items():
+        if k in _MONEY_KEYS and isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[k] = rules.to_vnd(v)
+        elif k == "currency" and v == "USD":
+            out[k] = "VND"
+        elif locale != "en" and k == "category" and isinstance(v, str):
+            out[k] = rules.CATEGORY_VI.get(v, v)
+        elif locale != "en" and k == "amenities" and isinstance(v, list):
+            out[k] = [rules.AMENITY_VI.get(a, a) if isinstance(a, str) else a for a in v]
+        elif locale != "en" and k == "type" and isinstance(v, str):
+            out[k] = rules.TYPE_VI.get(v, v)
+        else:
+            out[k] = llm_view(v, locale)
+    return out
+
+
 def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], locale: str = "vi") -> list[Callable]:
     """Build role-filtered Google ADK tool callables bound to the authenticated DB session & user."""
 
@@ -708,8 +625,8 @@ def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], l
         limit: int = 5,
         children: int = 0,
     ) -> dict:
-        """Search active accommodations in TravelingApp by location, query, category (Beach/Mountain/Camping/City/Rural), type (Entire place/Private room/Dormitory), guests (total, adults + children), children (how many of the guests are children), dates (YYYY-MM-DD), amenities, max USD price, and sort (rating_desc/price_asc/price_desc)."""
-        return tool_search_listings(
+        """Search active accommodations in TravelingApp by location, query, category (Beach/Mountain/Camping/City/Rural), type (Entire place/Private room/Dormitory), guests (total, adults + children), children (how many of the guests are children), dates (YYYY-MM-DD), amenities, max price in VND (₫), and sort (rating_desc/price_asc/price_desc)."""
+        return llm_view(tool_search_listings(
             db,
             action_cards=action_cards,
             location=location,
@@ -720,16 +637,16 @@ def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], l
             check_in=check_in,
             check_out=check_out,
             amenities=amenities,
-            max_price=max_price,
+            max_price=-(-max_price // rules.VND_PER_USD) if max_price > 0 else 0,  # VND -> USD nội bộ, làm tròn lên
             sort=sort,
             limit=limit,
             children=children,
             locale=locale,
-        )
+        ), locale)
 
     def check_availability_and_quote(listing_id: int, check_in: str, check_out: str, guests: int, children: int = 0) -> dict:
-        """Check whether a listing is available for check_in..check_out (YYYY-MM-DD) for `guests` people in total (adults + children; at least 1 adult) of whom `children` are children, and return the exact USD total (room price for all nights + 10% service fee, see serviceFee and totalPrice)."""
-        return tool_check_availability_and_quote(
+        """Check whether a listing is available for check_in..check_out (YYYY-MM-DD) for `guests` people in total (adults + children; at least 1 adult) of whom `children` are children, and return the exact VND total (room price for all nights + 10% service fee, see serviceFee and totalPrice)."""
+        return llm_view(tool_check_availability_and_quote(
             db,
             user,
             action_cards=action_cards,
@@ -739,19 +656,15 @@ def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], l
             guests=guests,
             children=children,
             locale=locale,
-        )
+        ), locale)
 
     def get_my_bookings(status: str = "ALL", limit: int = 10) -> dict:
         """List the signed-in user's own bookings filtered by status (ALL, PAID, COMPLETED, CANCELLED)."""
-        return tool_get_my_bookings(db, user, action_cards=action_cards, status=status, limit=limit)
+        return llm_view(tool_get_my_bookings(db, user, action_cards=action_cards, status=status, limit=limit), locale)
 
     def calculate_refund_preview(booking_id: int) -> dict:
         """Estimate the cancellation refund for one of the signed-in user's active bookings using the authoritative timezone refund policy without cancelling it."""
-        return tool_calculate_refund_preview(db, user, action_cards=action_cards, booking_id=booking_id, locale=locale)
-
-    def get_host_summary(listing_id: int | None = None) -> dict:
-        """Summarize properties, bookings, monthly USD revenue, and guest reviews owned by the signed-in HOST."""
-        return tool_get_host_summary(db, user, action_cards=action_cards, listing_id=listing_id, locale=locale)
+        return llm_view(tool_calculate_refund_preview(db, user, action_cards=action_cards, booking_id=booking_id, locale=locale), locale)
 
     def search_policy_clauses(
         query: str,
@@ -775,7 +688,6 @@ def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], l
         check_availability_and_quote,
         get_my_bookings,
         calculate_refund_preview,
-        get_host_summary,
         search_policy_clauses,
     ]
     return [fn for fn in all_tools if fn.__name__ in allowed]

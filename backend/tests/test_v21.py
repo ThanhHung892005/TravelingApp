@@ -125,24 +125,6 @@ def test_otp_not_echoed_and_rate_limited(client, monkeypatch):
     assert client.post(f"{API}/auth/otp/send", json=body).status_code == 429
 
 
-def test_chat_threads(client, demo, eli):
-    assert client.post(f"{API}/chat/0", json={"messageId": "a", "text": "xin chào"}, headers=demo).status_code == 200
-    client.post(f"{API}/chat/0", json={"messageId": "a", "text": "xin chào"}, headers=demo)    # gửi lại: không nhân đôi
-    rows = client.get(f"{API}/chat/0", headers=demo).json()          # tin mới nhất trước
-    assert [r["fromSupport"] for r in rows] == [True, False]
-    bid = client.get(f"{API}/bookings/me", headers=demo).json()[0]["id"]
-    assert client.post(f"{API}/chat/{bid}", json={"messageId": "b", "text": "hỏi đơn"}, headers=demo).status_code == 200
-    t = client.get(f"{API}/chat/threads", headers=demo).json()
-    assert t["hasGeneral"] and {x["bookingId"] for x in t["threads"]} == {0, bid}
-    assert client.post(f"{API}/chat/{bid}", json={"messageId": "c", "text": "x"}, headers=eli).status_code == 404
-    assert client.get(f"{API}/chat/threads", headers=eli).json()["threads"] == []
-
-
-def test_chat_auto_reply_by_keyword(client, demo):
-    client.post(f"{API}/chat/0", json={"messageId": "k", "text": "Tôi muốn HUỶ đơn"}, headers=demo)
-    assert "Huỷ đặt chỗ" in client.get(f"{API}/chat/0", headers=demo).json()[0]["text"]
-
-
 def test_payment_is_required(client, eli):
     body = {"listingId": 2, "checkIn": add_days(20).isoformat(), "checkOut": add_days(22).isoformat(), "guests": 2}
     assert client.post(f"{API}/bookings", json=body, headers=eli).status_code == 422

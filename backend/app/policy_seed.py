@@ -46,10 +46,10 @@ POLICY_CLAUSES: list[dict] = [
         "listing_name": None,
         "version": "v1.0",
         "title": "Cơ cấu giá, Phí dịch vụ & Tiền tệ",
-        "keywords": "gia phong, phi dich vu, 10 usd, tien te, usd, tong tien, pricing, service fee, extra fee, currency, total price",
+        "keywords": "gia phong, phi dich vu, 10%, tien te, vnd, dong, tong tien, pricing, service fee, extra fee, currency, total price",
         "exact_text": (
-            "Mọi giá niêm yết trên TravelingApp tính bằng USD ($). Tổng tiền một đơn bằng "
-            "giá mỗi đêm nhân số đêm cộng $10 phí dịch vụ cố định. Giá mỗi đêm, phí dịch vụ "
+            "Mọi giá niêm yết trên TravelingApp hiển thị bằng đồng Việt Nam (₫). Tổng tiền một đơn bằng "
+            "giá mỗi đêm nhân số đêm cộng 10% phí dịch vụ. Giá mỗi đêm, phí dịch vụ "
             "và phiên bản chính sách hủy được chốt cố định tại thời điểm thanh toán."
         ),
     },

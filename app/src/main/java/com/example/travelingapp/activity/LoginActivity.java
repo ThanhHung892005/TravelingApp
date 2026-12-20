@@ -287,7 +287,7 @@ public class LoginActivity extends AppCompatActivity {
         });
     }
 
-    // Admin vào màn quản trị riêng; Khách và Chủ nhà vào MainActivity (xem RoleUtil)
+    // Đăng nhập xong vào MainActivity (xem RoleUtil)
     private void goHome(User u) {
         int tab = getIntent().getIntExtra(com.example.travelingapp.util.Constants.EXTRA_OPEN_TAB, 0);
         startActivity(RoleUtil.sessionHome(this, u, tab)

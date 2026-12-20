@@ -11,7 +11,6 @@ public final class ActionCard {
         OPEN_DETAIL,
         OPEN_CONFIRM,
         OPEN_POLICY,        // điều khoản chính sách (server trả clauseId)
-        OPEN_HOST_REPORT    // báo cáo chủ nhà
     }
 
     public final Type type;

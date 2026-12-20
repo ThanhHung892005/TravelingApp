@@ -2,6 +2,28 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 20/12/2026 - nhánh `guest-only`: chỉ còn vai Khách, sửa chat trợ lý
+
+**Bỏ Admin, Chủ nhà, Hộp thư (để chia việc cho 3 người, chỉ làm vai Khách)**
+- Android: xoá 6 màn `Host*`/`AdminRequests`, `ChatActivity`, `InboxFragment`, `InboxSheetFragment`, model `HostRequest`/`HostThread`/`DemoConversation`/`DemoMessage`, 3 layout, 56 chuỗi `host_*`/`admin_*`/`inbox_*`. Bỏ nút "Nhắn chủ nhà", nút "Tin nhắn" ở Thông báo, thẻ chủ nhà ở Hồ sơ; "Liên hệ hỗ trợ" thành "Hỏi trợ lý du lịch". `ApiClient` bỏ các hàm host/admin/nhắn tin; `RoleUtil.homeActivity` luôn về `MainActivity`.
+- Server: xoá router `admin`, `host`, `messages`, `chat`, module `chatbot`; trợ lý AI bỏ công cụ `get_host_summary`, thẻ `OPEN_HOST_REPORT`, lối tắt `OPEN_HOST_SUMMARY`; bỏ các hàm `services`/`deps` không còn ai gọi. Vẫn giữ user HOST/ADMIN và 31 chỗ ở của `john` trong dữ liệu mẫu, bảng `host_requests`/`chat_messages` và `models` (nợ kỹ thuật, chưa xoá).
+- Test: bỏ test host/admin/chat; pytest 81 qua, `assembleDebug`, unit test, lint (0 lỗi) qua. Thử máy ảo: đăng nhập, trang chủ, Hồ sơ, Thông báo, Chi tiết, bong bóng trợ lý đều chạy, không văng.
+- Lint (lỗi từ nhánh ui-refresh): `ViewCompat.setAccessibilityHeading`, `tools:targetApi` cho style, thêm `orientation`, `app:tint`.
+
+**Chat trợ lý** (xem mục bên dưới cùng ngày): hiển thị markdown (`MarkdownLite`), giá bằng đồng, nhãn loại/tiện nghi tiếng Việt, prompt có ngày hôm nay, điều khoản giá nói đúng 10% phí.
+
+## 20/12/2026 - làm mới giao diện (nhánh `feature/traveling-ui-refresh` của Le-Van-Dai-17, đã gộp vào V2 bằng fast-forward, `317babd`)
+- Chi tiết chỗ ở: viết lại `DetailActivity`; thêm màn `StayDetailsActivity` (tiện nghi, dịch vụ, giặt ủi, phòng tắm, số phòng/giường) và `StayReviewsActivity` (tổng hợp sao, danh sách đánh giá). Nút "Liên hệ với chỗ ở" đổi thành "Nhắn chủ nhà".
+- Xác nhận đặt chỗ: viết lại `ConfirmActivity` (ngày lưu trú, số khách, tổng tiền).
+- Thanh toán: bỏ `PaymentMethodActivity`, `DemoCard` và các thẻ demo (Visa 4242, bị từ chối, hết hạn); chỉ còn **chuyển khoản ngân hàng (QR)** và **MoMo** (`DemoPaymentMethod`, server `rules.DEMO_PAYMENT_METHODS`: `qr-demo`, `momo-demo`). `POST /bookings` nhận `paymentMethod` này, không còn mã 402. Màn Thành công: "Đặt chỗ thành công!", "Lưu phiếu đặt chỗ".
+- Trợ lý AI: ô soạn tin mới, màn lịch sử trò chuyện `AgentChatHistoryActivity`, lưu nhiều cuộc bằng `AgentConversationStore`.
+- Tìm kiếm: `SearchActivity` đơn giản hơn (bỏ "Tìm gần đây"). Đặt chỗ: thêm nút "Đánh giá", "Đặt lại". Thông báo giới hạn người lớn / trẻ em (`trip_*`).
+- Nhận diện: logo `traveling_brand_logo.png`, icon launcher mới, chỉnh splash. Xoá `ic_bubble_travel`, `bg_bubble_badge` (bong bóng chat V2.3 vẫn còn, dùng `bg_chat_bubble`).
+- Chữ giao diện: bỏ chữ "mô phỏng/demo" ở nhiều chỗ (OTP, điều khoản chủ nhà mục 10). OTP vẫn chỉ mô phỏng, khi báo cáo phải ghi rõ.
+- Backend: `rules.is_vietnam` chặt hơn (địa điểm phải dạng `Thành phố, Vietnam[, Asia]`), thêm `domestic_listing`, `get_domestic_listing`, `locality_name` (tên có dấu); `guest_capacity_error` + `Listing.child_limit` kiểm tra riêng trẻ em; `review_seed.py` (đánh giá mẫu); `create_review` khoá dòng chỗ ở và chặn chỗ ở ngoài Việt Nam; `seed.py` viết lại; `main.migrate()` đổi vài câu chữ demo cũ trong DB dev.
+- Kiểm tra (trong worktree riêng): `assembleDebug` thành công, unit test Android qua, pytest 96 test qua. CHƯA xem giao diện trên máy ảo.
+- Lưu ý: container Docker `backend-api-1` đang chạy code cũ, cần build lại và nạp lại DB dev để thấy dữ liệu / thanh toán mới.
+
 ## 19/12/2026 - chỉnh giao diện theo ý user
 - Trang chủ: tiêu đề "Bạn muốn đi đâu?", ô tìm kiếm "Chọn địa điểm và ngày đến" (1 dòng) kèm dòng phụ "Điểm đến · Ngày · Số khách".
 - Màn Tìm kiếm: logo riêng cho từng vùng (vector): Toàn quốc = cờ, Miền Bắc = núi + ruộng bậc thang, Miền Trung = biển + bình minh, Miền Nam = dừa + sông nước (`ic_region_north/central/south`).

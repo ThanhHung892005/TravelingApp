@@ -24,7 +24,6 @@ class ActionCardType(str, Enum):
     OPEN_CONFIRM = "OPEN_CONFIRM"
     OPEN_BOOKINGS = "OPEN_BOOKINGS"
     OPEN_POLICY = "OPEN_POLICY"
-    OPEN_HOST_REPORT = "OPEN_HOST_REPORT"
 
 
 class ActionCard(BaseModel):
@@ -57,7 +56,6 @@ class ShortcutActionType(str, Enum):
     BROWSE_MOUNTAIN = "BROWSE_MOUNTAIN"
     BROWSE_CAMPING = "BROWSE_CAMPING"
     OPEN_MY_BOOKINGS = "OPEN_MY_BOOKINGS"
-    OPEN_HOST_SUMMARY = "OPEN_HOST_SUMMARY"
 
 
 class QuickShortcut(BaseModel):

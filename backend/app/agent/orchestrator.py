@@ -4,6 +4,7 @@ import re
 from sqlalchemy.orm import Session
 
 from .. import models as m
+from .. import rules
 from .guardrails import MAX_ITERATIONS
 from .llm import AdkAgentRunner, AgentRunner
 from .schemas import (
@@ -39,8 +40,6 @@ def build_quick_shortcuts(role: UserRole, locale: str) -> list[QuickShortcut]:
             QuickShortcut(label="Camping", actionType=ShortcutActionType.BROWSE_CAMPING),
             QuickShortcut(label="My bookings", actionType=ShortcutActionType.OPEN_MY_BOOKINGS),
         ]
-        if role == UserRole.HOST:
-            items.append(QuickShortcut(label="Host summary", actionType=ShortcutActionType.OPEN_HOST_SUMMARY))
         return items
 
     items = [
@@ -49,8 +48,6 @@ def build_quick_shortcuts(role: UserRole, locale: str) -> list[QuickShortcut]:
         QuickShortcut(label="Cắm trại", actionType=ShortcutActionType.BROWSE_CAMPING),
         QuickShortcut(label="Đơn đặt của tôi", actionType=ShortcutActionType.OPEN_MY_BOOKINGS),
     ]
-    if role == UserRole.HOST:
-        items.append(QuickShortcut(label="Báo cáo chủ nhà", actionType=ShortcutActionType.OPEN_HOST_SUMMARY))
     return items
 
 
@@ -84,16 +81,20 @@ def build_system_instruction(user_ctx: UserContext) -> str:
     return (
         "You are TravelingApp's single unified AI Travel Assistant (Read-Only + Navigation MVP).\n"
         f"- Active user role: {user_ctx.role.value}. Respond concisely in {lang}.\n"
+        f"- Today's date is {rules.today().isoformat()}. Resolve relative or yearless dates (e.g. 'ngày 25 tháng 12', 'tomorrow') to the "
+        "nearest FUTURE date from today; never say a date is in the past unless the tool says so.\n"
         "- STRICT READ-ONLY: Never claim you booked, cancelled, or modified anything. "
         "Explain that the user should tap the action card to confirm on the app screen.\n"
-        "- ZERO FABRICATION: Always call tools for listings, availability, USD prices, timezone refunds, bookings, host summaries, and hotel/platform policies. "
-        "Never invent numbers, listings, or rules. Currency is USD ($); the service fee is 10% of the room price "
+        "- ZERO FABRICATION: Always call tools for listings, availability, VND prices, timezone refunds, bookings, and hotel/platform policies. "
+        "Never invent numbers, listings, or rules. Currency is Vietnamese dong (VND, ₫): write amounts like 1.125.000 ₫ with dot separators and NEVER use $ or USD; the service fee is 10% of the room price "
         "(always quote serviceFee and totalPrice exactly as the tool returns them, never compute totals yourself).\n"
         "- POLICY CITATION & ABSTENTION: For general rules (check-in/out, pets, smoking, kids, ID, cancellation policy, damages, reviews, support), "
         "always call `search_policy_clauses` (pass `listing_id` if asking about a specific stay so listing rules override global rules). "
         "Always cite `[clauseId]` (e.g., `[POL-RULE-01]`) in your answer. If `clauses` is empty, explicitly state that no specific policy covers this and advise contacting the Host or Support — NEVER guess.\n"
         f"- Common amenities: {amenities_str} (hosts may also add custom ones, pass the user's word as is).\n"
         "- Categories: Beach, Mountain, Camping, City, Rural. Guests = adults + children; at least 1 adult is required.\n"
+        "- Answer in plain text: do NOT use markdown (no **bold**, no *italics*, no # headings); use short lines and simple '-' bullets. "
+        "When answering in Vietnamese, use Vietnamese names for categories and types (Biển, Núi, Cắm trại, Thành phố, Nông thôn; Nguyên căn, Phòng riêng, Phòng tập thể), never the English words.\n"
         "- If dates, guests, or listing name are missing for an availability/quote check, politely ask the user to clarify.\n"
         f"- Keep tool calls minimal (hard cap: {MAX_ITERATIONS} per turn)."
     )

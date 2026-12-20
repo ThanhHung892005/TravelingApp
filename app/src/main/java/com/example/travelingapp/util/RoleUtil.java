@@ -4,14 +4,13 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.example.travelingapp.activity.AccountActivity;
-import com.example.travelingapp.activity.AdminRequestsActivity;
 import com.example.travelingapp.activity.MainActivity;
 import com.example.travelingapp.model.User;
 
-// Chọn màn hình chính theo vai trò: Admin có màn riêng, Khách và Chủ nhà dùng MainActivity.
+// Ứng dụng chỉ có vai trò Khách: mọi tài khoản vào MainActivity.
 public class RoleUtil {
     public static Class<?> homeActivity(String role) {
-        return Constants.ROLE_ADMIN.equals(role) ? AdminRequestsActivity.class : MainActivity.class;
+        return MainActivity.class;
     }
 
     // Không còn bắt "Hoàn tất hồ sơ": đăng ký / đăng nhập xong vào thẳng trang chủ (SĐT, ảnh sửa sau ở Hồ sơ)

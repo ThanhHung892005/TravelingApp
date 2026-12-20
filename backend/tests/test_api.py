@@ -164,8 +164,9 @@ def test_booking_validation(client, demo, john, admin):
     assert book(client, demo, 999, 5, 7).status_code == 404
 
 
-def test_hidden_listing_not_bookable(client, demo, john):
-    assert client.put(f"{API}/host/listings/2/hidden", headers=john, json={"hidden": True}).status_code == 200
+def test_hidden_listing_not_bookable(client, demo):
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE listings SET hidden=true WHERE id=2"))
     assert book(client, demo, 2, 5, 7).status_code == 409
     assert 2 not in [x["id"] for x in client.get(f"{API}/listings").json()]
 
@@ -233,7 +234,7 @@ def test_review_rules(client, demo, eli):
 
 
 # ---------- Yêu thích ----------
-def test_favorites(client, demo, john):
+def test_favorites(client, demo):
     assert client.post(f"{API}/favorites/9/toggle", headers=demo).json()["favorite"] is True
     assert client.get(f"{API}/favorites/9", headers=demo).json()["favorite"] is True
     assert [x["id"] for x in client.get(f"{API}/favorites", headers=demo).json()] == [9]
@@ -243,151 +244,27 @@ def test_favorites(client, demo, john):
     with engine.begin() as connection:
         connection.execute(text("UPDATE listings SET location='Omaha, USA' WHERE id=3"))
     assert client.get(f"{API}/favorites", headers=demo).json() == []
-    assert 3 not in {row["id"] for row in client.get(f"{API}/host/listings", headers=john).json()}
     assert client.get(f"{API}/listings/3").status_code == 404
     assert client.get(f"{API}/listings/3/reviews").status_code == 404
     assert book(client, demo, 3, 20, 22).status_code == 409
     assert any(row["listingId"] == 3 for row in client.get(f"{API}/bookings/me", headers=demo).json())
 
 
-# ---------- Khoá chủ nhà ----------
-def test_lock_host_cancels_and_hides(client, demo, admin):
-    up = book(client, demo, 2, 50, 52).json()
-    assert client.put(f"{API}/admin/users/2/lock", headers=admin, json={"locked": True}).status_code == 200
-    assert client.get(f"{API}/listings").json() == []                      # chỗ ở của john ẩn hết
-    assert book(client, demo, 3, 5, 6).status_code == 409                  # không đặt được
-    mine = {b["refCode"]: b for b in client.get(f"{API}/bookings/me", headers=demo).json()}
-    assert mine[up["refCode"]]["status"] == "CANCELLED" and mine[up["refCode"]]["refund"] == up["total"]
-    notes = client.get(f"{API}/notifications", headers=demo).json()
-    assert any("đã bị khoá" in n["content"] for n in notes)
-    # chủ nhà bị khoá không đăng nhập / không gọi API được
-    assert client.post(f"{API}/auth/login", json={"email": "john@gmail.com", "password": "1234"}).status_code == 403
-    # không khoá được admin
-    assert client.put(f"{API}/admin/users/5/lock", headers=admin, json={"locked": True}).status_code == 404
+# ---------- Lịch bận (dữ liệu cũ của chủ nhà vẫn chặn khách đặt) ----------
 
 
-def test_locked_token_rejected(client, john, admin):
-    client.put(f"{API}/admin/users/2/lock", headers=admin, json={"locked": True})
-    assert client.get(f"{API}/host/listings", headers=john).status_code == 401
-
-
-# ---------- Chủ nhà / Admin ----------
-def test_role_enforcement(client, demo, john, admin):
-    assert client.get(f"{API}/host/listings", headers=demo).status_code == 403
-    assert client.get(f"{API}/admin/users", headers=john).status_code == 403
-    assert client.get(f"{API}/admin/host-requests", headers=demo).status_code == 403
-
-
-def test_host_request_flow(client, admin):
-    jen = login(client, "jennifer@gmail.com")
-    pend = client.get(f"{API}/admin/host-requests", headers=admin).json()
-    assert len(pend) == 1 and pend[0]["userEmail"] == "jennifer@gmail.com"
-    rid = pend[0]["id"]
-    assert client.post(f"{API}/admin/host-requests/{rid}/reject", headers=admin, json={"reason": ""}).status_code == 400
-    assert client.post(f"{API}/admin/host-requests/{rid}/reject", headers=admin,
-                       json={"reason": "Thiếu giấy tờ"}).status_code == 200
-    assert client.get(f"{API}/host/requests/latest", headers=jen).json()["status"] == "REJECTED"
-    assert client.post(f"{API}/admin/host-requests/{rid}/approve", headers=admin).status_code == 409   # đã xử lý
-    # nộp lại rồi duyệt
-    body = {"fullName": "Jennifer H", "phone": "0912345678", "address": "Da Lat, Viet Nam",
-            "description": "Co hai can nha go cho thue."}
-    assert client.post(f"{API}/host/requests", headers=jen, json=body).status_code == 200
-    assert client.post(f"{API}/host/requests", headers=jen, json=body).status_code == 409    # đang chờ
-    rid2 = client.get(f"{API}/admin/host-requests", headers=admin).json()[0]["id"]
-    assert client.post(f"{API}/admin/host-requests/{rid2}/approve", headers=admin).status_code == 200
-    jen2 = login(client, "jennifer@gmail.com")
-    assert client.get(f"{API}/host/listings", headers=jen2).status_code == 200
-
-
-def test_host_request_validation(client, demo):
-    bad = {"fullName": "A", "phone": "123", "address": "x", "description": "y"}
-    assert client.post(f"{API}/host/requests", headers=demo, json=bad).status_code == 400
-
-
-LISTING = {"name": "Nhà thử nghiệm", "location": "Da Lat, Vietnam, Asia", "category": "Mountain",
-           "type": "Entire place", "price": 40, "bedrooms": 1, "beds": 2, "baths": 1, "guestsMax": 4,
-           "description": "Mô tả", "amenities": "Wifi", "address": "12 Lê Lợi, Đà Lạt"}
-
-
-def test_host_listing_crud(client, john, demo):
-    r = client.post(f"{API}/host/listings", headers=john, json=LISTING)
-    assert r.status_code == 200
-    lid = r.json()["id"]
-    assert client.post(f"{API}/host/listings", headers=john, json={**LISTING, "price": 0}).status_code == 400
-    assert client.post(f"{API}/host/listings", headers=john, json={**LISTING, "category": "Hotel"}).status_code == 400
-    assert client.put(f"{API}/host/listings/{lid}", headers=john, json={**LISTING, "price": 99}).json()["price"] == 99
-    # khách không đăng được
-    assert client.post(f"{API}/host/listings", headers=demo, json=LISTING).status_code == 403
-
-
-def test_host_edit_only_own(client, john):
-    jen = login(client, "jennifer@gmail.com")
-    admin = login(client, "admin@gmail.com", "admin123")
-    rid = client.get(f"{API}/admin/host-requests", headers=admin).json()[0]["id"]
-    client.post(f"{API}/admin/host-requests/{rid}/approve", headers=admin)
-    jen = login(client, "jennifer@gmail.com")
-    assert client.put(f"{API}/host/listings/2", headers=jen, json=LISTING).status_code == 404
-    assert client.put(f"{API}/host/listings/2/hidden", headers=jen, json={"hidden": True}).status_code == 404
-
-
-def test_blocked_dates(client, john, demo):
-    base = f"{API}/host/listings/2/blocked"
-    assert client.post(base, headers=john, json={"dateFrom": d(5), "dateTo": d(8)}).status_code == 200
-    assert client.post(base, headers=john, json={"dateFrom": d(6), "dateTo": d(9)}).status_code == 409   # chồng
-    assert client.post(base, headers=john, json={"dateFrom": d(-3), "dateTo": d(2)}).status_code == 400  # quá khứ
-    assert client.post(base, headers=john, json={"dateFrom": d(10), "dateTo": d(101)}).status_code == 400  # > 90 ngày
-    assert client.post(base, headers=john, json={"dateFrom": d(900), "dateTo": d(901)}).status_code == 400
+def test_blocked_dates_stop_guest_booking(client, demo):
+    # Không còn giao diện chủ nhà để chặn lịch, nhưng dữ liệu cũ vẫn phải chặn khách đặt
+    with engine.begin() as connection:
+        connection.execute(text("INSERT INTO blocked_dates (listing_id, date_from, date_to) VALUES (2, :a, :b)"),
+                           {"a": d(5), "b": d(8)})
     assert book(client, demo, 2, 6, 7).status_code == 409                    # khách không đặt vào ngày bận
-    # có đơn rồi thì không chặn được
-    assert book(client, demo, 2, 20, 22).status_code == 200
-    assert client.post(base, headers=john, json={"dateFrom": d(21), "dateTo": d(23)}).status_code == 409
-    bid = client.get(base, headers=john).json()[0]["id"]
-    assert client.delete(f"{API}/host/blocked/{bid}", headers=john).status_code == 200
-
-
-def test_host_reports(client, john, demo):
-    bk = client.get(f"{API}/host/bookings", headers=john).json()
-    assert {b["guestName"] for b in bk} == {"Khách Traveling"}
-    assert len(bk) == 3
-    rev = client.get(f"{API}/host/revenue", headers=john).json()
-    demo_revenue = rules.total(45, 3) + rules.total(35, 3)
-    assert sum(r["total"] for r in rev) == demo_revenue  # COMPLETED + PAID; đơn huỷ hoàn đủ không tính
-    assert len(client.get(f"{API}/host/reviews", headers=john).json()) == 64
-    # khách huỷ sát ngày (không hoàn): chủ nhà giữ cả đơn
-    bid = book(client, demo, 3, 0, 2).json()["id"]
-    client.post(f"{API}/bookings/{bid}/cancel", headers=demo)
-    rev = client.get(f"{API}/host/revenue", headers=john).json()
-    assert sum(r["total"] for r in rev) == demo_revenue + rules.total(45, 2)
+    assert book(client, demo, 2, 20, 22).status_code == 200                  # ngày khác vẫn đặt được
 
 
 def test_profile_update(client, demo):
     assert client.put(f"{API}/auth/me", headers=demo, json={"name": "A"}).status_code == 400
     assert client.put(f"{API}/auth/me", headers=demo, json={"name": "Tên mới"}).json()["name"] == "Tên mới"
-
-
-def test_listing_adults_children_images_amenities(client, john, eli):
-    jpeg = "/9j/4AAQSkZJRgABAQ=="
-    assert client.post(f"{API}/host/images", headers=eli, json={"data": jpeg}).status_code == 403
-    assert client.post(f"{API}/host/images", headers=john, json={"data": "aGVsbG8="}).status_code == 400
-    name = client.post(f"{API}/host/images", headers=john, json={"data": jpeg}).json()["name"]
-    assert client.get(f"{API}/images/{name[4:]}").json()["data"] == jpeg
-    body = {**LISTING, "maxAdults": 2, "maxChildren": 2, "image": name, "galleryImages": f"{name},room2",
-            "amenities": "Wifi,Bồn tắm ngoài trời"}
-    l = client.post(f"{API}/host/listings", headers=john, json=body).json()
-    assert (l["guestsMax"], l["maxAdults"], l["maxChildren"], l["image"]) == (4, 2, 2, name)
-    assert l["galleryImages"] == f"{name},room2" and "Bồn tắm ngoài trời" in l["amenities"]
-    # ảnh phụ không giới hạn số lượng, giữ đúng thứ tự thêm
-    names = [client.post(f"{API}/host/images", headers=john, json={"data": jpeg}).json()["name"] for _ in range(40)]
-    gallery = ",".join(reversed(names))
-    many = client.put(f"{API}/host/listings/{l['id']}", headers=john, json={**body, "galleryImages": gallery})
-    assert many.status_code == 200 and many.json()["galleryImages"] == gallery
-    assert client.post(f"{API}/host/listings", headers=john, json={**body, "image": "img:999999"}).status_code == 400
-    book_body = {"listingId": l["id"], "checkIn": d(40), "checkOut": d(42), "guests": 3}
-    assert client.post(f"{API}/bookings", headers=eli, json=paid(book_body)).status_code == 400          # 3 người lớn
-    too_many_children = paid({**book_body, "guests": 4}, children=3)
-    rejected = client.post(f"{API}/bookings", headers=eli, json=too_many_children)
-    assert rejected.status_code == 400 and "2 trẻ em" in rejected.json()["detail"]
-    assert client.post(f"{API}/bookings", headers=eli, json=paid(book_body, children=1)).status_code == 200
 
 
 def test_shared_guest_capacity_allows_children(client, demo):
@@ -402,11 +279,3 @@ def test_shared_guest_capacity_allows_children(client, demo):
     assert client.post(f"{API}/bookings", headers=demo, json=paid(body, children=2)).status_code == 200
 
 
-def test_listing_address_coordinates(client, john):
-    url = f"{API}/host/listings"
-    assert client.post(url, headers=john, json={k: v for k, v in LISTING.items() if k != "address"}).status_code == 400
-    for bad in ("abc", "91,10", "16.4", "nan,nan"):
-        assert client.post(url, headers=john, json={**LISTING, "coordinates": bad}).status_code == 400
-    l = client.post(url, headers=john, json={**LISTING, "coordinates": " 16.4637, 107.5909 "}).json()
-    assert (l["address"], l["coordinates"]) == ("12 Lê Lợi, Đà Lạt", "16.4637,107.5909")
-    assert client.put(f"{url}/{l['id']}", headers=john, json={**LISTING, "coordinates": ""}).json()["coordinates"] == ""

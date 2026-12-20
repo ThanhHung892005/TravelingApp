@@ -38,6 +38,7 @@
                     android:src="@drawable/ic_heart_off" />
 
                 <LinearLayout
+                    android:orientation="horizontal"
                     android:id="@+id/photoDots"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -135,7 +136,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:scrollbars="none">
-                    <LinearLayout android:id="@+id/llReviews" style="@style/DetailRow"
+                    <LinearLayout android:id="@+id/llReviews" style="@style/DetailRow" android:orientation="horizontal"
                         android:layout_width="wrap_content" android:gravity="top" />
                 </HorizontalScrollView>
                 <Button android:id="@+id/btnWriteReview" style="@style/DetailOutline"
@@ -171,8 +172,6 @@
                     android:maxLines="3" android:ellipsize="end" />
                 <Button android:id="@+id/btnDescriptionMore" style="@style/DetailOutline"
                     android:text="@string/detail_more" android:visibility="gone" />
-                <Button android:id="@+id/btnMessageHost" style="@style/DetailOutline"
-                    android:text="@string/message_host" android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

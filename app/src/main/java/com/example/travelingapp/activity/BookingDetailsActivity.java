@@ -131,8 +131,6 @@ public class BookingDetailsActivity extends AppCompatActivity {
         screen.heading(booking.listingName);
         screen.paragraph(status(booking) + " · #" + Booking.displayId(booking.id));
         screen.card("Kỳ nghỉ của bạn", dates(booking));
-        screen.body.addView(screen.button(getString(R.string.message_host),
-                () -> startActivity(ChatActivity.openHost(this, booking.listingId, 0)), false), -1, -2);
         boolean hasReceipt = DemoReceipt.available(booking);
         String amount = PricingUtil.money(booking.total);
         screen.card("Thanh toán", hasReceipt

@@ -153,14 +153,6 @@ public class NotificationsFragment extends Fragment {
     private SpecScreen notificationsScreen(String title) {
         SpecScreen page = new SpecScreen(requireContext(), title, null);
         page.heading(title);
-        MaterialButton messages = page.button(getString(R.string.host_messages_title), () -> {
-            FragmentManager manager = getParentFragmentManager();
-            if (manager.findFragmentByTag("inbox_sheet") == null) {
-                new InboxSheetFragment().show(manager, "inbox_sheet");
-            }
-        }, false);
-        messages.setIconResource(R.drawable.ic_tab_inbox);
-        page.body.addView(messages, -1, -2);
         return page;
     }
 

@@ -38,7 +38,7 @@ def agent_chat(
     orchestrator: AgentOrchestrator = Depends(get_orchestrator),
 ) -> AgentResponse:
     if u.role == "ADMIN":
-        fail(403, "Trợ lý đặt phòng chỉ dành cho Khách và Chủ nhà")
+        fail(403, "Trợ lý đặt phòng chỉ dành cho Khách")
     if not body.message.strip():
         fail(400, "Tin nhắn không được để trống")
     if not ratelimit.allow(u.id, settings.agent_per_minute, settings.agent_per_hour):

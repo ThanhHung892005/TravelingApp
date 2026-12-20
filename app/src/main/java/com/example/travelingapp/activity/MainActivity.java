@@ -31,7 +31,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Tài khoản bị khoá giữa chừng -> về màn đăng nhập; Admin không dùng màn này
+        // Tài khoản bị khoá giữa chừng -> về màn đăng nhập
         SessionManager session = new SessionManager(this);
         int openTab = Math.max(0, Math.min(4, getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0)));
         if (!session.isLoggedIn()) {
@@ -39,7 +39,7 @@ public class MainActivity extends AppCompatActivity {
             finish();
             return;
         }
-        // Kiểm tra phiên ở nền: khoá / Admin / chưa có tên thì chuyển sang màn khác
+        // Kiểm tra phiên ở nền: bị khoá thì về màn đăng nhập
         Net.run(this, () -> {
             try (ApiClient db = new ApiClient(this)) {
                 return db.getUser(session.getUserId());
@@ -48,9 +48,6 @@ public class MainActivity extends AppCompatActivity {
             if (me == null || me.locked) {
                 session.logout();
                 startActivity(new Intent(this, LoginActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
-                finish();
-            } else if (Constants.ROLE_ADMIN.equals(me.role) || RoleUtil.needsProfile(me)) {
-                startActivity(RoleUtil.sessionHome(this, me, openTab));
                 finish();
             }
         });
@@ -107,13 +104,13 @@ public class MainActivity extends AppCompatActivity {
         refreshBadges();
     }
 
-    // Tab Thông báo cũng là lối vào hộp thư, nên huy hiệu tính cả tin nhắn chưa đọc.
+    // Huy hiệu tab Thông báo: số thông báo chưa đọc
     public void refreshBadges() {
         if (bottomNav == null) return;
         Net.run(this, () -> {
             try (ApiClient db = new ApiClient(this)) {
                 int userId = new SessionManager(this).getUserId();
-                return db.unreadHostMessages() + db.unreadFeedCount(userId);
+                return db.unreadFeedCount(userId);
             }
         }, this::showNotificationBadge, error -> { });
     }

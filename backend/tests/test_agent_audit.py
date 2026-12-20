@@ -8,7 +8,6 @@ from app import rules, services
 from app.agent.tools import (
     tool_calculate_refund_preview,
     tool_check_availability_and_quote,
-    tool_get_host_summary,
     tool_get_my_bookings,
     tool_search_listings,
 )
@@ -139,26 +138,6 @@ def test_refund_preview_edge_statuses_and_ownership():
         assert tool_calculate_refund_preview(db, demo, action_cards=[], booking_id=past.id)["reasonCode"] == "PAST_BOOKING"
         ongoing = _make_booking(db, demo, 10, -1)          # đang ở giữa kỳ nghỉ
         assert tool_calculate_refund_preview(db, demo, action_cards=[], booking_id=ongoing.id)["reasonCode"] == "IN_PROGRESS"
-
-
-# ---------- 7. Doanh thu chủ nhà ----------
-def test_host_summary_revenue_matches_rules_and_report():
-    with SessionLocal() as db:
-        john, demo, eli = user(db, "john@gmail.com"), user(db, "demo@gmail.com"), user(db, "elizabeth@gmail.com")
-        b1 = _make_booking(db, demo, 2, 10, total=100.0)                 # PAID sắp tới: tính 100
-        b2 = _make_booking(db, eli, 3, 12, total=200.0)
-        services.cancel_booking(db, eli, b2.id)                          # huỷ >=3 ngày: hoàn 100% => 0
-        b3 = _make_booking(db, eli, 4, 1, total=80.0)
-        services.cancel_booking(db, eli, b3.id)                          # huỷ 1 ngày trước: hoàn 50% => giữ 40
-        before = tool_get_host_summary(db, john)
-        seen = {x["listingId"]: x for x in before["perListing"]}
-        assert seen[2]["revenue"] >= 100.0 and seen[3]["revenue"] >= 0.0
-        month_sum = round(sum(x["total"] for x in services.revenue_by_month(db, john.id)), 2)
-        assert abs(before["totalRevenue"] - month_sum) < 0.01, (before["totalRevenue"], month_sum)
-        for bid in (b1.id, b2.id, b3.id):
-            assert db.get(m.Booking, bid) is not None
-        assert tool_get_host_summary(db, demo)["authorized"] is False             # khách không xem được báo cáo chủ nhà
-        assert tool_get_host_summary(db, john, listing_id=999)["error"] == "LISTING_NOT_OWNED"
 
 
 # ---------- 8. Tìm kiếm ----------

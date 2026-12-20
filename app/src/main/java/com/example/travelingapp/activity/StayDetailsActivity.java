@@ -195,7 +195,7 @@ public class StayDetailsActivity extends AppCompatActivity {
     private void heading(int title, int size, int topMargin) {
         TextView label = text(getString(title), size, R.color.tv_text);
         label.setTypeface(null, Typeface.BOLD);
-        label.setAccessibilityHeading(true);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(label, true);
         addWithTopMargin(label, topMargin);
     }
 

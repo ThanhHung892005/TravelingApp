@@ -6,12 +6,8 @@ import com.example.travelingapp.R;
 import com.example.travelingapp.agent.model.ActionCard;
 import com.example.travelingapp.agent.model.AgentReply;
 import com.example.travelingapp.model.Booking;
-import com.example.travelingapp.model.DemoConversation;
-import com.example.travelingapp.model.DemoMessage;
-import com.example.travelingapp.model.HostThread;
 import com.example.travelingapp.model.FeedItem;
 import com.example.travelingapp.model.ProfileDetails;
-import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
 import com.example.travelingapp.model.User;
@@ -354,135 +350,12 @@ public class ApiClient implements AutoCloseable {
         return list;
     }
 
-    // ===================== ĐƠN XIN LÀM CHỦ NHÀ =====================
-    private HostRequest parseRequest(JSONObject o) {
-        HostRequest r = new HostRequest();
-        r.id = o.optInt("id");
-        r.userId = o.optInt("userId");
-        r.userEmail = o.optString("userEmail");
-        r.fullName = o.optString("fullName");
-        r.phone = o.optString("phone");
-        r.address = o.optString("address");
-        r.description = o.optString("description");
-        r.status = o.optString("status");
-        r.reason = o.optString("reason", "");
-        r.createdAt = o.optString("createdAt");
-        return r;
-    }
-
-    public HostRequest getLatestRequest(int ignoredUserId) {
-        return getLatestRequest();
-    }
-
-    // Đơn mới nhất của mình (null nếu chưa nộp)
-    public HostRequest getLatestRequest() {
-        Object o = call("GET", "host/requests/latest", null);
-        return o == null ? null : parseRequest((JSONObject) o);
-    }
-
-    public void submitHostRequest(String fullName, String phone, String address, String description) {
-        call("POST", "host/requests", json("fullName", fullName, "phone", phone,
-                "address", address, "description", description));
-    }
-
-    public ArrayList<HostRequest> getPendingRequests() {
-        ArrayList<HostRequest> list = new ArrayList<>();
-        JSONArray a = (JSONArray) call("GET", "admin/host-requests", null);
-        for (int i = 0; a != null && i < a.length(); i++) list.add(parseRequest(a.optJSONObject(i)));
-        return list;
-    }
-
-    public void approveRequest(int requestId) {
-        call("POST", "admin/host-requests/" + requestId + "/approve", json());
-    }
-
-    public void rejectRequest(int requestId, String reason) {
-        call("POST", "admin/host-requests/" + requestId + "/reject", json("reason", reason));
-    }
-
-    public ArrayList<User> getManageableUsers() {
-        ArrayList<User> list = new ArrayList<>();
-        JSONArray a = (JSONArray) call("GET", "admin/users", null);
-        for (int i = 0; a != null && i < a.length(); i++) list.add(parseUser(a.optJSONObject(i)));
-        return list;
-    }
-
-    public void setLocked(int userId, boolean locked) {
-        call("PUT", "admin/users/" + userId + "/lock", json("locked", locked));
-    }
-
-    // ===================== CHỦ NHÀ =====================
-    public ArrayList<Listing> getListingsByHost() {
-        return parseListings(call("GET", "host/listings", null));
-    }
-
-    private JSONObject listingBody(Listing l) {
-        return json("name", l.name, "location", l.location, "category", l.category, "type", l.type, "price", l.price,
-                "bedrooms", l.bedrooms, "beds", l.beds, "baths", l.baths, "guestsMax", l.guestsMax,
-                "maxAdults", l.sharedGuestCapacity ? null : l.maxAdults,
-                "maxChildren", l.sharedGuestCapacity ? 0 : l.maxChildren, "image", l.image,
-                "galleryImages", l.galleryImages, "address", l.address, "coordinates", l.coordinates, "description", l.description, "amenities", l.amenities);
-    }
-
-    // l.id = 0: đăng mới; khác 0: sửa
-    public Listing saveListing(Listing l) {
-        return parseListing(obj(call(l.id == 0 ? "POST" : "PUT",
-                l.id == 0 ? "host/listings" : "host/listings/" + l.id, listingBody(l))));
-    }
-
-    // Tải ảnh lên, trả tên "img:<id>" để gắn vào chỗ ở
-    public String uploadImage(String base64) {
-        return obj(call("POST", "host/images", json("data", base64))).optString("name");
-    }
-
+    // Ảnh chỗ ở do chủ nhà tải lên: tên "img:<id>"
     public String getImageBase64(String name) {
         return obj(call("GET", "images/" + name.substring(4), null)).optString("data", "");
     }
 
-    public void setListingHidden(int listingId, boolean hidden) {
-        call("PUT", "host/listings/" + listingId + "/hidden", json("hidden", hidden));
-    }
-
-    // Mỗi phần tử: {id, từ ngày, đến ngày}
-    public ArrayList<String[]> getBlockedDates(int listingId) {
-        ArrayList<String[]> list = new ArrayList<>();
-        JSONArray a = (JSONArray) call("GET", "host/listings/" + listingId + "/blocked", null);
-        for (int i = 0; a != null && i < a.length(); i++) {
-            JSONObject o = a.optJSONObject(i);
-            list.add(new String[]{String.valueOf(o.optInt("id")), o.optString("dateFrom"), o.optString("dateTo")});
-        }
-        return list;
-    }
-
-    public void addBlockedDate(int listingId, String from, String to) {
-        call("POST", "host/listings/" + listingId + "/blocked", json("dateFrom", from, "dateTo", to));
-    }
-
-    public void removeBlockedDate(int blockedId) {
-        call("DELETE", "host/blocked/" + blockedId, null);
-    }
-
-    public ArrayList<Booking> getBookingsForHost() {
-        return parseBookings(call("GET", "host/bookings", null));
-    }
-
-    // Mỗi phần tử: {tháng "yyyy-MM", tổng tiền, số đơn}
-    public ArrayList<String[]> getRevenueByMonth() {
-        ArrayList<String[]> list = new ArrayList<>();
-        JSONArray a = (JSONArray) call("GET", "host/revenue", null);
-        for (int i = 0; a != null && i < a.length(); i++) {
-            JSONObject o = a.optJSONObject(i);
-            list.add(new String[]{o.optString("month"), String.valueOf(o.optDouble("total")),
-                    String.valueOf(o.optInt("count"))});
-        }
-        return list;
-    }
-
-    public ArrayList<Review> getReviewsForHost() {
-        return parseReviews(call("GET", "host/reviews", null));
-    }
-
-    // ===================== MÀN MỚI: THANH TOÁN, HUỶ, THÔNG BÁO, HỒ SƠ, TRÒ CHUYỆN =====================
+    // ===================== MÀN MỚI: THANH TOÁN, HUỶ, THÔNG BÁO, HỒ SƠ, =====================
     // Cho phép dùng trong try-with-resources như DatabaseHelper cũ (không có gì để đóng)
     @Override
     public void close() {
@@ -589,95 +462,6 @@ public class ApiClient implements AutoCloseable {
 
     public void markBookingAlertRead(int ignoredUserId, int bookingId, String event) {
         call("POST", "notifications/read", json("bookingId", bookingId, "event", event == null ? "" : event));
-    }
-
-    // ----- Nhắn tin khách - chủ nhà (guestId = 0: chính tôi là khách) -----
-    public ArrayList<HostThread> getHostThreads() {
-        ArrayList<HostThread> result = new ArrayList<>();
-        JSONArray a = (JSONArray) call("GET", "messages/threads", null);
-        for (int i = 0; a != null && i < a.length(); i++) result.add(parseThread(a.optJSONObject(i)));
-        return result;
-    }
-
-    public HostThread getHostThread(int listingId, int guestId) {
-        return parseThread(obj(call("GET", "messages/" + listingId + "/" + guestId + "/info", null)));
-    }
-
-    private HostThread parseThread(JSONObject t) {
-        HostThread thread = new HostThread();
-        thread.listingId = t.optInt("listingId");
-        thread.guestId = t.optInt("guestId");
-        thread.unread = t.optInt("unread");
-        thread.asHost = t.optBoolean("asHost");
-        thread.canSend = t.optBoolean("canSend", true);
-        thread.canReview = t.optBoolean("canReview");
-        thread.listingName = t.optString("listingName");
-        thread.otherName = t.optString("otherName");
-        thread.preview = (t.optBoolean("mine") ? "Bạn: " : "") + t.optString("preview");
-        thread.time = t.optString("time");
-        return thread;
-    }
-
-    public int unreadHostMessages() {
-        return obj(call("GET", "messages/unread-count", null)).optInt("count");
-    }
-
-    // Tin mới nhất trước; fromSupport = true nghĩa là tin của người kia
-    public ArrayList<DemoMessage> getHostMessages(int listingId, int guestId, long beforeRowId, int size) {
-        ArrayList<DemoMessage> result = new ArrayList<>();
-        long before = beforeRowId == Long.MAX_VALUE ? 0 : beforeRowId;
-        JSONArray a = (JSONArray) call("GET", "messages/" + listingId + "/" + guestId
-                + "?before=" + before + "&size=" + size, null);
-        for (int i = 0; a != null && i < a.length(); i++) {
-            JSONObject m = a.optJSONObject(i);
-            result.add(new DemoMessage(m.optLong("id"), m.optString("text"), m.optString("time"),
-                    !m.optBoolean("mine")));
-        }
-        return result;
-    }
-
-    public boolean sendHostMessage(int listingId, int guestId, String messageId, String text) {
-        call("POST", "messages/" + listingId + "/" + guestId, json("messageId", messageId, "text", text));
-        return true;
-    }
-
-    // ----- Trò chuyện với trợ lý AI -----
-    public ArrayList<DemoConversation> getDemoConversations(int ignoredUserId) {
-        ArrayList<DemoConversation> result = new ArrayList<>();
-        JSONObject o = obj(call("GET", "chat/threads", null));
-        JSONArray a = o.optJSONArray("threads");
-        for (int i = 0; a != null && i < a.length(); i++) {
-            JSONObject t = a.optJSONObject(i);
-            int id = t.optInt("bookingId");
-            String subject = id == 0 ? "Trợ lý AI" : t.optString("stayName") + " · " + Booking.displayId(id);
-            String preview = (t.optBoolean("fromSupport") ? "" : "Bạn: ") + t.optString("preview");
-            result.add(new DemoConversation(id, subject, preview, t.optString("time")));
-        }
-        if (!o.optBoolean("hasGeneral")) result.add(new DemoConversation(0, "Trợ lý AI", "Hỏi về chuyến đi của bạn", ""));
-        return result;
-    }
-
-    // Tin mới nhất trước; beforeRowId = id tin cũ nhất đang hiện
-    public ArrayList<DemoMessage> getDemoMessages(int ignoredUserId, int threadId, long beforeRowId, int size) {
-        ArrayList<DemoMessage> result = new ArrayList<>();
-        long before = beforeRowId == Long.MAX_VALUE ? 0 : beforeRowId;
-        JSONArray a = (JSONArray) call("GET", "chat/" + threadId + "?before=" + before + "&size=" + size, null);
-        for (int i = 0; a != null && i < a.length(); i++) {
-            JSONObject m = a.optJSONObject(i);
-            result.add(new DemoMessage(m.optLong("id"), m.optString("text"), m.optString("time"),
-                    m.optBoolean("fromSupport")));
-        }
-        return result;
-    }
-
-    public boolean hasDemoThread(int ignoredUserId, int threadId) {
-        if (threadId == 0) return true;
-        return getOwnedBooking(0, threadId) != null;
-    }
-
-    public boolean saveDemoMessage(int ignoredUserId, int threadId, String messageId, String text) {
-        call("POST", "chat/" + threadId, json("messageId", messageId, "text", text));
-        return true;
     }
 
     // ===================== TRỢ LÝ AI =====================

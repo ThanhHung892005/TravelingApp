@@ -23,9 +23,7 @@ import androidx.fragment.app.Fragment;
 
 import com.example.travelingapp.R;
 import com.example.travelingapp.activity.AccountActivity;
-import com.example.travelingapp.activity.ChatActivity;
-import com.example.travelingapp.activity.HostHomeActivity;
-import com.example.travelingapp.activity.HostRequestActivity;
+import com.example.travelingapp.activity.AgentChatHistoryActivity;
 import com.example.travelingapp.activity.MainActivity;
 import com.example.travelingapp.activity.LoginActivity;
 import com.example.travelingapp.activity.SettingsActivity;
@@ -33,7 +31,6 @@ import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.model.ProfileDetails;
-import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.User;
 import com.example.travelingapp.util.BookingAlerts;
 import com.example.travelingapp.util.Constants;
@@ -103,9 +100,7 @@ public class ProfileFragment extends Fragment {
                     return;
                 }
                 ProfileDetails details = db.getProfileDetails(userId);
-                HostRequest hostRequest = Constants.ROLE_GUEST.equals(user.role) ? db.getLatestRequest(userId) : null;
                 int unread = db.unreadFeedCount(userId);
-                int listings = Constants.ROLE_HOST.equals(user.role) ? db.getListingsByHost().size() : 0;
                 Bitmap decoded = null;
                 if (details.hasAvatar) {
                     byte[] raw = android.util.Base64.decode(db.getAvatarBase64(), android.util.Base64.DEFAULT);
@@ -113,7 +108,7 @@ public class ProfileFragment extends Fragment {
                 }
                 Bitmap photo = decoded;
                 ui.post(() -> {
-                    if (showResult(request, userId)) render(user, details, hostRequest, unread, listings, photo, scrollY);
+                    if (showResult(request, userId)) render(user, details, unread, photo, scrollY);
                 });
             } catch (ApiException error) {
                 ui.post(() -> {
@@ -146,10 +141,8 @@ public class ProfileFragment extends Fragment {
                 startActivity(new Intent(requireContext(), LoginActivity.class)), true));
     }
 
-    private void render(User user, ProfileDetails details, HostRequest hostRequest,
-                        int unread, int listings, Bitmap photo, int scrollY) {
+    private void render(User user, ProfileDetails details, int unread, Bitmap photo, int scrollY) {
         identityCard(user, photo);
-        if (Constants.ROLE_HOST.equals(user.role)) hostCard(listings);   // chủ nhà: đặt ngay dưới hồ sơ
 
         LinearLayout trips = menuGroup("Chuyến đi");
         menuRow(trips, R.drawable.ic_tab_bookings, "Đặt chỗ của tôi", 0,
@@ -158,9 +151,8 @@ public class ProfileFragment extends Fragment {
         LinearLayout account = menuGroup("Tài khoản");
         menuRow(account, R.drawable.ic_sliders, "Cài đặt", 0,
                 () -> startActivity(new Intent(requireContext(), SettingsActivity.class)));
-        menuRow(account, R.drawable.ic_tab_inbox, "Liên hệ hỗ trợ", 0,
-                () -> startActivity(ChatActivity.open(requireContext(), 0)));
-        hostActions(user, hostRequest);
+        menuRow(account, R.drawable.ic_tab_inbox, "Hỏi trợ lý du lịch", 0,
+                () -> startActivity(new Intent(requireContext(), AgentChatHistoryActivity.class)));
         com.google.android.material.button.MaterialButton logout =
                 screen.button("Đăng xuất", () -> confirmLogout(user.id), true);
         logout.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
@@ -209,7 +201,7 @@ public class ProfileFragment extends Fragment {
         email.setGravity(Gravity.CENTER);
         card.addView(email);
 
-        TextView role = screen.text(Constants.ROLE_HOST.equals(user.role) ? "Chủ nhà" : "Khách", 12,
+        TextView role = screen.text("Khách", 12,
                 0xffffffff, true);
         role.setBackground(screen.shape(SpecScreen.TEAL, 0, 20));
         role.setPadding(screen.dp(12), screen.dp(4), screen.dp(12), screen.dp(4));
@@ -286,32 +278,6 @@ public class ProfileFragment extends Fragment {
         group.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    // Thẻ nổi bật nền xanh đậm dẫn vào trang quản lý chỗ ở; chạm đâu trên thẻ cũng mở
-    private void hostCard(int listings) {
-        Runnable open = () -> startActivity(new Intent(requireContext(), HostHomeActivity.class));
-        LinearLayout card = screen.column();
-        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xff005f68, 0xff00838f});
-        background.setCornerRadius(screen.dp(18));
-        card.setBackground(background);
-        card.setElevation(screen.dp(6));
-        card.setPadding(screen.dp(18), screen.dp(18), screen.dp(18), screen.dp(14));
-        card.addView(screen.text("Chỗ ở của tôi", 22, 0xffffffff, true));
-        TextView detail = screen.text(listings > 0
-                ? "Bạn đang có " + listings + " chỗ ở. Xem đơn đặt, doanh thu và đánh giá."
-                : "Đăng chỗ ở đầu tiên để bắt đầu đón khách.", 14, 0xffffffff, false);
-        detail.setPadding(0, screen.dp(6), 0, screen.dp(12));
-        card.addView(detail);
-        com.google.android.material.button.MaterialButton button =
-                screen.button(getString(R.string.host_manage_btn), open, false);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffffff));
-        card.addView(button, -1, -2);
-        card.setOnClickListener(view -> open.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.setMargins(0, screen.dp(12), 0, screen.dp(8));
-        screen.body.addView(card, params);
-    }
-
     private void confirmLogout(int userId) {
         new AlertDialog.Builder(requireContext())
                 .setTitle("Đăng xuất?")
@@ -321,7 +287,6 @@ public class ProfileFragment extends Fragment {
                     SessionManager session = new SessionManager(context);
                     if (session.getUserId() == userId) {
                         session.logout();
-                        ChatActivity.drafts(context, userId).edit().clear().apply();
                         BookingAlerts.clear(context);
                     }
                     startActivity(new Intent(context, LoginActivity.class)
@@ -329,18 +294,5 @@ public class ProfileFragment extends Fragment {
                 }).show()
                 .getButton(AlertDialog.BUTTON_POSITIVE)
                 .setTextColor(requireContext().getColor(R.color.tv_danger));
-    }
-
-    private void hostActions(User user, HostRequest request) {
-        if (!Constants.ROLE_GUEST.equals(user.role)) return;
-        if (request != null && Constants.REQ_PENDING.equals(request.status)) {
-            screen.paragraph(getString(R.string.host_status_pending));
-            return;
-        }
-        boolean reapplying = request != null && Constants.REQ_REJECTED.equals(request.status);
-        if (reapplying) screen.paragraph(getString(R.string.host_status_rejected, request.reason));
-        menuRow(menuGroup("Cho thuê chỗ ở"), R.drawable.ic_cat_rural,
-                getString(reapplying ? R.string.host_reapply_btn : R.string.host_apply_btn), 0,
-                () -> startActivity(new Intent(requireContext(), HostRequestActivity.class)));
     }
 }

@@ -109,3 +109,31 @@ def test_agent_endpoint_returns_429_when_too_fast(client, demo, monkeypatch):
         assert r.status_code == 429
     finally:
         set_runner_override(None)
+
+
+def test_llm_view_converts_money_to_vnd_and_labels_to_vietnamese():
+    from app.agent.tools import llm_view
+    raw = {"listings": [{"price": 45, "type": "Dormitory", "category": "Camping"}],
+           "priceBreakdown": {"pricePerNight": 45, "serviceFee": 4.5, "totalPrice": 49.5, "currency": "USD"},
+           "refundAmount": 50.0, "rating": 4.8}
+    vi = llm_view(raw, "vi")
+    assert vi["listings"][0] == {"price": 1125000, "type": "Phòng tập thể", "category": "Cắm trại"}
+    assert vi["priceBreakdown"] == {"pricePerNight": 1125000, "serviceFee": 112500,
+                                    "totalPrice": 1237500, "currency": "VND"}
+    assert vi["refundAmount"] == 1250000 and vi["rating"] == 4.8      # sao không bị đổi
+    assert llm_view(raw, "en")["listings"][0]["category"] == "Camping"
+    assert raw["priceBreakdown"]["currency"] == "USD"                    # dữ liệu gốc không bị sửa
+
+
+def test_money_is_vnd():
+    assert rules.money(45) == "1.125.000 ₫"
+    assert rules.money(0.5) == "12.500 ₫"
+
+
+def test_prompt_has_today_and_amenities_are_vietnamese():
+    from app.agent.orchestrator import build_system_instruction
+    from app.agent.schemas import UserContext, UserRole
+    from app.agent.tools import llm_view
+    text = build_system_instruction(UserContext(userId=1, role=UserRole.GUEST, localeLanguage="vi"))
+    assert rules.today().isoformat() in text and "markdown" in text
+    assert llm_view({"amenities": ["Outdoor space", "BBQ", "Spa"]}, "vi")["amenities"] == ["Không gian ngoài trời", "Nướng BBQ", "Spa"]

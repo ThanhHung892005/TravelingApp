@@ -14,11 +14,7 @@ GUEST_TOOLS: frozenset[str] = frozenset({
     "search_policy_clauses",
 })
 
-HOST_ONLY_TOOLS: frozenset[str] = frozenset({
-    "get_host_summary",
-})
-
-ALLOWED_READ_ONLY_TOOLS: frozenset[str] = GUEST_TOOLS | HOST_ONLY_TOOLS
+ALLOWED_READ_ONLY_TOOLS: frozenset[str] = GUEST_TOOLS
 
 
 @dataclass(frozen=True)
@@ -34,9 +30,7 @@ class GuardrailGate:
     @staticmethod
     def allowed_tools_for_role(role: UserRole | str) -> frozenset[str]:
         r = role.value if isinstance(role, UserRole) else str(role)
-        if r == UserRole.HOST.value:
-            return ALLOWED_READ_ONLY_TOOLS
-        if r == UserRole.GUEST.value:
+        if r in (UserRole.GUEST.value, UserRole.HOST.value):   # app chỉ có vai Khách; tài khoản cũ HOST dùng như Khách
             return GUEST_TOOLS
         return frozenset()
 
@@ -59,12 +53,6 @@ class GuardrailGate:
                 False,
                 "WRITE_OR_UNKNOWN_TOOL_BLOCKED",
                 "Trợ lý chỉ hoạt động ở chế độ chỉ-đọc và không thể tự ý đặt phòng, huỷ đơn hay sửa dữ liệu.",
-            )
-        if tool_name in HOST_ONLY_TOOLS and r != UserRole.HOST.value:
-            return GuardrailDecision(
-                False,
-                "HOST_ROLE_REQUIRED",
-                "Thống kê chủ nhà chỉ dành cho tài khoản có vai trò Chủ nhà (HOST).",
             )
         if iterations_used >= MAX_ITERATIONS:
             return GuardrailDecision(

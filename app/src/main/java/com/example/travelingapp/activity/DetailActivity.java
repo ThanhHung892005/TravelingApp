@@ -144,11 +144,6 @@ public class DetailActivity extends AppCompatActivity {
         findViewById(R.id.btnDetailPolicies).setOnClickListener(v ->
                 startActivity(StayInformationActivity.open(this, listing.id, checkIn, false)));
 
-        // "Hỏi chủ nhà về chỗ ở này": không hiện với chỗ ở của chính mình
-        View message = findViewById(R.id.btnMessageHost);
-        message.setVisibility(listing.hostId > 0 && listing.hostId != userId ? View.VISIBLE : View.GONE);
-        message.setOnClickListener(v -> startActivity(ChatActivity.openHost(this, listing.id, 0)));
-
         // "Viết đánh giá": mở hộp thoại đánh giá
         findViewById(R.id.btnWriteReview).setOnClickListener(v -> showReviewDialog());
 
