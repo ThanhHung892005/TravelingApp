@@ -100,9 +100,13 @@ class GeminiEmbedder:
     def embed_documents(self, texts: list[str]) -> list[list[float] | None]:
         if not texts:
             return []
-        key, model_name = self._key_and_model()
-        if not key:
+        keys, model_name = self._keys_and_model()
+        if not keys:
             return [None] * len(texts)
+        # Lấy key đầu tiên không bị cooldown (nếu tất cả đều cooldown thì thử key đầu)
+        key = next((k for k in keys
+                    if not cache.is_in_cooldown(f"key:{cache.key_fingerprint(k)}")
+                    and not cache.is_in_cooldown(f"emb:{cache.key_fingerprint(k)}")), keys[0])
         try:
             import httpx
 

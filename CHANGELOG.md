@@ -2,6 +2,11 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 20/12/2026 - kiểm tra sau khi gộp Redis + VNPAY vào `V2`
+
+- Sửa lỗi `GeminiEmbedder.embed_documents` (nhánh redis): gọi hàm không tồn tại `_key_and_model` nên server **không khởi động được trên DB trống khi có khoá Gemini** (nạp chính sách). Đổi sang `_keys_and_model` và chọn khoá chưa cooldown. pytest dùng MockEmbedder nên không bắt được lỗi này.
+- Thử thật bằng Redis + Postgres tạm: Redis `ok`, cache ảnh đại diện, giới hạn đăng nhập sai (429 sau 10 lần), VNPAY tạo giao dịch/URL ký đúng/IPN sai chữ ký, sai số tiền, thành công, lặp, đơn hiện ở Đặt chỗ; trợ lý AI trả lời thật (tìm chỗ ở, thời tiết).
+
 ## 20/12/2026 - nhánh `guest-only`: chỉ còn vai Khách, sửa chat trợ lý
 
 **Bỏ Admin, Chủ nhà, Hộp thư (để chia việc cho 3 người, chỉ làm vai Khách)**
