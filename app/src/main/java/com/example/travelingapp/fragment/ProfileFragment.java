@@ -201,13 +201,7 @@ public class ProfileFragment extends Fragment {
         email.setGravity(Gravity.CENTER);
         card.addView(email);
 
-        TextView role = screen.text("Khách", 12,
-                0xffffffff, true);
-        role.setBackground(screen.shape(SpecScreen.TEAL, 0, 20));
-        role.setPadding(screen.dp(12), screen.dp(4), screen.dp(12), screen.dp(4));
-        LinearLayout.LayoutParams roleParams = new LinearLayout.LayoutParams(-2, -2);
-        roleParams.setMargins(0, screen.dp(10), 0, screen.dp(10));
-        card.addView(role, roleParams);
+        email.setPadding(0, 0, 0, screen.dp(16));   // chỉ còn vai Khách nên không hiện nhãn vai trò
 
         com.google.android.material.button.MaterialButton edit = screen.button("Sửa hồ sơ", () ->
                 startActivity(new Intent(requireContext(), AccountActivity.class)
