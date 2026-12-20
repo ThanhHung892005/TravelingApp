@@ -22,6 +22,7 @@ import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
+import com.example.travelingapp.util.ViText;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -102,10 +103,10 @@ public class StayReviewsActivity extends AppCompatActivity {
             return;
         }
 
-        float average = (float) totalStars / rated;
-        String score = String.format(Locale.forLanguageTag("vi"), "%.1f/5", average);
+        double average = (double) totalStars / rated;
+        String score = ViText.rating(average) + "/5";
         ((TextView) header.findViewById(R.id.stayReviewAverage)).setText(score);
-        setStars(header.findViewById(R.id.stayReviewAverageStars), average);
+        setStars(header.findViewById(R.id.stayReviewAverageStars), (float) average);
 
         LinearLayout chart = header.findViewById(R.id.stayReviewDistribution);
         chart.removeAllViews();

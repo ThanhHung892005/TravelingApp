@@ -17,7 +17,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Lần chạy đầu tự tạo bảng, ràng buộc chống trùng ngày (`EXCLUDE ... daterange`) và nạp dữ liệu mẫu.
 
 ## Tài khoản mẫu
-`demo@gmail.com` / `1234` (khách), `john@gmail.com` / `1234` (chủ nhà của 25 chỗ ở), `jennifer@gmail.com` / `1234` (đang xin làm chủ nhà), `elizabeth@gmail.com` / `1234`, `admin@gmail.com` / `admin123`.
+`demo@gmail.com` / `1234` (khách), `john@gmail.com` / `1234` (chủ nhà của 16 chỗ ở mẫu tại Việt Nam), `jennifer@gmail.com` / `1234` (đang xin làm chủ nhà), `elizabeth@gmail.com` / `1234`, `admin@gmail.com` / `admin123`.
 
 ## Ghi chú
 - Xác thực: JWT (`Authorization: Bearer ...`), mật khẩu PBKDF2-SHA256 có muối.

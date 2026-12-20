@@ -18,7 +18,7 @@ import androidx.fragment.app.DialogFragment;
 import com.example.travelingapp.R;
 import com.example.travelingapp.activity.MainActivity;
 
-// Bảng Hộp thư nhỏ nổi từ đáy màn hình (không phủ kín): bấm bong bóng chat thì mở, bấm ra ngoài thì đóng
+// Hộp thư mở từ tab Thông báo.
 public class InboxSheetFragment extends DialogFragment {
 
     private static final int FRAME_ID = 0x7f0ab001;   // id cho khung chứa InboxFragment
@@ -55,7 +55,7 @@ public class InboxSheetFragment extends DialogFragment {
 
     @Override public void onDismiss(@NonNull android.content.DialogInterface dialog) {
         super.onDismiss(dialog);
-        // Đóng bảng: cập nhật lại số tin chưa đọc trên bong bóng
+        // Cập nhật số tin chưa đọc trên tab Thông báo khi đóng hộp thư.
         if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).refreshBadges();
     }
 }

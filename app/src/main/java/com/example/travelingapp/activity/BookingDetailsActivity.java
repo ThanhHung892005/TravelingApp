@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.travelingapp.R;
 import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
@@ -46,9 +47,9 @@ public class BookingDetailsActivity extends AppCompatActivity {
                         if (output == null) throw new IOException("Không có tài liệu");
                         output.write(DemoReceipt.text(booking).getBytes(StandardCharsets.UTF_8));
                     }
-                    Toast.makeText(this, "Đã lưu biên lai demo.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.receipt_saved, Toast.LENGTH_SHORT).show();
                 } catch (IOException | RuntimeException error) {
-                    Toast.makeText(this, "Không lưu được biên lai demo.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.receipt_error, Toast.LENGTH_SHORT).show();
                 }
             });
 
@@ -130,23 +131,24 @@ public class BookingDetailsActivity extends AppCompatActivity {
         screen.heading(booking.listingName);
         screen.paragraph(status(booking) + " · #" + Booking.displayId(booking.id));
         screen.card("Kỳ nghỉ của bạn", dates(booking));
+        screen.body.addView(screen.button(getString(R.string.message_host),
+                () -> startActivity(ChatActivity.openHost(this, booking.listingId, 0)), false), -1, -2);
         boolean hasReceipt = DemoReceipt.available(booking);
         String amount = PricingUtil.money(booking.total);
         screen.card("Thanh toán", hasReceipt
-                ? "Tổng đã trả (demo) · " + amount + "\n" + DemoReceipt.payment(booking)
-                        + "\nMã thanh toán · " + booking.refCode + "\nĐặt lúc " + booking.createdAt
+                ? "Tổng tiền đặt chỗ · " + amount + "\n" + DemoReceipt.payment(booking)
+                        + "\nMã tham chiếu · " + booking.refCode + "\nĐặt lúc " + booking.createdAt
                 : "Tổng báo giá · " + amount + "\n" + status(booking));
         if (Constants.STATUS_CANCELLED.equals(booking.status)) {
-            screen.card("Chính sách huỷ", "Hoàn tiền mô phỏng · " + PricingUtil.money(booking.refund)
-                    + "\nTrạng thái hoàn tiền · Chỉ demo");
+            screen.card("Chính sách huỷ", "Khoản hoàn theo chính sách · " + PricingUtil.money(booking.refund));
         }
-        if (hasReceipt) screen.body.addView(screen.button("Xem biên lai demo", () ->
+        if (hasReceipt) screen.body.addView(screen.button("Xem phiếu đặt chỗ", () ->
                 new AlertDialog.Builder(this)
-                        .setTitle("Biên lai demo")
+                        .setTitle("Phiếu đặt chỗ")
                         .setMessage(DemoReceipt.text(booking))
                         .setNegativeButton("Đóng", null)
                         .setPositiveButton("Lưu bản sao", (dialog, which) ->
-                                receiptFile.launch(Booking.displayId(booking.id) + "-demo-receipt.txt"))
+                                receiptFile.launch(Booking.displayId(booking.id) + "-phieu-dat-cho.txt"))
                         .show(), false));
         if (Constants.STATUS_COMPLETED.equals(booking.status)) {
             screen.body.addView(screen.button("Viết đánh giá", () -> startActivity(

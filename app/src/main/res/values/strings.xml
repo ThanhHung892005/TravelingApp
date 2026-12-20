@@ -10,10 +10,13 @@
     <string name="your_trip">Chuyến đi của bạn</string>
     <string name="edit_dates_guests">Sửa ngày / số khách</string>
     <string name="payment_options">Hình thức thanh toán</string>
-    <string name="pay_in_full">Thanh toán toàn bộ</string>
-    <string name="pay_a_part_now_coming_soon">Thanh toán một phần</string>
-    <string name="checkout_pay_full_summary">Thanh toán %1$s để hoàn tất đặt chỗ.</string>
-    <string name="checkout_pay_partial_summary">Chưa hỗ trợ thanh toán một phần.</string>
+    <string name="payment_bank">Chuyển khoản ngân hàng</string>
+    <string name="payment_momo">MoMo</string>
+    <string name="payment_choose">Chọn ngân hàng hoặc MoMo</string>
+    <string name="payment_continue">Tiếp tục</string>
+    <string name="payment_confirm_demo">Xác nhận đặt chỗ</string>
+    <string name="payment_demo_details">Tổng tiền: %1$s\nMã tham chiếu: TRAVEL %2$d %3$s\n\nXác nhận đặt chỗ không trừ tiền.</string>
+    <string name="payment_demo_qr">Mã QR chuyển khoản</string>
     <string name="checkout_dates">Ngày lưu trú</string>
     <string name="checkout_guests">Số khách</string>
     <string name="checkout_guest_count">%1$d khách</string>
@@ -98,8 +101,8 @@
     <string name="logo_traveling">Logo Traveling</string>
     <string name="traveling">Traveling</string>
     <string name="text_4">✔</string>
-    <string name="payment_success">Đặt chỗ mô phỏng thành công!</string>
-    <string name="get_receipt">Nhận biên lai</string>
+    <string name="payment_success">Đặt chỗ thành công!</string>
+    <string name="get_receipt">Lưu phiếu đặt chỗ</string>
     <string name="view_booking">Xem đơn đặt</string>
     <string name="chia_se_trai_nghiem_cua_ban">Chia sẻ trải nghiệm của bạn</string>
     <string name="my_bookings">Đơn đặt của tôi</string>
@@ -122,6 +125,14 @@
     <string name="tab_favorites">Yêu thích</string>
     <string name="tab_bookings">Đặt chỗ</string>
     <string name="tab_inbox">Hộp thư</string>
+    <string name="assistant_title">Trợ lý du lịch</string>
+    <string name="assistant_history_title">Lịch sử trò chuyện</string>
+    <string name="assistant_history_action">Lịch sử</string>
+    <string name="assistant_history_empty">Bạn chưa có cuộc trò chuyện nào.</string>
+    <string name="assistant_new_conversation">Cuộc trò chuyện mới</string>
+    <string name="assistant_composer_hint">Hỏi trợ lý du lịch…</string>
+    <string name="assistant_send_message">Gửi tin nhắn</string>
+    <string name="host_messages_title">Tin nhắn</string>
     <string name="tab_notifications">Thông báo</string>
     <string name="tab_profile">Hồ sơ</string>
     <!-- Đăng ký / đăng nhập -->
@@ -138,14 +149,15 @@
     <string name="login_forgot">Quên mật khẩu?</string>
     <string name="login_err_email_not_found">Gmail này chưa được đăng ký</string>
     <string name="forgot_title">Quên mật khẩu</string>
-    <string name="forgot_message">Nhập Gmail đã đăng ký, mã OTP sẽ được gửi để xác thực.</string>
+    <string name="forgot_message">Nhập Gmail đã đăng ký để tiếp tục xác thực.</string>
     <string name="reset_title">Đặt mật khẩu mới</string>
     <string name="reset_new">Mật khẩu mới</string>
     <string name="reset_done">Đã đổi mật khẩu, hãy đăng nhập lại</string>
     <string name="otp_title">Xác thực Gmail</string>
-    <string name="otp_message">Nhập mã OTP gồm 6 số cho %1$s (bản demo chưa gửi email: xem mã ở cửa sổ server)</string>
+    <string name="otp_message">Nhập mã xác thực gồm 6 chữ số cho %1$s.</string>
+    <string name="otp_message_server">Nhập mã xác thực gồm 6 chữ số cho %1$s. Mã có trong nhật ký máy chủ.</string>
     <string name="otp_hint">Mã OTP</string>
-    <string name="otp_toast">Mã OTP (mô phỏng): %1$s</string>
+    <string name="otp_toast">Mã OTP: %1$s</string>
     <string name="otp_confirm">Xác nhận</string>
     <string name="otp_cancel">Quay lại</string>
     <string name="otp_wrong">Mã OTP không đúng</string>
@@ -174,10 +186,9 @@
     <string name="btn_cancel">Huỷ</string>
     <string name="success_ref">Mã tham chiếu: %1$s</string>
     <string name="success_time">Thời gian: %1$s</string>
-    <string name="success_method">Hình thức: Thẻ tín dụng (mô phỏng)</string>
     <string name="success_amount">Số tiền: %1$s</string>
-    <string name="receipt_saved">Đã lưu biên lai</string>
-    <string name="receipt_error">Lỗi lưu biên lai</string>
+    <string name="receipt_saved">Đã lưu phiếu đặt chỗ</string>
+    <string name="receipt_error">Không lưu được phiếu đặt chỗ</string>
     <string name="inbox_title">Hộp thư</string>
     <string name="favorites_title">Chỗ ở bạn yêu thích</string>
     <string name="profile_email">Gmail: %1$s</string>
@@ -230,7 +241,7 @@
     <string name="host_terms_read">Đọc điều khoản dành cho chủ nhà</string>
     <string name="host_terms_title">Điều khoản dành cho chủ nhà</string>
     <string name="host_terms_close">Đã hiểu</string>
-    <string name="host_terms_body" formatted="false">1. Thông tin chính xác\nBạn cam kết thông tin cá nhân, số điện thoại và địa chỉ chỗ ở cung cấp là thật và thuộc quyền sử dụng hợp pháp của bạn (sở hữu hoặc được chủ sở hữu cho phép cho thuê).\n\n2. Mô tả đúng thực tế\nTên, ảnh, giá, tiện nghi và sức chứa của chỗ ở phải đúng với thực tế. Không đăng nội dung sai lệch, gây hiểu nhầm cho khách.\n\n3. Giá và phí\nGiá niêm yết là giá mỗi đêm. Bạn không được thu thêm khoản nào ngoài các khoản đã hiển thị trên ứng dụng.\n\n4. Nhận và xử lý đơn đặt\nBạn cần giữ lịch phòng luôn chính xác (dùng chức năng Lịch bận khi không thể đón khách). Đơn đã thanh toán thì bạn phải đón khách đúng ngày. Không tự ý từ chối hoặc đổi ngày của khách.\n\n5. Chính sách huỷ\nKhi khách huỷ, hệ thống hoàn tiền theo quy định chung: huỷ trước 3 ngày hoàn 100%, huỷ trước 1 đến 2 ngày hoàn 50%, sát ngày không hoàn. Nếu bạn huỷ đơn của khách, khách được hoàn 100%.\n\n6. An toàn và pháp luật\nChỗ ở phải đảm bảo an toàn, vệ sinh và tuân thủ quy định về lưu trú, phòng cháy chữa cháy, đăng ký tạm trú tại địa phương. Bạn chịu trách nhiệm về các vấn đề phát sinh trong thời gian khách lưu trú.\n\n7. Đối xử công bằng\nKhông phân biệt đối xử với khách vì giới tính, quốc tịch, tôn giáo hay bất kỳ lý do nào khác.\n\n8. Bảo mật thông tin khách\nThông tin của khách chỉ dùng để phục vụ việc lưu trú, không được chia sẻ hay sử dụng cho mục đích khác.\n\n9. Duyệt đơn và khoá tài khoản\nĐơn đăng ký được quản trị viên xem xét và có thể bị từ chối kèm lý do. Tài khoản chủ nhà có thể bị khoá nếu vi phạm các điều khoản trên hoặc bị khách phản ánh nhiều lần.\n\n10. Lưu ý\nĐây là ứng dụng đồ án học tập: việc duyệt, thanh toán và thông báo chỉ mang tính mô phỏng.</string>
+    <string name="host_terms_body" formatted="false">1. Thông tin chính xác\nBạn cam kết thông tin cá nhân, số điện thoại và địa chỉ chỗ ở cung cấp là thật và thuộc quyền sử dụng hợp pháp của bạn (sở hữu hoặc được chủ sở hữu cho phép cho thuê).\n\n2. Mô tả đúng thực tế\nTên, ảnh, giá, tiện nghi và sức chứa của chỗ ở phải đúng với thực tế. Không đăng nội dung sai lệch, gây hiểu nhầm cho khách.\n\n3. Giá và phí\nGiá niêm yết là giá mỗi đêm. Bạn không được thu thêm khoản nào ngoài các khoản đã hiển thị trên ứng dụng.\n\n4. Nhận và xử lý đơn đặt\nBạn cần giữ lịch phòng luôn chính xác (dùng chức năng Lịch bận khi không thể đón khách). Đơn đã thanh toán thì bạn phải đón khách đúng ngày. Không tự ý từ chối hoặc đổi ngày của khách.\n\n5. Chính sách huỷ\nKhi khách huỷ, hệ thống hoàn tiền theo quy định chung: huỷ trước 3 ngày hoàn 100%, huỷ trước 1 đến 2 ngày hoàn 50%, sát ngày không hoàn. Nếu bạn huỷ đơn của khách, khách được hoàn 100%.\n\n6. An toàn và pháp luật\nChỗ ở phải đảm bảo an toàn, vệ sinh và tuân thủ quy định về lưu trú, phòng cháy chữa cháy, đăng ký tạm trú tại địa phương. Bạn chịu trách nhiệm về các vấn đề phát sinh trong thời gian khách lưu trú.\n\n7. Đối xử công bằng\nKhông phân biệt đối xử với khách vì giới tính, quốc tịch, tôn giáo hay bất kỳ lý do nào khác.\n\n8. Bảo mật thông tin khách\nThông tin của khách chỉ dùng để phục vụ việc lưu trú, không được chia sẻ hay sử dụng cho mục đích khác.\n\n9. Duyệt đơn và khoá tài khoản\nĐơn đăng ký được quản trị viên xem xét và có thể bị từ chối kèm lý do. Tài khoản chủ nhà có thể bị khoá nếu vi phạm các điều khoản trên hoặc bị khách phản ánh nhiều lần.\n\n10. Xác nhận đặt chỗ\nXác nhận đặt chỗ trong ứng dụng không phát sinh giao dịch tài chính.</string>
     <string name="host_submit">Gửi đơn</string>
     <string name="err_phone">Số điện thoại gồm 10 chữ số, bắt đầu bằng 0</string>
     <string name="err_address">Địa chỉ từ 5 đến 120 ký tự</string>
@@ -387,6 +398,11 @@
     <string name="detail_trip">%1$s → %2$s · %3$d khách  ·  Đổi ▾</string>
     <string name="err_stay_limit">Tối đa %1$d đêm một đơn và trong vòng %2$d ngày tới</string>
     <string name="change_trip_title">Đổi ngày và số khách</string>
+    <string name="trip_guest_capacity">Tối đa %1$d khách · %2$d người lớn · %3$d trẻ em</string>
+    <string name="trip_children_policy">Trẻ em tính vào tổng số khách. Cần ít nhất 1 người lớn đi cùng.</string>
+    <string name="trip_requires_adult">Cần ít nhất 1 người lớn</string>
+    <string name="trip_adult_limit">Chỗ này nhận tối đa %1$d người lớn</string>
+    <string name="trip_child_limit">Chỗ này nhận tối đa %1$d trẻ em</string>
     <string name="btn_apply">Áp dụng</string>
     <!-- Địa chỉ server FastAPI. Emulator: 10.0.2.2 là máy tính đang chạy server. Máy thật: đổi thành IP máy tính (cùng Wi-Fi). -->
     <string name="api_base_url" translatable="false">http://127.0.0.1:8000/api/v1/</string>
@@ -399,6 +415,6 @@
     <string name="coordinates_help">Lấy toạ độ: mở Google Maps, nhấn giữ vào đúng vị trí nhà, chạm vào dãy số để sao chép rồi dán vào đây.</string>
     <string name="err_listing_address">Địa chỉ từ 5 đến 200 ký tự</string>
     <string name="err_coordinates">Toạ độ không đúng, dạng: 16.4637, 107.5909</string>
-    <string name="message_host">Liên hệ với chỗ ở</string>
+    <string name="message_host">Nhắn chủ nhà</string>
     <string name="policies_more">Xem nội quy và hỗ trợ</string>
 </resources>

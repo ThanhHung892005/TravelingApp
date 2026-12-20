@@ -155,7 +155,7 @@ public class StayDetailsActivity extends AppCompatActivity {
 
         LinearLayout location = new LinearLayout(this);
         location.setGravity(Gravity.CENTER_VERTICAL);
-        TextView address = text(ViText.location(listing.location), 14, R.color.tv_text);
+        TextView address = text(listing.locality, 14, R.color.tv_text);
         address.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_stay_location, 0, 0, 0);
         address.setCompoundDrawablePadding(dp(6));
         location.addView(address, new LinearLayout.LayoutParams(0, -2, 1f));

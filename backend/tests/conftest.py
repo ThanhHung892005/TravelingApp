@@ -1,6 +1,8 @@
 import os
 
-os.environ["DATABASE_URL"] = "postgresql+psycopg2://travel@localhost:5433/traveling_test"
+test_db_host = os.getenv("TEST_DATABASE_HOST", "localhost")
+test_db_port = os.getenv("TEST_DATABASE_PORT", "5433")
+os.environ["DATABASE_URL"] = f"postgresql+psycopg2://travel@{test_db_host}:{test_db_port}/traveling_test"
 os.environ["OTP_DEV_ECHO"] = "true"        # test cần đọc mã OTP
 
 import pytest
@@ -39,7 +41,7 @@ def paid(body, **extra):
     with SessionLocal() as db:
         l = db.get(m.Listing, body["listingId"])
         n = (date.fromisoformat(body["checkOut"]) - date.fromisoformat(body["checkIn"])).days
-        return {"paymentMethod": "visa-demo", "expectedTotal": rules.total(l.price, max(n, 0)) if l else 0,
+        return {"paymentMethod": "qr-demo", "expectedTotal": rules.total(l.price, max(n, 0)) if l else 0,
                 "policyVersion": l.policy_version if l else "", "policyReviewed": True, **body, **extra}
 
 

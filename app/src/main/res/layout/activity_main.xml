@@ -51,9 +51,9 @@
     </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 
-    <!-- Bong bóng chat nổi góc phải dưới, nằm trên thanh tab; bấm mở bảng Hộp thư -->
+    <!-- Nút mở trợ lý du lịch từ các tab chính. -->
     <FrameLayout
-        android:id="@+id/inboxBubble"
+        android:id="@+id/assistantBubble"
         android:layout_width="60dp"
         android:layout_height="60dp"
         android:layout_gravity="bottom|end"
@@ -61,7 +61,7 @@
         android:layout_marginBottom="104dp"
         android:background="@drawable/bg_chat_bubble"
         android:clickable="true"
-        android:contentDescription="@string/tab_inbox"
+        android:contentDescription="@string/assistant_title"
         android:elevation="10dp"
         android:focusable="true">
 
@@ -70,20 +70,6 @@
             android:layout_height="34dp"
             android:layout_gravity="center"
             android:importantForAccessibility="no"
-            android:src="@drawable/ic_bubble_travel" />
-
-        <TextView
-            android:id="@+id/inboxBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="22dp"
-            android:layout_gravity="top|end"
-            android:background="@drawable/bg_bubble_badge"
-            android:gravity="center"
-            android:minWidth="22dp"
-            android:paddingHorizontal="6dp"
-            android:textColor="#D32F2F"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:src="@drawable/ic_robot" />
     </FrameLayout>
 </FrameLayout>

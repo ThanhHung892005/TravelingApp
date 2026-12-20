@@ -31,7 +31,7 @@ def test_quote_respects_adults_and_children_like_real_booking():
     with SessionLocal() as db:
         eli = db.scalar(select(m.User).where(m.User.email == "elizabeth@gmail.com"))
         l = db.get(m.Listing, 2)
-        l.guests_max, l.max_adults = 4, 2
+        l.guests_max, l.max_adults, l.max_children = 4, 2, 2
         db.commit()
 
         def quote(guests, children):
@@ -41,6 +41,7 @@ def test_quote_respects_adults_and_children_like_real_booking():
         assert quote(3, 0)["reasonCode"] == "EXCEEDS_CAPACITY"       # 3 người lớn > 2 suất người lớn
         assert quote(3, 1)["reasonCode"] == "AVAILABLE"              # 2 người lớn + 1 trẻ em
         assert quote(3, 3)["reasonCode"] == "EXCEEDS_CAPACITY"       # phải có ít nhất 1 người lớn
+        assert quote(4, 3)["reasonCode"] == "EXCEEDS_CAPACITY"       # vượt số trẻ em dù tổng 4 khách
         assert quote(5, 1)["reasonCode"] == "EXCEEDS_CAPACITY"       # vượt tổng sức chứa
 
 
@@ -48,24 +49,25 @@ def test_quote_card_carries_children_and_total_uses_service_fee():
     with SessionLocal() as db:
         eli = db.scalar(select(m.User).where(m.User.email == "elizabeth@gmail.com"))
         l = db.get(m.Listing, 2)
-        l.guests_max, l.max_adults = 4, 2
+        l.guests_max, l.max_adults, l.max_children = 4, 2, 2
         db.commit()
         cards = []
         r = tool_check_availability_and_quote(db, eli, action_cards=cards, listing_id=2, check_in=d(20),
                                               check_out=d(23), guests=3, children=1)
         assert cards[0].guestCount == 3 and cards[0].childCount == 1
-        assert r["priceBreakdown"]["serviceFee"] == rules.fee(20 * 3)
-        assert r["priceBreakdown"]["totalPrice"] == rules.total(20, 3)
+        assert r["priceBreakdown"]["serviceFee"] == rules.fee(l.price * 3)
+        assert r["priceBreakdown"]["totalPrice"] == rules.total(l.price, 3)
 
 
 def test_search_children_filter_and_new_categories():
     with SessionLocal() as db:
         l = db.get(m.Listing, 5)
-        l.guests_max, l.max_adults = 4, 1
+        l.guests_max, l.max_adults, l.max_children = 4, 1, 2
         db.commit()
         ids = lambda **kw: {x["listingId"] for x in tool_search_listings(db, action_cards=[], limit=50, **kw)["listings"]}
         assert 5 not in ids(guests=3, children=0)
         assert 5 in ids(guests=3, children=2)
+        assert 5 not in ids(guests=4, children=3)
         cities = tool_search_listings(db, action_cards=[], category="thành phố", limit=50)["listings"]
         assert cities and all(x["category"] == "City" for x in cities)
 
@@ -75,8 +77,10 @@ def test_action_cards_follow_locale():
         eli = db.scalar(select(m.User).where(m.User.email == "elizabeth@gmail.com"))
         for loc, night, guests in (("vi", "/đêm", "khách"), ("en", "/night", "guests")):
             cards = []
-            tool_search_listings(db, action_cards=cards, category="Beach", limit=1, locale=loc)
+            result = tool_search_listings(db, action_cards=cards, category="Beach", limit=1, locale=loc)
             assert cards[0].priceOrBadge.endswith(night)
+            locality = result["listings"][0]["location"]
+            assert "," not in locality and cards[0].subtitle.startswith(locality + " · ")
             cards = []
             tool_check_availability_and_quote(db, eli, action_cards=cards, listing_id=2, check_in=d(20),
                                               check_out=d(23), guests=2, locale=loc)

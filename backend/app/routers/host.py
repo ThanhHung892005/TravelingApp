@@ -116,7 +116,8 @@ def upload_image(body: ImageIn, u: m.User = Depends(host_only), db: Session = De
 
 @router.get("/listings")
 def my_listings(u: m.User = Depends(host_only), db: Session = Depends(get_db)):
-    rows = db.scalars(select(m.Listing).where(m.Listing.host_id == u.id).order_by(m.Listing.id.desc()))
+    rows = db.scalars(select(m.Listing).where(m.Listing.host_id == u.id, services.domestic_listing())
+                      .order_by(m.Listing.id.desc()))
     return [listing_json(l) for l in rows]
 
 

@@ -60,10 +60,10 @@ POLICY_CLAUSES: list[dict] = [
         "listing_name": None,
         "version": "v1.0",
         "title": "Thanh toán & Chống trừ tiền trùng lặp",
-        "keywords": "thanh toan, the visa, the het han, tru tien hai lan, bam dup, payment, credit card, expired card, duplicate charge, idempotent",
+        "keywords": "thanh toan, chuyen khoan, ngan hang, momo, qr, bam dup, payment, bank transfer, duplicate charge, idempotent",
         "exact_text": (
-            "Đơn đặt phòng cần thanh toán trước bằng thẻ hợp lệ (không hết hạn, không bị từ chối). "
-            "Hệ thống áp dụng mã chống gửi lặp (request_key) để tránh trừ tiền hai lần nếu khách "
+            "Khi đặt chỗ, khách có thể chọn chuyển khoản ngân hàng hoặc MoMo. Xác nhận đặt chỗ không trừ tiền. "
+            "Hệ thống áp dụng mã chống gửi lặp (request_key) để tránh tạo đơn hai lần nếu khách "
             "bấm xác nhận nhiều lần hoặc mất mạng tạm thời."
         ),
     },
@@ -105,7 +105,7 @@ POLICY_CLAUSES: list[dict] = [
         "title": "Chính sách hủy phòng & Hoàn tiền tiêu chuẩn",
         "keywords": "chinh sach huy, hoan tien, huy phong, 2 ngay, 100%, 50%, 0%, cancellation policy, refund, Asia/Ho_Chi_Minh, local-demo-v1",
         "exact_text": (
-            "Chính sách hủy tiêu chuẩn (local-demo-v1, múi giờ Asia/Ho_Chi_Minh): khách được hoàn 100% "
+            "Chính sách hủy tiêu chuẩn theo múi giờ Asia/Ho_Chi_Minh. Khách được hoàn 100% "
             "nếu hủy trước ngày nhận phòng ít nhất 2 ngày (trước 00:00); hoàn 50% nếu hủy sau mốc đó "
             "nhưng trước 00:00 ngày nhận phòng; hoàn 0% nếu hủy đúng ngày nhận phòng. Đơn đã qua ngày nhận phòng không thể hủy."
         ),
@@ -119,7 +119,7 @@ POLICY_CLAUSES: list[dict] = [
         "title": "Chính sách hủy riêng cho Nhà trên cây Balian",
         "keywords": "nha tren cay balian, bali, chinh sach huy bali, hoan tien bali, 7 ngay, 15:00, Asia/Makassar, local-bali-demo-v2, balian cancellation",
         "exact_text": (
-            "Chính sách hủy riêng áp dụng cho Nhà trên cây Balian (local-bali-demo-v2, múi giờ Asia/Makassar — "
+            "Chính sách hủy riêng áp dụng cho Nhà trên cây Balian (múi giờ Asia/Makassar — "
             "ghi đè chính sách tiêu chuẩn): khách được hoàn 100% nếu hủy trước ngày nhận phòng ít nhất 7 ngày "
             "(trước 15:00); hoàn 50% nếu hủy sau mốc đó nhưng trước 00:00 ngày nhận phòng; hoàn 0% từ ngày nhận phòng."
         ),
@@ -244,19 +244,24 @@ def _embed_text_for(item: dict) -> str:
 
 
 def seed_policies(db: Session, embedder: Embedder | None = None) -> int:
-    """Idempotently seed all 16 policy clauses and backfill missing embeddings in 1 batch call."""
+    """Seed applicable policy clauses and backfill missing embeddings in one batch."""
     emb = embedder or get_embedder()
     existing = {c.clause_id: c for c in db.scalars(select(m.PolicyClause)).all()}
+    listing_ids = dict(db.execute(select(m.Listing.name, m.Listing.id).where(
+        m.Listing.name.in_({item["listing_name"] for item in POLICY_CLAUSES if item["listing_name"]})
+    )).all())
+    applicable = [item for item in POLICY_CLAUSES
+                  if not item["listing_name"] or item["listing_name"] in listing_ids]
 
     # Điều khoản đã đổi nội dung trong code thì cập nhật vào DB cũ và nhúng lại vector
-    for item in POLICY_CLAUSES:
+    for item in applicable:
         row = existing.get(item["clause_id"])
         if row is not None and (row.exact_text != item["exact_text"] or row.title != item["title"]):
             row.exact_text, row.title, row.keywords = item["exact_text"], item["title"], item["keywords"]
             row.embedding = None
 
     to_embed_items: list[dict] = []
-    for item in POLICY_CLAUSES:
+    for item in applicable:
         row = existing.get(item["clause_id"])
         if row is None or row.embedding is None:
             to_embed_items.append(item)
@@ -269,11 +274,9 @@ def seed_policies(db: Session, embedder: Embedder | None = None) -> int:
             vecs_by_id[item["clause_id"]] = vec
 
     inserted = 0
-    for item in POLICY_CLAUSES:
+    for item in applicable:
         cid = item["clause_id"]
-        lid = None
-        if item["listing_name"]:
-            lid = db.scalar(select(m.Listing.id).where(m.Listing.name == item["listing_name"]))
+        lid = listing_ids.get(item["listing_name"])
 
         row = existing.get(cid)
         if row is None:

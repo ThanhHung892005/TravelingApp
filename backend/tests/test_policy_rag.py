@@ -16,19 +16,18 @@ from app.agent.tools import (
     tool_search_policy_clauses,
 )
 from app.db import SessionLocal
+from app.policy_seed import seed_policies
 
 
-def test_policy_seed_creates_16_clauses_with_balian_link():
+def test_policy_seed_skips_clause_for_listing_outside_fresh_catalog():
     with SessionLocal() as db:
         rows = list(db.scalars(select(m.PolicyClause)).all())
-        assert len(rows) == 16
+        assert len(rows) == 15
         assert all(r.embedding is not None and len(r.embedding) == 768 for r in rows)
 
         bali_listing = db.scalar(select(m.Listing).where(m.Listing.name == "Nhà trên cây Balian"))
         bali_clause = db.scalar(select(m.PolicyClause).where(m.PolicyClause.clause_id == "POL-CXL-02"))
-        assert bali_clause is not None
-        assert bali_clause.scope == "LISTING"
-        assert bali_clause.listing_id == bali_listing.id
+        assert bali_listing is None and bali_clause is None
 
 
 def test_policy_hybrid_search_vi_and_en_and_no_embedding_leaked():
@@ -48,7 +47,11 @@ def test_policy_hybrid_search_vi_and_en_and_no_embedding_leaked():
 
 def test_policy_listing_overrides_global_for_balian():
     with SessionLocal() as db:
-        bali = db.scalar(select(m.Listing).where(m.Listing.name == "Nhà trên cây Balian"))
+        bali = m.Listing(name="Nhà trên cây Balian", location="Bali, Indonesia, Asia",
+                         category="Beach", type="Entire place", price=20)
+        db.add(bali)
+        db.flush()
+        assert seed_policies(db) == 1
         res = tool_search_policy_clauses(
             db,
             query="chính sách hủy phòng hoàn tiền Nhà trên cây Balian",

@@ -31,7 +31,7 @@ def map_listing_summary(l: m.Listing) -> dict:
     return {
         "listingId": l.id,
         "name": l.name,
-        "location": l.location,
+        "location": rules.locality_name(l.location),
         "category": l.category,
         "type": l.type,
         "guestsMax": l.guests_max,

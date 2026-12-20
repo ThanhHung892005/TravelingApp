@@ -122,18 +122,17 @@
 
             <TextView style="@style/Traveling.CheckoutHeading" android:text="@string/payment_options" />
 
-            <RadioButton
-                android:id="@+id/checkoutPayInFull"
-                style="@style/Traveling.CheckoutOption"
-                android:checked="true"
-                android:clickable="false"
-                android:text="@string/pay_in_full" />
-
-            <RadioButton
-                android:id="@+id/checkoutPayPartial"
-                style="@style/Traveling.CheckoutOption"
-                android:enabled="false"
-                android:text="@string/pay_a_part_now_coming_soon" />
+            <TextView
+                android:id="@+id/checkoutPaymentMethod"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:background="?attr/selectableItemBackground"
+                android:drawablePadding="10dp"
+                android:focusable="true"
+                android:text="@string/payment_choose"
+                android:textColor="@color/tv_accent" />
 
             <View style="@style/Traveling.CheckoutDivider" />
 

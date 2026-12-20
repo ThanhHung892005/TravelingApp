@@ -169,6 +169,15 @@
                     android:layout_height="48dp" android:text="@string/text_3" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/tvGuestCapacity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/tv_hint"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/btnSearch"
                 android:layout_width="match_parent"

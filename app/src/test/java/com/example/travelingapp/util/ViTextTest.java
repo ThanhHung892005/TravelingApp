@@ -37,4 +37,11 @@ public class ViTextTest {
                 ViText.location("Cape Town, South Africa, Africa"));
         assertEquals("Da Lat, Việt Nam, Châu Á", ViText.location("Da Lat, Vietnam, Asia"));
     }
+
+    @Test
+    public void locality_boHauToQuocGiaVaChauLuc() {
+        assertEquals("Hoi An", ViText.locality("Hoi An, Vietnam, Asia"));
+        assertEquals("Hạ Long", ViText.locality("Hạ Long, Việt Nam, Châu Á"));
+        assertEquals("Đà Lạt", ViText.locality("Đà Lạt, Vietnam"));
+    }
 }

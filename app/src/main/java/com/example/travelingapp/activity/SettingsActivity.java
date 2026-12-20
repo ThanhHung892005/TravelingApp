@@ -94,7 +94,7 @@ public class SettingsActivity extends AppCompatActivity {
             if (!updating && activeSession()) persist(EMAIL_OFFERS, enabled);
         });
         notifications.addView(email);
-        notifications.addView(screen.text("Bản demo chưa gửi email, lựa chọn chỉ được lưu trên máy này.", 14, SpecScreen.MUTED, false));
+        notifications.addView(screen.text("Tuỳ chọn email được lưu trên thiết bị này.", 14, SpecScreen.MUTED, false));
 
         feedback = screen.text("", 14, SpecScreen.TEAL, false);
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -105,8 +105,8 @@ public class SettingsActivity extends AppCompatActivity {
         about.addView(screen.button("Quyền riêng tư", () -> showInfo("Quyền riêng tư",
                 "Hồ sơ, ảnh đại diện và đặt chỗ được lưu trên máy chủ. "
                         + "Tuỳ chọn trong màn này được lưu trên máy của bạn."), false));
-        about.addView(screen.button("Điều khoản", () -> showInfo("Điều khoản demo",
-                "Đặt chỗ và thanh toán demo không giữ chỗ thật và không trừ tiền."), false));
+        about.addView(screen.button("Điều khoản", () -> showInfo("Điều khoản",
+                "Xác nhận đặt chỗ trong ứng dụng không phát sinh giao dịch tài chính."), false));
         about.addView(screen.button("Xem giới thiệu", () ->
                 startActivity(new Intent(this, OnboardingActivity.class).putExtra(OnboardingActivity.REPLAY, true)), false));
         setContentView(screen.root);
@@ -115,7 +115,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     // Chọn tiền tệ hiển thị; thanh toán demo vẫn tính bằng USD
     private void addCurrencyChoice(SpecScreen screen) {
-        LinearLayout card = screen.card("Tiền tệ hiển thị", "Thanh toán demo vẫn tính bằng USD. VND quy đổi theo tỷ giá demo 1 USD = "
+        LinearLayout card = screen.card("Tiền tệ hiển thị", "Giá hiển thị bằng VND được quy đổi theo tỷ giá cố định 1 USD = "
                 + String.format(new java.util.Locale("vi", "VN"), "%,d ₫", PricingUtil.VND_PER_USD) + ".");
         RadioGroup group = new RadioGroup(this);
         String[] codes = {PricingUtil.USD, PricingUtil.VND};

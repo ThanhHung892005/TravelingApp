@@ -7,6 +7,7 @@ from sqlalchemy import select, text
 from . import models as m
 from .db import Base, SessionLocal, engine
 from .policy_seed import seed_policies
+from .review_seed import seed_reviews
 from .routers import admin, agent, auth, chat, guest, host, messages
 from .seed import add_extra_listings, seed
 
@@ -37,7 +38,12 @@ def init_db(with_seed: bool = True):
         with SessionLocal() as db:
             if db.scalar(select(m.User.id).limit(1)) is None:
                 seed(db)
-            add_extra_listings(db)
+            host_id = db.scalar(select(m.User.id).where(m.User.email == "john@gmail.com"))
+            if host_id is not None:
+                db.execute(text("SELECT pg_advisory_xact_lock(hashtext('traveling-demo-catalog'))"))
+                add_extra_listings(db, host_id)
+                seed_reviews(db, host_id)
+                db.commit()
             seed_policies(db)
 
 
@@ -68,6 +74,18 @@ MIGRATIONS = [
     "ALTER TABLE notifications ADD COLUMN IF NOT EXISTS booking_id INTEGER",
     "ALTER TABLE notifications ADD COLUMN IF NOT EXISTS event_key VARCHAR(60)",
     "ALTER TABLE notifications ADD COLUMN IF NOT EXISTS read_at TIMESTAMP",
+    "UPDATE users SET name='Khách Traveling' WHERE email='demo@gmail.com' AND name='Demo User'",
+    "UPDATE notifications SET content='Tài khoản của bạn đã sẵn sàng. Hãy khám phá các chỗ ở!' "
+    "WHERE title='Chào mừng đến với Traveling' AND content='Tài khoản demo đã sẵn sàng. Hãy thử đặt phòng!' "
+    "AND user_id IN (SELECT id FROM users WHERE email='demo@gmail.com')",
+    "UPDATE chat_messages SET body='Bạn có thể chọn chuyển khoản ngân hàng hoặc MoMo khi đặt chỗ. "
+    "Xác nhận đặt chỗ không trừ tiền. Phiếu đặt chỗ nằm trong chi tiết đơn.' "
+    "WHERE from_support IS TRUE AND body='Bản demo chỉ dùng thẻ mẫu và không trừ tiền thật. "
+    "Biên lai nằm trong chi tiết đơn đặt chỗ.'",
+    "UPDATE chat_messages SET body='Mình chưa trả lời được câu này. "
+    "Bạn có thể nhắn cho chủ nhà để được hỗ trợ.' "
+    "WHERE from_support IS TRUE AND body='Mình chưa trả lời được câu này. Trợ lý AI đang được phát triển; "
+    "bạn có thể hỏi chủ nhà ở ô Chủ nhà.'",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_request ON bookings (user_id, request_key)",
     "UPDATE listings SET policy_version='local-bali-demo-v2', policy_zone='Asia/Makassar' "
     "WHERE name='Nhà trên cây Balian' AND policy_zone IS NULL",

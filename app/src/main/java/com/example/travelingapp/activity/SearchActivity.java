@@ -1,6 +1,7 @@
 package com.example.travelingapp.activity;
 
 import android.app.DatePickerDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -19,6 +20,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
+import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
@@ -30,15 +32,32 @@ import java.util.Locale;
 
 // Nhập địa điểm, ngày và số khách rồi trả lựa chọn về màn trước.
 public class SearchActivity extends AppCompatActivity {
+    private static final String EXTRA_MAX_GUESTS = "max_guests";
+    private static final String EXTRA_MAX_ADULTS = "max_adults";
+    private static final String EXTRA_MAX_CHILDREN = "max_children";
 
     private String checkIn = DateUtil.addDays(1);
     private String checkOut = DateUtil.addDays(2);
     private int adults = 1;      // tối thiểu 1 người lớn (sửa lỗi trong thiết kế: mặc định 0)
     private int children = 0;
+    private int maxGuests, maxAdults, maxChildren;
 
     private EditText edQuery;
     private TextView tvAdults, tvChildren, tvNights;
     private Button btnCheckIn, btnCheckOut;
+    private View adultMinus, adultPlus, childMinus, childPlus;
+
+    public static Intent editTrip(Context context, Listing listing, String checkIn, String checkOut,
+                                  int guests, int children) {
+        return new Intent(context, SearchActivity.class)
+                .putExtra(Constants.EXTRA_CHECK_IN, checkIn)
+                .putExtra(Constants.EXTRA_CHECK_OUT, checkOut)
+                .putExtra(Constants.EXTRA_GUESTS, guests)
+                .putExtra(Constants.EXTRA_CHILDREN, children)
+                .putExtra(EXTRA_MAX_GUESTS, listing.guestsMax)
+                .putExtra(EXTRA_MAX_ADULTS, listing.maxAdults)
+                .putExtra(EXTRA_MAX_CHILDREN, listing.maxChildren);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,15 +70,25 @@ public class SearchActivity extends AppCompatActivity {
         tvNights = findViewById(R.id.tvNights);
         btnCheckIn = findViewById(R.id.btnCheckIn);
         btnCheckOut = findViewById(R.id.btnCheckOut);
+        adultMinus = findViewById(R.id.btnAdultMinus);
+        adultPlus = findViewById(R.id.btnAdultPlus);
+        childMinus = findViewById(R.id.btnChildMinus);
+        childPlus = findViewById(R.id.btnChildPlus);
 
         // Điền sẵn giá trị hiện tại. Mở từ trang chi tiết/thanh toán thì chỉ sửa ngày và khách
         boolean fullSearch = getIntent().getBooleanExtra(Constants.EXTRA_FULL_SEARCH, false);
         final boolean tripOnly = getIntent().hasExtra(Constants.EXTRA_CHECK_IN) && !fullSearch;
-        if (getIntent().hasExtra(Constants.EXTRA_CHECK_IN)) {
-            checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
-            checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
-            children = getIntent().getIntExtra(Constants.EXTRA_CHILDREN, 0);
-            adults = Math.max(1, getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1) - children);
+        Bundle trip = savedInstanceState != null ? savedInstanceState : getIntent().getExtras();
+        maxGuests = getIntent().getIntExtra(EXTRA_MAX_GUESTS, Integer.MAX_VALUE);
+        maxAdults = Math.min(maxGuests, getIntent().getIntExtra(EXTRA_MAX_ADULTS, maxGuests));
+        maxChildren = Math.min(maxGuests - 1, getIntent().getIntExtra(EXTRA_MAX_CHILDREN, maxGuests - 1));
+        if (trip != null) {
+            checkIn = trip.getString(Constants.EXTRA_CHECK_IN, checkIn);
+            checkOut = trip.getString(Constants.EXTRA_CHECK_OUT, checkOut);
+            int initialChildren = Math.max(0, trip.getInt(Constants.EXTRA_CHILDREN));
+            int initialAdults = Math.max(1, trip.getInt(Constants.EXTRA_GUESTS, 1) - initialChildren);
+            adults = Math.min(initialAdults, maxAdults);
+            children = Math.min(initialChildren, Math.min(maxChildren, maxGuests - adults));
         }
         if (fullSearch) {
             edQuery.setText(getIntent().getStringExtra(Constants.EXTRA_QUERY));
@@ -73,11 +102,11 @@ public class SearchActivity extends AppCompatActivity {
         btnCheckIn.setOnClickListener(v -> pickDate(true));
         btnCheckOut.setOnClickListener(v -> pickDate(false));
 
-        // Số khách: nút +/-
-        findViewById(R.id.btnAdultMinus).setOnClickListener(v -> { if (adults > 1) adults--; refresh(); });
-        findViewById(R.id.btnAdultPlus).setOnClickListener(v -> { adults++; refresh(); });
-        findViewById(R.id.btnChildMinus).setOnClickListener(v -> { if (children > 0) children--; refresh(); });
-        findViewById(R.id.btnChildPlus).setOnClickListener(v -> { children++; refresh(); });
+        adultMinus.setOnClickListener(v -> { adults--; refreshGuestControls(); });
+        adultPlus.setOnClickListener(v -> { adults++; refreshGuestControls(); });
+        childMinus.setOnClickListener(v -> { children--; refreshGuestControls(); });
+        childPlus.setOnClickListener(v -> { children++; refreshGuestControls(); });
+        refreshGuestControls();
 
         findViewById(R.id.btnClose).setOnClickListener(v -> finish());
 
@@ -100,7 +129,19 @@ public class SearchActivity extends AppCompatActivity {
             edQuery.setVisibility(View.GONE);
             ((TextView) findViewById(R.id.tvTitle)).setText(R.string.change_trip_title);
             btnSearch.setText(R.string.btn_apply);
+            TextView capacity = findViewById(R.id.tvGuestCapacity);
+            capacity.setText(getString(R.string.trip_guest_capacity, maxGuests, maxAdults, maxChildren)
+                    + "\n" + getString(R.string.trip_children_policy));
+            capacity.setVisibility(View.VISIBLE);
         }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString(Constants.EXTRA_CHECK_IN, checkIn);
+        state.putString(Constants.EXTRA_CHECK_OUT, checkOut);
+        state.putInt(Constants.EXTRA_GUESTS, adults + children);
+        state.putInt(Constants.EXTRA_CHILDREN, children);
+        super.onSaveInstanceState(state);
     }
 
     private void doSearch() {
@@ -138,8 +179,21 @@ public class SearchActivity extends AppCompatActivity {
             tvNights.setText(R.string.err_checkout_after);
             tvNights.setTextColor(getColor(R.color.tv_primary));
         }
+    }
+
+    private void refreshGuestControls() {
         tvAdults.setText(String.valueOf(adults));
         tvChildren.setText(String.valueOf(children));
+        boolean hasSpace = adults + children < maxGuests;
+        setStepperEnabled(adultMinus, adults > 1);
+        setStepperEnabled(adultPlus, hasSpace && adults < maxAdults);
+        setStepperEnabled(childMinus, children > 0);
+        setStepperEnabled(childPlus, hasSpace && children < maxChildren);
+    }
+
+    private void setStepperEnabled(View button, boolean enabled) {
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : 0.4f);
     }
 
     // Nút ngày hiện 2 dòng: nhãn nhỏ màu nhạt, ngày/tháng to màu vàng ("03/12")

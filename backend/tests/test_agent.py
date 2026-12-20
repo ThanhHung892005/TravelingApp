@@ -114,7 +114,7 @@ def test_tool_search_listings_filters_and_cards():
         # Diacritic-insensitive query
         cards2 = []
         res2 = tool_search_listings(db, action_cards=cards2, query="Đà Lạt")
-        assert any("Da Lat" in x["location"] for x in res2["listings"])
+    assert any(x["location"] == "Đà Lạt" for x in res2["listings"])
 
 
 # ---------- 3. Tool 2: check_availability_and_quote ----------
@@ -124,11 +124,11 @@ def test_tool_check_availability_and_quote_rules():
         john = db.scalar(select(m.User).where(m.User.email == "john@gmail.com"))
         eli = db.scalar(select(m.User).where(m.User.email == "elizabeth@gmail.com"))
 
-        # Available listing #2 ($20/night) for 3 nights = $70 USD
+        # AVAILABLE includes the nightly rate and service fee for three nights.
         cards = []
         ok = tool_check_availability_and_quote(db, eli, action_cards=cards, listing_id=2, check_in=d(20), check_out=d(23), guests=2)
         assert ok["available"] is True and ok["reasonCode"] == "AVAILABLE"
-        assert ok["priceBreakdown"]["totalPrice"] == rules.total(20, 3)
+        assert ok["priceBreakdown"]["totalPrice"] == rules.total(18, 3)
         assert ok["priceBreakdown"]["currency"] == "USD"
         assert len(cards) == 1 and cards[0].type == ActionCardType.OPEN_CONFIRM
 
@@ -215,10 +215,10 @@ def test_tool_get_host_summary_isolation():
 
         summary = tool_get_host_summary(db, john)
         assert summary["authorized"] is True
-        assert summary["propertyCount"] == 31
-        assert summary["reviewCount"] == 8
+        assert summary["propertyCount"] == 16
+        assert summary["reviewCount"] == 64
         assert summary["totalBookings"] == 3
-        assert summary["totalRevenue"] == 175.0 + 70.0  # COMPLETED + PAID (CANCELLED was 100% refunded)
+        assert summary["totalRevenue"] == rules.total(45, 3) + rules.total(35, 3)
 
         # Unowned listing refused
         assert tool_get_host_summary(db, john, listing_id=9999)["authorized"] is False
@@ -295,7 +295,7 @@ def test_tool_input_hardening_and_edge_cases():
         # 2. Host summary with listing_id=0 treats 0 as "all owned properties" (not LISTING_NOT_OWNED)
         h_zero = tool_get_host_summary(db, john, listing_id=0)
         assert h_zero["authorized"] is True
-        assert h_zero["propertyCount"] == 31
+        assert h_zero["propertyCount"] == 16
         assert len(h_zero["revenueByMonth"]) >= 1
 
         # 3. Invalid/None IDs and guests never raise TypeError/SQLAlchemy errors

@@ -176,11 +176,7 @@ public class DetailActivity extends AppCompatActivity {
     }
 
     private void editTrip() {
-        Intent intent = new Intent(this, SearchActivity.class)
-                .putExtra(Constants.EXTRA_CHECK_IN, checkIn)
-                .putExtra(Constants.EXTRA_CHECK_OUT, checkOut)
-                .putExtra(Constants.EXTRA_GUESTS, guests)
-                .putExtra(Constants.EXTRA_CHILDREN, children);
+        Intent intent = SearchActivity.editTrip(this, listing, checkIn, checkOut, guests, children);
         startActivityForResult(intent, Constants.REQ_SEARCH);
     }
 
@@ -236,8 +232,10 @@ public class DetailActivity extends AppCompatActivity {
         if (listing.hostId == userId) return getString(R.string.err_own_listing);
         if (!listing.bookable) return getString(R.string.err_listing_hidden);
         if (!HostUtil.isValidStay(checkIn, checkOut, DateUtil.addDays(0))) return "Ngày không hợp lệ, hãy chọn lại";
-        if (guests - children > listing.maxAdults) return "Tối đa " + listing.maxAdults + " người lớn";
         if (guests > listing.guestsMax) return getString(R.string.err_max_guests, listing.guestsMax);
+        if (children < 0 || children >= guests) return getString(R.string.trip_requires_adult);
+        if (guests - children > listing.maxAdults) return getString(R.string.trip_adult_limit, listing.maxAdults);
+        if (children > listing.maxChildren) return getString(R.string.trip_child_limit, listing.maxChildren);
         return null;
     }
 
@@ -274,9 +272,10 @@ public class DetailActivity extends AppCompatActivity {
 
     private void showListing() {
         ((TextView) findViewById(R.id.tvName)).setText(listing.name);
-        ((TextView) findViewById(R.id.tvLocation)).setText(ViText.location(listing.location));
-        ((TextView) findViewById(R.id.tvInfo)).setText(listing.maxAdults + " người lớn"
-                + (listing.maxChildren > 0 ? ", " + listing.maxChildren + " trẻ em" : "") + " · "
+        ((TextView) findViewById(R.id.tvLocation)).setText(listing.locality);
+        String capacity = listing.sharedGuestCapacity ? getString(R.string.stay_capacity_summary, listing.guestsMax)
+                : listing.maxAdults + " người lớn" + (listing.maxChildren > 0 ? ", " + listing.maxChildren + " trẻ em" : "");
+        ((TextView) findViewById(R.id.tvInfo)).setText(capacity + " · "
                 + listing.bedrooms + " phòng ngủ · " + listing.beds + " giường · " + listing.baths + " phòng tắm");
         showAmenities();
         showDescription();
@@ -387,7 +386,7 @@ public class DetailActivity extends AppCompatActivity {
             LinearLayout box = findViewById(R.id.llReviews);
             box.removeAllViews();                  // xoá nội dung cũ trước khi vẽ lại
             double rating = ((Listing) r[0]).rating;
-            String score = String.format(Locale.forLanguageTag("vi"), "%.1f/5", rating);
+            String score = ViText.rating(rating) + "/5";
             SpannableStringBuilder ratingLabel = new SpannableStringBuilder(reviews.isEmpty()
                     ? getString(R.string.detail_no_reviews) : "★ " + score);
             if (!reviews.isEmpty()) ratingLabel.setSpan(new ForegroundColorSpan(0xFFB97800), 0, 1,

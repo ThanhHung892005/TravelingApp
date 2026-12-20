@@ -17,7 +17,7 @@ public final class DemoReceipt {
     }
 
     public static String text(Booking booking) {
-        String result = "Biên lai demo\nĐơn #" + Booking.displayId(booking.id)
+        String result = "Phiếu đặt chỗ\nĐơn #" + Booking.displayId(booking.id)
                 + "\nChỗ ở · " + booking.listingName
                 + "\nNgày · " + DateUtil.stayDates(booking.checkIn, booking.checkOut)
                 + "\nKhách · " + booking.guests;
@@ -28,7 +28,7 @@ public final class DemoReceipt {
         }
         return result + "\nTổng · " + PricingUtil.money(booking.total)
                 + "\nPhương thức · " + payment(booking)
-                + "\nMã thanh toán · " + booking.refCode
+                + "\nMã tham chiếu · " + booking.refCode
                 + "\nĐặt lúc · " + booking.createdAt;
     }
 }

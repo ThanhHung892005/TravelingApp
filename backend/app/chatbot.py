@@ -9,13 +9,12 @@ import unicodedata
 AUTO_REPLIES = [
     (("huy", "hoan tien"), "Bạn mở tab Đặt chỗ, chọn đơn rồi bấm Huỷ đặt chỗ. "
                            "Số tiền được hoàn hiện ra trước khi bạn xác nhận."),
-    (("thanh toan", "the ", "tra tien"), "Bản demo chỉ dùng thẻ mẫu và không trừ tiền thật. "
-                                         "Biên lai nằm trong chi tiết đơn đặt chỗ."),
+    (("thanh toan", "the ", "tra tien"), "Bạn có thể chọn chuyển khoản ngân hàng hoặc MoMo khi đặt chỗ. "
+                                         "Xác nhận đặt chỗ không trừ tiền. Phiếu đặt chỗ nằm trong chi tiết đơn."),
     (("nhan phong", "tra phong", "dia chi", "ban do"), "Địa chỉ, nội quy và giờ nhận, trả phòng "
                                                        "nằm ở trang chi tiết chỗ ở."),
 ]
-DEFAULT_REPLY = ("Mình chưa trả lời được câu này. Trợ lý AI đang được phát triển; "
-                 "bạn có thể hỏi chủ nhà ở ô Chủ nhà.")
+DEFAULT_REPLY = "Mình chưa trả lời được câu này. Bạn có thể nhắn cho chủ nhà để được hỗ trợ."
 
 
 def reply(text: str) -> str:

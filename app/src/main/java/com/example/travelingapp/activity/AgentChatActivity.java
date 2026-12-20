@@ -4,27 +4,30 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.text.InputFilter;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.travelingapp.R;
+import com.example.travelingapp.agent.AgentConversationStore;
 import com.example.travelingapp.agent.model.ActionCard;
 import com.example.travelingapp.agent.model.AgentReply;
 import com.example.travelingapp.net.ApiClient;
+import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.TextWatch;
 import com.example.travelingapp.view.SpecScreen;
-import com.google.android.material.button.MaterialButton;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -35,7 +38,7 @@ import java.util.ArrayList;
 // Chat với trợ lý du lịch AI (server: POST /agent/chat). Trợ lý chỉ ĐỌC dữ liệu (tìm chỗ ở, báo giá, xem đơn,
 // tra chính sách); đặt hay huỷ phòng người dùng tự bấm thẻ để sang màn có sẵn rồi xác nhận.
 public class AgentChatActivity extends AppCompatActivity {
-    private static final int MAX_SAVED = 30;      // số tin lưu lại trong máy
+    private static final String EXTRA_CONVERSATION = "conversation";
     private static final int MAX_HISTORY = 10;    // số tin gần nhất gửi kèm để trợ lý hiểu ngữ cảnh
 
     // Một tin trong cuộc trò chuyện
@@ -56,23 +59,28 @@ public class AgentChatActivity extends AppCompatActivity {
     private LinearLayout chat;
     private TextView typing;
     private EditText composer;
-    private MaterialButton send;
+    private ImageButton send;
     private boolean sending;
     private int userId;
+    private String conversationId;
+    private AgentConversationStore store;
+
+    public static Intent open(Context context, String conversationId) {
+        return new Intent(context, AgentChatActivity.class).putExtra(EXTRA_CONVERSATION, conversationId);
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         userId = new SessionManager(this).getUserId();
-        if (userId <= 0) {
+        conversationId = getIntent().getStringExtra(EXTRA_CONVERSATION);
+        if (userId <= 0 || conversationId == null) {
             finish();
             return;
         }
-        loadSaved();
-        if (messages.isEmpty()) addWelcome();
+        store = new AgentConversationStore(this, userId);
 
-        screen = new SpecScreen(this, "Trợ lý du lịch", this::finish);
+        screen = new SpecScreen(this, getString(R.string.assistant_title), this::finish);
         setContentView(screen.root);
-        screen.body.addView(screen.button("Cuộc trò chuyện mới", this::confirmClear, false), -1, -2);
         chat = screen.column();
         screen.body.addView(chat, -1, -2);
         typing = screen.text("Trợ lý đang trả lời…", 13, SpecScreen.MUTED, false);
@@ -81,24 +89,50 @@ public class AgentChatActivity extends AppCompatActivity {
         screen.body.addView(typing);
 
         screen.showFooter();
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.BOTTOM);
-        composer = new EditText(this);
-        composer.setHint("Hỏi về chỗ ở, giá, đơn đặt…");
-        composer.setTextSize(15);
-        composer.setMaxLines(4);
-        composer.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});   // server nhận tối đa 1000 ký tự
-        composer.setMinHeight(screen.dp(48));
-        composer.setBackground(screen.shape(0xfff2f5f6, 0, 24));
-        composer.setPadding(screen.dp(18), screen.dp(10), screen.dp(18), screen.dp(10));
-        bar.addView(composer, new LinearLayout.LayoutParams(0, -2, 1));
-        send = screen.button("Gửi", () -> ask(composer.getText().toString(), true), true);
-        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(-2, -2);
-        sendParams.setMarginStart(screen.dp(8));
-        bar.addView(send, sendParams);
-        screen.footer.addView(bar, -1, -2);
+        screen.footer.setPadding(screen.dp(14), screen.dp(6), screen.dp(14), screen.dp(10));
+        View bar = getLayoutInflater().inflate(R.layout.agent_chat_composer, screen.footer, false);
+        screen.footer.addView(bar);
+        composer = bar.findViewById(R.id.agentChatDraft);
+        composer.setOnFocusChangeListener((view, focused) -> bar.setActivated(focused));
+        bar.findViewById(R.id.agentChatHistory).setOnClickListener(view -> finish());
+        send = bar.findViewById(R.id.agentChatSend);
+        send.setOnClickListener(view -> ask(composer.getText().toString(), true));
         TextWatch.on(composer, this::validate);
-        validate();
+    }
+
+    private final SharedPreferences.OnSharedPreferenceChangeListener conversationListener = (prefs, key) -> {
+        if (AgentConversationStore.key(conversationId).equals(key)) reloadConversation();
+    };
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (store == null || !currentAccount(this)) {
+            finish();
+            return;
+        }
+        store.observe(conversationListener);
+        reloadConversation();
+    }
+
+    @Override protected void onStop() {
+        if (store != null) store.stopObserving(conversationListener);
+        super.onStop();
+    }
+
+    private boolean currentAccount(Context context) {
+        return userId > 0 && new SessionManager(context).getUserId() == userId;
+    }
+
+    private void reloadConversation() {
+        if (!currentAccount(this)) return;
+        messages.clear();
+        loadSaved();
+        if (messages.isEmpty()) addWelcome();
+        setSending(store.isPending(conversationId));
+        Msg last = messages.get(messages.size() - 1);
+        if (last.user && !sending) {
+            addError("Chưa nhận được câu trả lời.", last.text);
+        }
         render();
     }
 
@@ -117,7 +151,7 @@ public class AgentChatActivity extends AppCompatActivity {
     // addUser = false: bấm "Thử lại" thì không thêm lại bong bóng của người dùng
     private void ask(String raw, boolean addUser) {
         String text = raw.trim();
-        if (text.isEmpty() || sending) return;
+        if (text.isEmpty() || !currentAccount(this) || !store.beginRequest(conversationId)) return;
         // Ngữ cảnh gửi kèm: các tin TRƯỚC câu hỏi này
         JSONArray history = buildHistory(addUser ? null : text);
         if (addUser) {
@@ -127,15 +161,16 @@ public class AgentChatActivity extends AppCompatActivity {
             messages.add(m);
             composer.setText("");
         }
-        save();
-        render();
         setSending(true);
-        Net.run(this, () -> {
-            try (ApiClient db = new ApiClient(this)) {
+        save();
+        Context app = getApplicationContext();
+        Net.run(() -> {
+            if (!currentAccount(app)) throw new ApiException(401, "Phiên đăng nhập đã thay đổi.");
+            try (ApiClient db = new ApiClient(app)) {
                 return db.agentChat(text, history);
             }
         }, reply -> {
-            setSending(false);
+            store.endRequest(conversationId);
             Msg m = new Msg();
             m.text = reply.text;
             m.error = reply.isError();
@@ -144,22 +179,22 @@ public class AgentChatActivity extends AppCompatActivity {
             m.shortcuts.addAll(reply.shortcuts);
             messages.add(m);
             save();
-            render();
         }, error -> {
-            setSending(false);
-            if (error.status == 401) {
-                Net.defaultFail(this, error);   // hết phiên: về màn đăng nhập
-                return;
-            }
-            // Mất mạng, quá chậm hoặc gửi quá nhanh (429): hiện lời nhắn kèm nút "Thử lại"
-            Msg m = new Msg();
-            m.error = true;
-            m.text = error.getMessage();
-            m.retry = text;
-            messages.add(m);
+            store.endRequest(conversationId);
+            addError(error.getMessage(), text);
             save();
-            render();
+            if (error.status == 401 && !isFinishing() && !isDestroyed() && currentAccount(this)) {
+                Net.defaultFail(this, error);
+            }
         });
+    }
+
+    private void addError(String message, String retry) {
+        Msg m = new Msg();
+        m.error = true;
+        m.text = message;
+        m.retry = retry;
+        messages.add(m);
     }
 
     // Lấy tối đa MAX_HISTORY tin gần nhất (bỏ tin lỗi, bỏ tin chào). skipLast: bỏ tin người dùng cuối nếu trùng chữ
@@ -199,23 +234,34 @@ public class AgentChatActivity extends AppCompatActivity {
     }
 
     private void scrollDown() {
-        screen.scroll.post(() -> screen.scroll.fullScroll(View.FOCUS_DOWN));
+        screen.scroll.post(() -> screen.scroll.scrollTo(0, screen.body.getHeight()));
     }
 
     // Tin của mình bên phải (xanh), của trợ lý bên trái (xám, lỗi thì nền đỏ nhạt)
     private void bubble(Msg m) {
-        LinearLayout column = screen.column();
-        column.setGravity(m.user ? Gravity.END : Gravity.START);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(m.user ? Gravity.END : Gravity.START);
+        if (!m.user) {
+            ImageView avatar = new ImageView(this);
+            avatar.setImageResource(R.drawable.ic_robot);
+            avatar.setColorFilter(SpecScreen.TEAL);
+            avatar.setBackground(screen.shape(SpecScreen.PALE, 0, 16));
+            avatar.setPadding(screen.dp(5), screen.dp(5), screen.dp(5), screen.dp(5));
+            avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams iconSize = new LinearLayout.LayoutParams(screen.dp(32), screen.dp(32));
+            iconSize.setMarginEnd(screen.dp(8));
+            row.addView(avatar, iconSize);
+        }
         TextView text = screen.text(m.text, 15, m.user ? 0xffffffff : SpecScreen.INK, false);
         text.setBackground(screen.shape(m.user ? SpecScreen.TEAL : m.error ? 0xfffdecea : 0xfff0f3f4, 0, 18));
         text.setPadding(screen.dp(14), screen.dp(10), screen.dp(14), screen.dp(10));
-        text.setMaxWidth(Math.round(getResources().getDisplayMetrics().widthPixels * 0.78f));
+        text.setMaxWidth(Math.round(getResources().getDisplayMetrics().widthPixels * 0.75f));
         text.setTextIsSelectable(true);
         text.setContentDescription((m.user ? "Bạn: " : "Trợ lý: ") + m.text);
-        column.addView(text, -2, -2);
+        row.addView(text, -2, -2);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, screen.dp(10), 0, 0);
-        chat.addView(column, params);
+        chat.addView(row, params);
     }
 
     // Thẻ hành động: bấm để sang màn có sẵn (xem chỗ ở, xác nhận đặt, đơn của tôi…)
@@ -248,6 +294,12 @@ public class AgentChatActivity extends AppCompatActivity {
     // Nút gợi ý nhanh và nút "Thử lại" dưới tin cuối của trợ lý
     private void addActions(Msg m) {
         if (m.retry.isEmpty() && m.shortcuts.isEmpty()) return;
+        if (messages.size() == 1 && m.retry.isEmpty()) {
+            for (AgentReply.Shortcut shortcut : m.shortcuts) {
+                chat.addView(screen.button(shortcut.label, () -> onShortcut(shortcut), false), -1, -2);
+            }
+            return;
+        }
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout row = new LinearLayout(this);
@@ -328,43 +380,19 @@ public class AgentChatActivity extends AppCompatActivity {
         }
     }
 
-    // ===================== CUỘC TRÒ CHUYỆN MỚI / LƯU =====================
-    private void confirmClear() {
-        if (sending) return;
-        new AlertDialog.Builder(this)
-                .setTitle("Bắt đầu cuộc trò chuyện mới?")
-                .setMessage("Các tin nhắn hiện tại với trợ lý sẽ bị xoá khỏi máy.")
-                .setNegativeButton("Huỷ", null)
-                .setPositiveButton("Xoá", (d, w) -> {
-                    messages.clear();
-                    addWelcome();
-                    save();
-                    render();
-                })
-                .show();
-    }
-
     private void addWelcome() {
         Msg m = new Msg();
-        m.text = "Xin chào! Mình là trợ lý du lịch. Mình có thể tìm chỗ ở, báo giá theo ngày, xem đơn đặt, "
-                + "ước tính tiền hoàn khi huỷ và giải đáp chính sách. Mình chỉ xem thông tin: "
-                + "việc đặt hay huỷ phòng bạn tự bấm thẻ để xác nhận.";
-        for (String q : new String[]{"Chỗ ở gần biển", "Chỗ ở vùng núi", "Đơn đặt của tôi", "Chính sách huỷ phòng"}) {
+        m.text = "Bạn muốn đi đâu? Hãy cho mình biết địa điểm, ngày đi và số khách để tìm chỗ phù hợp.";
+        for (String q : new String[]{"Tìm chỗ ở gần biển", "Xem đơn đặt của tôi", "Hỏi về chính sách huỷ phòng"}) {
             m.shortcuts.add(new AgentReply.Shortcut(q, ASK));
         }
         messages.add(m);
     }
 
-    private SharedPreferences prefs() {
-        return getSharedPreferences("agent_chat_" + userId, Context.MODE_PRIVATE);
-    }
-
     private void save() {
         JSONArray out = new JSONArray();
-        int from = Math.max(0, messages.size() - MAX_SAVED);
         try {
-            for (int i = from; i < messages.size(); i++) {
-                Msg m = messages.get(i);
+            for (Msg m : messages) {
                 JSONObject o = new JSONObject().put("user", m.user).put("error", m.error)
                         .put("text", m.text).put("retry", m.retry);
                 JSONArray cards = new JSONArray();
@@ -382,12 +410,14 @@ public class AgentChatActivity extends AppCompatActivity {
             }
         } catch (JSONException ignored) {
         }
-        prefs().edit().putString("messages", out.toString()).apply();
+        store.save(conversationId, out);
     }
 
     private void loadSaved() {
+        AgentConversationStore.Conversation conversation = store.get(conversationId);
+        if (conversation == null) return;
         try {
-            JSONArray in = new JSONArray(prefs().getString("messages", "[]"));
+            JSONArray in = conversation.messages;
             for (int i = 0; i < in.length(); i++) {
                 JSONObject o = in.getJSONObject(i);
                 Msg m = new Msg();

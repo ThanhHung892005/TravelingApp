@@ -1,11 +1,20 @@
 package com.example.travelingapp.util;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 // Đổi các giá trị lưu trong DB (tiếng Anh, dùng để lọc) sang chữ tiếng Việt để HIỂN THỊ.
 // Dữ liệu trong SQLite giữ nguyên nên các câu lọc không bị ảnh hưởng.
 public class ViText {
+
+    public static String rating(double rating) {
+        NumberFormat format = NumberFormat.getNumberInstance(Locale.ROOT);
+        format.setMinimumFractionDigits(1);
+        format.setMaximumFractionDigits(1);
+        return format.format(rating);
+    }
 
     public static String type(String type) {
         if ("Entire place".equals(type)) return "Nguyên căn";
@@ -25,6 +34,12 @@ public class ViText {
         if ("USA".equals(region)) return "Mỹ";
         if ("Africa".equals(region)) return "Châu Phi";
         return region;
+    }
+
+    // Dùng khi kết nối với backend chưa trả về tên địa phương riêng.
+    public static String locality(String location) {
+        String name = location.replaceFirst("(?iu),\\s*(Vietnam|Việt Nam)(\\s*,\\s*(Asia|Châu Á))?\\s*$", "");
+        return name.equals(location) ? location(location) : name.trim();
     }
 
     // Địa điểm dạng "Bali, Indonesia, Asia" -> "Bali, Indonesia, Châu Á"

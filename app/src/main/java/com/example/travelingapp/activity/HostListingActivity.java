@@ -261,6 +261,9 @@ public class HostListingActivity extends AppCompatActivity {
         String desc = edDesc.getText().toString().trim();
         int price = toInt(edPrice), bedrooms = toInt(edBedrooms), beds = toInt(edBeds);
         int baths = toInt(edBaths), adults = toInt(edAdults), children = toInt(edChildren);
+        boolean keepSharedCapacity = editing != null && editing.sharedGuestCapacity
+                && adults == editing.maxAdults && children == editing.maxChildren;
+        int totalGuests = keepSharedCapacity ? editing.guestsMax : adults + children;
 
         // Kiểm tra từng ô, lỗi hiện đúng ô đó
         if (!HostUtil.isValidListingName(name)) { showError(edName, R.string.err_listing_name); return; }
@@ -274,7 +277,7 @@ public class HostListingActivity extends AppCompatActivity {
         if (!HostUtil.isValidCount(beds)) { showError(edBeds, R.string.err_count); return; }
         if (!HostUtil.isValidCount(baths)) { showError(edBaths, R.string.err_count); return; }
         if (adults < 1 || !HostUtil.isValidGuests(adults)) { showError(edAdults, R.string.err_max_adults); return; }
-        if (children < 0 || !HostUtil.isValidGuests(adults + children)) { showError(edChildren, R.string.err_max_children); return; }
+        if (children < 0 || !HostUtil.isValidGuests(totalGuests)) { showError(edChildren, R.string.err_max_children); return; }
         if (!HostUtil.isValidDescription(desc)) { showError(edDesc, R.string.err_listing_desc); return; }
 
         String location = city + ", " + REGIONS[spRegion.getSelectedItemPosition()];
@@ -315,6 +318,8 @@ public class HostListingActivity extends AppCompatActivity {
         l.baths = baths;
         l.maxAdults = adults;
         l.maxChildren = children;
+        l.guestsMax = totalGuests;
+        l.sharedGuestCapacity = keepSharedCapacity;
         l.description = desc;
         l.amenities = amenities.toString();
         final String main = mainImage;

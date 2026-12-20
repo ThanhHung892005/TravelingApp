@@ -13,7 +13,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 
+import com.example.travelingapp.R;
 import com.example.travelingapp.activity.BookingDetailsActivity;
 import com.example.travelingapp.model.FeedItem;
 import com.example.travelingapp.net.ApiClient;
@@ -22,6 +24,7 @@ import com.example.travelingapp.net.Net;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.view.SpecScreen;
+import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
@@ -77,8 +80,7 @@ public class NotificationsFragment extends Fragment {
         int accountId = userId;
         android.content.Context app = requireContext().getApplicationContext();
         if (screen == null) {   // lần đầu: hiện vòng tải; các lần sau giữ danh sách cũ cho đỡ nháy
-            SpecScreen loading = new SpecScreen(requireContext(), "Thông báo", null);
-            loading.heading("Thông báo");
+            SpecScreen loading = notificationsScreen("Thông báo");
             ProgressBar progress = new ProgressBar(requireContext());
             progress.setContentDescription("Đang tải thông báo");
             loading.body.addView(progress, loading.dp(32), loading.dp(32));
@@ -112,17 +114,16 @@ public class NotificationsFragment extends Fragment {
     }
 
     private void showReadError(int scrollY, String message) {
-        screen = new SpecScreen(requireContext(), "Thông báo", null);
-        screen.heading("Không tải được thông báo");
+        screen = notificationsScreen("Thông báo");
+        screen.paragraph("Không tải được thông báo");
         screen.body.addView(screen.button("Thử lại", () -> refresh(scrollY, message), false));
         show(screen.root);
     }
 
     private void showFeed(ArrayList<FeedItem> items, int scrollY, String message) {
-        screen = new SpecScreen(requireContext(), "Thông báo", null);
-        screen.heading("Thông báo");
+        screen = notificationsScreen("Thông báo");
         long unread = items.stream().filter(item -> item.unread).count();
-        screen.paragraph(unread + " chưa đọc");
+        screen.paragraph(unread + " thông báo chưa đọc");
         if (message != null) {
             TextView feedback = screen.text(message, 15, SpecScreen.INK, false);
             feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -147,6 +148,20 @@ public class NotificationsFragment extends Fragment {
         show(screen.root);
         SpecScreen active = screen;
         active.scroll.post(() -> active.scroll.scrollTo(0, scrollY));
+    }
+
+    private SpecScreen notificationsScreen(String title) {
+        SpecScreen page = new SpecScreen(requireContext(), title, null);
+        page.heading(title);
+        MaterialButton messages = page.button(getString(R.string.host_messages_title), () -> {
+            FragmentManager manager = getParentFragmentManager();
+            if (manager.findFragmentByTag("inbox_sheet") == null) {
+                new InboxSheetFragment().show(manager, "inbox_sheet");
+            }
+        }, false);
+        messages.setIconResource(R.drawable.ic_tab_inbox);
+        page.body.addView(messages, -1, -2);
+        return page;
     }
 
     private void addItem(FeedItem item, boolean today) {

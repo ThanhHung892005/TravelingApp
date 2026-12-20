@@ -35,9 +35,7 @@ def listings(category: str = "", location: str = "", maxPrice: int = 0, type: st
 
 @router.get("/listings/{listing_id}")
 def listing_detail(listing_id: int, db: Session = Depends(get_db)):
-    l = db.get(m.Listing, listing_id)
-    if l is None:
-        fail(404, "Không tìm thấy chỗ ở")
+    l = services.get_domestic_listing(db, listing_id)
     data = listing_json(l)
     data["bookable"] = services.is_bookable(db, l)
     host = db.get(m.User, l.host_id) if l.host_id else None
@@ -47,13 +45,16 @@ def listing_detail(listing_id: int, db: Session = Depends(get_db)):
 
 @router.get("/listings/{listing_id}/reviews")
 def listing_reviews(listing_id: int, db: Session = Depends(get_db)):
+    services.get_domestic_listing(db, listing_id)
     rows = db.execute(select(m.Review, m.User.name).join(m.User, m.User.id == m.Review.user_id)
-                      .where(m.Review.listing_id == listing_id).order_by(m.Review.id.desc())).all()
+                      .where(m.Review.listing_id == listing_id)
+                      .order_by(m.Review.created_at.desc(), m.Review.id.desc())).all()
     return [review_json(r, name) for r, name in rows]
 
 
 @router.get("/listings/{listing_id}/availability")
 def availability(listing_id: int, checkIn: str, checkOut: str, db: Session = Depends(get_db)):
+    services.get_domestic_listing(db, listing_id)
     ci, co = _date(checkIn), _date(checkOut)
     free = not services.has_booking(db, listing_id, ci, co) and not services.is_blocked(db, listing_id, ci, co)
     return {"available": free}
@@ -64,20 +65,20 @@ def availability(listing_id: int, checkIn: str, checkOut: str, db: Session = Dep
 def favorites(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
     q = (select(m.Listing).join(m.Favorite, m.Favorite.listing_id == m.Listing.id)
          .where(m.Favorite.user_id == u.id, m.Listing.hidden.is_(False), services.host_active(),
-                m.Listing.location.ilike("%Vietnam%"))
+                services.domestic_listing())
          .order_by(m.Favorite.created_at.desc(), m.Listing.id.desc()))
     return [listing_json(l) for l in db.scalars(q)]
 
 
 @router.get("/favorites/{listing_id}")
 def is_favorite(listing_id: int, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    services.get_domestic_listing(db, listing_id)
     return {"favorite": bool(db.get(m.Favorite, (u.id, listing_id)))}
 
 
 @router.post("/favorites/{listing_id}/toggle")
 def toggle_favorite(listing_id: int, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
-    if db.get(m.Listing, listing_id) is None:
-        fail(404, "Không tìm thấy chỗ ở")
+    services.get_domestic_listing(db, listing_id)
     f = db.get(m.Favorite, (u.id, listing_id))
     if f:
         db.delete(f)
@@ -94,7 +95,7 @@ class BookingIn(BaseModel):
     checkOut: str
     guests: int                          # tổng khách, gồm cả trẻ em
     children: int = 0
-    paymentMethod: str                   # id thẻ demo (bắt buộc)
+    paymentMethod: str                   # mã phương thức thanh toán demo
     requestKey: str | None = None        # chống bấm đặt hai lần
     expectedTotal: float                 # giá app đã hiện; lệch với server -> 409
     policyVersion: str
@@ -178,6 +179,7 @@ class ReviewIn(BaseModel):
 
 @router.get("/listings/{listing_id}/review-state")
 def review_state(listing_id: int, u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    services.get_domestic_listing(db, listing_id)
     services.complete_past(db)
     done = db.scalar(select(exists().where(m.Booking.user_id == u.id, m.Booking.listing_id == listing_id,
                                            m.Booking.status == "COMPLETED")))

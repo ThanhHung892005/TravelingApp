@@ -116,7 +116,7 @@ def test_refund_preview_equals_real_cancel_for_every_tier():
             cases.append(("local-demo-v1", None, off, _make_booking(db, demo, 8 + i, off)))
         for i, off in enumerate([1, 6, 7, 8, 20]):
             cases.append(("local-bali-demo-v2", "Asia/Makassar",
-                          off, _make_booking(db, demo, 20 + i, off, "local-bali-demo-v2", "Asia/Makassar")))
+                          off, _make_booking(db, demo, 3 + i, off, "local-bali-demo-v2", "Asia/Makassar")))
         for version, zone, off, b in cases:
             prev = tool_calculate_refund_preview(db, demo, action_cards=[], booking_id=b.id)
             assert prev["eligible"] and prev["mutated"] is False, (version, off, prev)

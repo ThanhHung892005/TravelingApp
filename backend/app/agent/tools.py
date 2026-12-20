@@ -173,12 +173,12 @@ def tool_search_listings(
     total_matched = len(rows)
     selected = rows[:cap]
     dtos = [map_listing_summary(l) for l in selected]
-    for l in selected:
+    for l, dto in zip(selected, dtos):
         action_cards.append(
             ActionCard(
                 type=ActionCardType.OPEN_DETAIL,
                 title=l.name,
-                subtitle=f"{l.location} · {l.category} · ★ {float(l.rating or 0):.1f}",
+                subtitle=f"{dto['location']} · {l.category} · ★ {dto['rating']:.1f}",
                 priceOrBadge=f"{rules.money(l.price)}{_t(locale, '/đêm', '/night')}",
                 image=l.image,
                 listingId=l.id,
@@ -209,7 +209,7 @@ def tool_check_availability_and_quote(
     if lid <= 0:
         return {"listingId": lid, "available": False, "reasonCode": "NOT_FOUND"}
     l = db.get(m.Listing, lid)
-    if l is None:
+    if l is None or not rules.is_vietnam(l.location):
         return {"listingId": lid, "available": False, "reasonCode": "NOT_FOUND"}
 
     ci, co = _parse_iso_date(check_in), _parse_iso_date(check_out)
@@ -224,16 +224,15 @@ def tool_check_availability_and_quote(
         return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "HIDDEN_OR_HOST_LOCKED"}
     if l.host_id == user.id:
         return {"listingId": l.id, "name": l.name, "available": False, "reasonCode": "OWN_LISTING"}
-    # Giống services.create_booking: tối thiểu 1 người lớn, trẻ em dùng suất người lớn còn trống
-    max_adults = l.max_adults or l.guests_max
-    if (guest_count < 1 or guest_count > l.guests_max or not 0 <= child_count < guest_count
-            or guest_count - child_count > max_adults):
+    locality = rules.locality_name(l.location)
+    if services.guest_capacity_error(l, guest_count, child_count):
+        max_adults, max_children = l.max_adults or l.guests_max, l.child_limit
         action_cards.append(
             ActionCard(
                 type=ActionCardType.OPEN_DETAIL,
                 title=l.name,
-                subtitle=_t(locale, f"{l.location} · Tối đa {l.guests_max} khách ({max_adults} người lớn)",
-                            f"{l.location} · Max {l.guests_max} guests ({max_adults} adults)"),
+                subtitle=_t(locale, f"{locality} · Tối đa {l.guests_max} khách ({max_adults} người lớn, {max_children} trẻ em)",
+                            f"{locality} · Max {l.guests_max} guests ({max_adults} adults, {max_children} children)"),
                 priceOrBadge=f"{rules.money(l.price)}{_t(locale, '/đêm', '/night')}",
                 image=l.image,
                 listingId=l.id,
@@ -269,7 +268,7 @@ def tool_check_availability_and_quote(
         ActionCard(
             type=ActionCardType.OPEN_CONFIRM,
             title=l.name,
-            subtitle=f"{l.location} · {ci.isoformat()} → {co.isoformat()} · {guest_count} {_t(locale, 'khách', 'guests')}",
+            subtitle=f"{locality} · {ci.isoformat()} → {co.isoformat()} · {guest_count} {_t(locale, 'khách', 'guests')}",
             priceOrBadge=rules.money(total),
             image=l.image,
             listingId=l.id,
@@ -679,7 +678,7 @@ def tool_search_policy_clauses(
                 ActionCard(
                     type=ActionCardType.OPEN_POLICY,
                     title=c.title,
-                    subtitle=f"{c.clause_id} · {c.version}",
+                    subtitle=c.clause_id,
                     priceOrBadge=c.scope,
                     clauseId=c.clause_id,
                     listingId=c.listing_id or 0,

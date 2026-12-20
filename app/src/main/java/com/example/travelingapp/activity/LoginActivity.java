@@ -156,7 +156,7 @@ public class LoginActivity extends AppCompatActivity {
 
         View view = getLayoutInflater().inflate(R.layout.dialog_otp, null);
         ((TextView) view.findViewById(R.id.tvOtpMessage))
-                .setText(getString(R.string.otp_message, email));
+                .setText(getString(devOtp.isEmpty() ? R.string.otp_message_server : R.string.otp_message, email));
         final EditText edOtp = view.findViewById(R.id.edOtp);
 
         final AlertDialog dialog = new AlertDialog.Builder(this)

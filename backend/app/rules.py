@@ -119,8 +119,34 @@ VN_REGIONS = {
 }
 
 
+VIETNAM_LOCATION_PATTERN = r"^[^,]+,\s*(vietnam|việt nam)\s*(,\s*asia\s*)?$"
+
+LOCALITY_NAMES = {
+    "ben tre": "Bến Tre",
+    "can tho": "Cần Thơ",
+    "da lat": "Đà Lạt",
+    "da nang": "Đà Nẵng",
+    "ha giang": "Hà Giang",
+    "ha long": "Hạ Long",
+    "ha noi": "Hà Nội",
+    "ho chi minh city": "Thành phố Hồ Chí Minh",
+    "hoi an": "Hội An",
+    "moc chau": "Mộc Châu",
+    "ninh binh": "Ninh Bình",
+    "phu quoc": "Phú Quốc",
+    "sapa": "Sa Pa",
+}
+
+
 def is_vietnam(location: str) -> bool:
-    return "vietnam" in (location or "").lower()
+    return bool(re.fullmatch(VIETNAM_LOCATION_PATTERN, location or "", re.IGNORECASE))
+
+
+def locality_name(location: str) -> str:
+    if not is_vietnam(location):
+        return location
+    locality = location.split(",", 1)[0].strip()
+    return LOCALITY_NAMES.get(locality.casefold(), locality)
 
 
 from datetime import datetime, time, timezone  # noqa: E402
@@ -160,20 +186,7 @@ def can_cancel(status: str, check_in: date, zone: str | None) -> bool:
     return status == "PAID" and check_in >= local_today(zone)
 
 
-# Thẻ demo: id -> (4 số cuối, hạn dùng, bị từ chối?)
-DEMO_CARDS = {"visa-demo": ("4242", (2029, 8), False),
-              "declined-demo": ("0002", (2029, 8), True),
-              "expired-demo": ("1111", (2024, 8), False),
-              "qr-demo": ("", (9999, 12), False)}   # chuyển khoản QR mô phỏng
-
-
-def card_label(card_id: str) -> str:
-    if card_id == "qr-demo":
-        return "Chuyển khoản QR (demo)"
-    return f"Visa •••• {DEMO_CARDS[card_id][0]} (demo)"
-
-
-def card_expired(card_id: str, now: date | None = None) -> bool:
-    now = now or today()
-    y, mth = DEMO_CARDS[card_id][1]
-    return (y, mth) < (now.year, now.month)
+DEMO_PAYMENT_METHODS = {
+    "qr-demo": "Chuyển khoản ngân hàng",
+    "momo-demo": "MoMo",
+}

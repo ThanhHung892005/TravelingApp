@@ -15,7 +15,9 @@ import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
 import com.example.travelingapp.model.User;
+import com.example.travelingapp.util.DemoPaymentMethod;
 import com.example.travelingapp.util.SessionManager;
+import com.example.travelingapp.util.ViText;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -185,6 +187,8 @@ public class ApiClient implements AutoCloseable {
         l.id = o.optInt("id");
         l.name = o.optString("name");
         l.location = o.optString("location");
+        l.locality = o.optString("locality");
+        if (l.locality.isEmpty()) l.locality = ViText.locality(l.location);
         l.category = o.optString("category");
         l.type = o.optString("type");
         l.price = o.optInt("price");
@@ -194,6 +198,7 @@ public class ApiClient implements AutoCloseable {
         l.guestsMax = o.optInt("guestsMax");
         l.maxAdults = o.optInt("maxAdults", l.guestsMax);
         l.maxChildren = o.optInt("maxChildren");
+        l.sharedGuestCapacity = o.optBoolean("sharedGuestCapacity");
         l.image = o.optString("image", "room1");
         l.description = o.optString("description");
         l.amenities = o.optString("amenities");
@@ -413,8 +418,9 @@ public class ApiClient implements AutoCloseable {
 
     private JSONObject listingBody(Listing l) {
         return json("name", l.name, "location", l.location, "category", l.category, "type", l.type, "price", l.price,
-                "bedrooms", l.bedrooms, "beds", l.beds, "baths", l.baths, "guestsMax", l.maxAdults + l.maxChildren,
-                "maxAdults", l.maxAdults, "maxChildren", l.maxChildren, "image", l.image,
+                "bedrooms", l.bedrooms, "beds", l.beds, "baths", l.baths, "guestsMax", l.guestsMax,
+                "maxAdults", l.sharedGuestCapacity ? null : l.maxAdults,
+                "maxChildren", l.sharedGuestCapacity ? 0 : l.maxChildren, "image", l.image,
                 "galleryImages", l.galleryImages, "address", l.address, "coordinates", l.coordinates, "description", l.description, "amenities", l.amenities);
     }
 
@@ -482,7 +488,6 @@ public class ApiClient implements AutoCloseable {
     public void close() {
     }
 
-    public static final int PAYMENT_DECLINED = 402;
 
     // Người dùng hiện tại (server xác định theo token, nên tham số id chỉ để giữ tên hàm cũ)
     public User getUser(int ignoredId) {
@@ -540,11 +545,10 @@ public class ApiClient implements AutoCloseable {
                 + "&limit=" + size, null));
     }
 
-    // Thanh toán thẻ demo + tạo đơn. Thẻ bị từ chối -> ApiException.status == PAYMENT_DECLINED.
-    public int confirmBooking(com.example.travelingapp.util.CheckoutQuote q, com.example.travelingapp.util.DemoCard card,
+    public int confirmBooking(com.example.travelingapp.util.CheckoutQuote q, DemoPaymentMethod method,
                               boolean policyReviewed, String requestKey, int children) {
         JSONObject o = obj(call("POST", "bookings", json("listingId", q.stayId, "checkIn", q.checkIn,
-                "checkOut", q.checkOut, "guests", q.guests, "children", children, "paymentMethod", card.id, "requestKey", requestKey,
+                "checkOut", q.checkOut, "guests", q.guests, "children", children, "paymentMethod", method.id, "requestKey", requestKey,
                 "expectedTotal", q.total, "policyVersion", q.policyVersion, "policyReviewed", policyReviewed)));
         return o.optInt("id");
     }

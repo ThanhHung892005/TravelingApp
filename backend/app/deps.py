@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m
 from .db import get_db
+from .rules import locality_name
 from .security import read_token
 
 
@@ -49,9 +50,11 @@ def user_json(u: m.User) -> dict:
 
 def listing_json(l: m.Listing) -> dict:
     return {"id": l.id, "name": l.name, "location": l.location, "category": l.category, "type": l.type,
+            "locality": locality_name(l.location),
             "price": l.price, "bedrooms": l.bedrooms, "beds": l.beds, "baths": l.baths,
             "guestsMax": l.guests_max,
-            "maxAdults": l.max_adults or l.guests_max, "maxChildren": l.max_children or 0, "image": l.image, "description": l.description,
+            "maxAdults": l.max_adults or l.guests_max, "maxChildren": l.child_limit,
+            "sharedGuestCapacity": l.max_adults is None, "image": l.image, "description": l.description,
             "amenities": l.amenities, "rating": float(l.rating or 0), "hostId": l.host_id or 0,
             "hidden": bool(l.hidden), "address": l.address or "", "coordinates": l.coordinates or "",
             "galleryImages": l.gallery_images or "",
@@ -66,7 +69,7 @@ def booking_json(b: m.Booking, listing_name: str, guest_name: str = "", image: s
             "createdAt": fmt_dt(b.created_at), "policyVersion": b.policy_version or "local-demo-v1",
             "policyZone": b.policy_zone or "", "devicePolicyZone": bool(b.device_policy_zone),
             "nightlyRate": b.nightly_rate, "serviceFee": float(b.service_fee) if b.service_fee is not None else None,
-            "paymentMethod": b.payment_method or ""}
+            "paymentMethod": (b.payment_method or "").removesuffix(" (demo)")}
 
 
 def review_json(r: m.Review, user_name: str, listing_name: str = "") -> dict:

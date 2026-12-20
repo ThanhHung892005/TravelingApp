@@ -1,4 +1,4 @@
-"""Tính năng thêm ở V2.1: thanh toán thẻ demo, chính sách huỷ, thông báo đã đọc, hồ sơ, chat."""
+"""Thanh toán demo, chính sách huỷ, thông báo đã đọc, hồ sơ và chat."""
 from app.config import settings
 from datetime import datetime, timezone
 
@@ -15,19 +15,18 @@ def book(client, h, listing=2, d_in=20, nights=2, **extra):
     return client.post(f"{API}/bookings", json=paid(body, **extra), headers=h)
 
 
-def test_card_declined_and_expired(client, eli):
-    assert book(client, eli, paymentMethod="declined-demo").status_code == 402
-    assert book(client, eli, paymentMethod="expired-demo").status_code == 400
-    assert book(client, eli, paymentMethod="nope").status_code == 400
+def test_unsupported_payment_methods(client, eli):
+    for method in ("visa-demo", "declined-demo", "expired-demo", "nope"):
+        assert book(client, eli, paymentMethod=method).status_code == 400
     # không có đơn nào bị tạo khi thanh toán lỗi
     assert client.get(f"{API}/bookings/me", headers=eli).json() == []
 
 
-def test_card_ok_and_snapshot(client, eli):
-    r = book(client, eli, paymentMethod="visa-demo", expectedTotal=44.0, policyVersion="local-demo-v1")
+def test_momo_payment_and_snapshot(client, eli):
+    r = book(client, eli, paymentMethod="momo-demo", expectedTotal=39.6, policyVersion="local-demo-v1")
     assert r.status_code == 200, r.text
     b = r.json()
-    assert b["paymentMethod"] == "Visa •••• 4242 (demo)" and b["nightlyRate"] == 20 and b["serviceFee"] == 4
+    assert b["paymentMethod"] == "MoMo" and b["nightlyRate"] == 18 and b["serviceFee"] == 3.6
 
 
 def test_price_or_policy_changed(client, eli):
@@ -45,10 +44,10 @@ def test_request_key_is_idempotent(client, eli):
 def test_cancel_expected_refund_must_match(client, eli):
     bid = book(client, eli, d_in=20).json()["id"]
     one = client.get(f"{API}/bookings/{bid}", headers=eli).json()
-    assert one["cancelRefund"] == 44.0
+    assert one["cancelRefund"] == 39.6
     assert client.post(f"{API}/bookings/{bid}/cancel", json={"expectedRefund": 10}, headers=eli).status_code == 409
-    r = client.post(f"{API}/bookings/{bid}/cancel", json={"expectedRefund": 44, "reason": "đổi kế hoạch"}, headers=eli)
-    assert r.status_code == 200 and r.json()["refund"] == 44.0
+    r = client.post(f"{API}/bookings/{bid}/cancel", json={"expectedRefund": 39.6, "reason": "đổi kế hoạch"}, headers=eli)
+    assert r.status_code == 200 and r.json()["refund"] == 39.6
 
 
 def test_policy_refund_rules():
@@ -172,7 +171,7 @@ def test_hold_blocks_other_users(client, eli, demo):
 
 def test_qr_transfer_demo(client, eli):
     r = book(client, eli, paymentMethod="qr-demo")
-    assert r.status_code == 200 and r.json()["paymentMethod"] == "Chuyển khoản QR (demo)"
+    assert r.status_code == 200 and r.json()["paymentMethod"] == "Chuyển khoản ngân hàng"
 
 
 def test_hold_allows_other_listing_same_dates(client, eli):

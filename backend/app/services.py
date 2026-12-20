@@ -40,8 +40,19 @@ def host_active():
                ~m.Listing.host_id.in_(select(m.User.id).where(m.User.locked.is_(True))))
 
 
+def domestic_listing():
+    return m.Listing.location.regexp_match(rules.VIETNAM_LOCATION_PATTERN, flags="i")
+
+
+def get_domestic_listing(db: Session, listing_id: int) -> m.Listing:
+    listing = db.get(m.Listing, listing_id)
+    if listing is None or not rules.is_vietnam(listing.location):
+        fail(404, "Không tìm thấy chỗ ở")
+    return listing
+
+
 def is_bookable(db: Session, l: m.Listing | None) -> bool:
-    if l is None or l.hidden:
+    if l is None or l.hidden or not rules.is_vietnam(l.location):
         return False
     host = db.get(m.User, l.host_id) if l.host_id else None
     return host is None or not host.locked
@@ -55,12 +66,12 @@ def search_listings(db: Session, category="", location="", max_price=0, type_=""
                     guests=0, check_in: date | None = None, check_out: date | None = None,
                     sort="rating_desc", query="", children=0):
     # App chỉ hiện chỗ ở trong Việt Nam; "location" có thể là miền (North/Central/South) hoặc chữ tự do
-    q = select(m.Listing).where(m.Listing.hidden.is_(False), host_active(), m.Listing.location.ilike("%Vietnam%"))
+    q = select(m.Listing).where(m.Listing.hidden.is_(False), host_active(), domestic_listing())
     if category:
         q = q.where(m.Listing.category == category)
     if location in rules.VN_REGIONS:
         q = q.where(or_(*[m.Listing.location.ilike(f"{city},%") for city in rules.VN_REGIONS[location]]))
-    elif location and location != "Anywhere":
+    elif location and location.casefold() not in {"anywhere", "vietnam", "việt nam"}:
         q = q.where(m.Listing.location.ilike(f"%{location}%"))
     if max_price > 0:
         q = q.where(m.Listing.price <= max_price)
@@ -68,7 +79,8 @@ def search_listings(db: Session, category="", location="", max_price=0, type_=""
         q = q.where(m.Listing.type == type_)
     if guests > 0:
         q = q.where(m.Listing.guests_max >= guests,
-                    func.coalesce(m.Listing.max_adults, m.Listing.guests_max) >= guests - children)
+                    func.coalesce(m.Listing.max_adults, m.Listing.guests_max) >= guests - children,
+                    m.Listing.child_limit >= children)
     if check_in and check_out:
         busy = select(m.Booking.listing_id).where(m.Booking.status != "CANCELLED",
                                                   m.Booking.check_in < check_out, m.Booking.check_out > check_in)
@@ -146,8 +158,22 @@ def release_hold(db: Session, user: m.User) -> None:
 
 
 # ---------------- Đặt phòng ----------------
+def guest_capacity_error(listing: m.Listing, guests: int, children: int) -> str | None:
+    if guests < 1 or guests > listing.guests_max:
+        return f"Chỗ ở này nhận tối đa {listing.guests_max} khách"
+    if not 0 <= children < guests:
+        return "Cần ít nhất 1 người lớn và số trẻ em hợp lệ"
+    max_adults = listing.max_adults or listing.guests_max
+    if guests - children > max_adults:
+        return f"Chỗ ở này nhận tối đa {max_adults} người lớn"
+    max_children = listing.child_limit
+    if children > max_children:
+        return f"Chỗ ở này nhận tối đa {max_children} trẻ em"
+    return None
+
+
 def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: date, guests: int,
-                   card_id: str, expected_total: float, policy_version: str,
+                   payment_method: str, expected_total: float, policy_version: str,
                    policy_reviewed: bool, request_key: str | None = None, children: int = 0) -> m.Booking:
     # Khoá dòng chỗ ở và dòng người dùng: hai người đặt cùng lúc sẽ được xử lý lần lượt
     l = db.scalar(select(m.Listing).where(m.Listing.id == listing_id).with_for_update())
@@ -167,10 +193,9 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
         fail(409, "Chỗ ở này hiện không nhận đặt")
     if l.host_id == user.id:
         fail(403, "Không đặt được chỗ của chính mình")
-    if guests < 1 or guests > l.guests_max:
-        fail(400, "Số khách không hợp lệ")
-    if not 0 <= children < guests or guests - children > (l.max_adults or l.guests_max):
-        fail(400, f"Chỗ ở này nhận tối đa {l.max_adults or l.guests_max} người lớn")
+    capacity_error = guest_capacity_error(l, guests, children)
+    if capacity_error:
+        fail(400, capacity_error)
     if not rules.is_valid_stay(ci, co, rules.today()):
         fail(400, f"Ngày không hợp lệ (tối đa {rules.MAX_NIGHTS} đêm, trong {rules.MAX_DAYS_AHEAD} ngày tới)")
     total = rules.total(l.price, rules.nights(ci, co))
@@ -178,10 +203,9 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
         fail(409, "Giá hoặc chính sách huỷ đã thay đổi. Hãy xem lại thanh toán.")
     if not policy_reviewed:
         fail(400, "Cần xem chính sách huỷ trước khi đặt")
-    if card_id not in rules.DEMO_CARDS or rules.card_expired(card_id):
-        fail(400, "Thẻ không hợp lệ hoặc đã hết hạn")
-    if rules.DEMO_CARDS[card_id][2]:
-        fail(402, "Thanh toán demo bị từ chối. Hãy chọn thẻ demo khác.")
+    payment_label = rules.DEMO_PAYMENT_METHODS.get(payment_method)
+    if payment_label is None:
+        fail(400, "Chỉ hỗ trợ chuyển khoản ngân hàng và MoMo")
     if own_booking(db, user.id, listing_id, ci, co):
         fail(409, "Bạn đã đặt chỗ này cho ngày này rồi. Xem ở mục Đặt chỗ.")
     if has_booking(db, listing_id, ci, co) or is_blocked(db, listing_id, ci, co):
@@ -191,7 +215,7 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
     b = m.Booking(user_id=user.id, listing_id=listing_id, check_in=ci, check_out=co, guests=guests,
                   total=total, status="PAID", ref_code="".join(random.choices("0123456789", k=14)),
                   nightly_rate=l.price, service_fee=rules.fee(l.price * rules.nights(ci, co)),
-                  payment_method=rules.card_label(card_id),
+                  payment_method=payment_label,
                   policy_version=l.policy_version, policy_zone=l.policy_zone,
                   device_policy_zone=l.policy_zone is None, request_key=request_key)
     db.add(b)
@@ -244,6 +268,9 @@ def create_review(db: Session, user: m.User, listing_id: int, rating: int, conte
     if not 1 <= rating <= 5 or not content or not content.strip():
         fail(400, "Cần 1-5 sao và nội dung")
     complete_past(db)
+    l = db.scalar(select(m.Listing).where(m.Listing.id == listing_id).with_for_update())
+    if l is None or not rules.is_vietnam(l.location):
+        fail(404, "Không tìm thấy chỗ ở")
     done = db.scalar(select(exists().where(m.Booking.user_id == user.id, m.Booking.listing_id == listing_id,
                                            m.Booking.status == "COMPLETED")))
     if not done:
@@ -254,7 +281,6 @@ def create_review(db: Session, user: m.User, listing_id: int, rating: int, conte
     db.add(r)
     db.flush()
     recalc_rating(db, listing_id)
-    l = db.get(m.Listing, listing_id)
     if l.host_id:
         notify(db, l.host_id, "Có đánh giá mới", f"{user.name} đánh giá {l.name}: {rating} sao")
     db.commit()
@@ -327,6 +353,8 @@ def check_listing_fields(f: dict):
           and f["location"] and f["location"].strip())
     if not ok:
         fail(400, "Thông tin chỗ ở không hợp lệ")
+    if not rules.is_vietnam(f["location"]):
+        fail(400, "Chỉ hỗ trợ chỗ ở tại Việt Nam")
 
 
 def check_images(db: Session, host_id: int, f: dict):

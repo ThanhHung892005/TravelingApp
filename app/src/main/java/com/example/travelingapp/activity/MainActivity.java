@@ -3,13 +3,11 @@ package com.example.travelingapp.activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.travelingapp.R;
-import com.example.travelingapp.fragment.InboxSheetFragment;
 import com.example.travelingapp.fragment.MainPagerAdapter;
 import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.ApiException;
@@ -90,12 +88,8 @@ public class MainActivity extends AppCompatActivity {
         // Đặt chấm ngay khi thanh tab đã đo xong kích thước
         bottomNav.post(() -> moveDot(viewPager.getCurrentItem(), false));
 
-        // Bong bóng chat: bấm mở bảng Hộp thư nhỏ (không phủ kín màn hình)
-        findViewById(R.id.inboxBubble).setOnClickListener(v -> {
-            if (getSupportFragmentManager().findFragmentByTag("inbox_sheet") == null) {
-                new InboxSheetFragment().show(getSupportFragmentManager(), "inbox_sheet");
-            }
-        });
+        findViewById(R.id.assistantBubble).setOnClickListener(v ->
+                startActivity(new Intent(this, AgentChatHistoryActivity.class)));
 
         // Nếu được mở từ màn "Payment success" thì nhảy tới tab Bookings
         viewPager.setCurrentItem(openTab, false);
@@ -113,24 +107,15 @@ public class MainActivity extends AppCompatActivity {
         refreshBadges();
     }
 
-    // Số tin nhắn chủ nhà chưa đọc -> bong bóng chat; số thông báo chưa đọc -> tab Thông báo
+    // Tab Thông báo cũng là lối vào hộp thư, nên huy hiệu tính cả tin nhắn chưa đọc.
     public void refreshBadges() {
         if (bottomNav == null) return;
         Net.run(this, () -> {
             try (ApiClient db = new ApiClient(this)) {
                 int userId = new SessionManager(this).getUserId();
-                return new int[]{db.unreadHostMessages(), db.unreadFeedCount(userId)};
+                return db.unreadHostMessages() + db.unreadFeedCount(userId);
             }
-        }, counts -> {
-            showBubbleBadge(counts[0]);
-            showNotificationBadge(counts[1]);
-        }, error -> { });
-    }
-
-    private void showBubbleBadge(int count) {
-        TextView badge = findViewById(R.id.inboxBadge);
-        badge.setText(count > 99 ? "99+" : String.valueOf(count));
-        badge.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+        }, this::showNotificationBadge, error -> { });
     }
 
     private void showNotificationBadge(int count) {

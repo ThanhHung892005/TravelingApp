@@ -41,7 +41,7 @@ def test_message_permissions(client, demo, john, eli, admin):
     assert client.get(f"{API}/messages/threads", headers=eli).json() == []
     assert send(client, admin, 2, 0, "a", "a1").status_code == 403
     assert send(client, john, 2, 0, "tự nhắn", "h0").status_code == 404     # chỗ ở của mình
-    assert send(client, john, 3, gid, "chào mời", "h1").status_code == 404  # khách chưa hỏi, chưa đặt
+    assert send(client, john, 4, gid, "chào mời", "h1").status_code == 404  # khách chưa hỏi, chưa đặt
     assert send(client, demo, 2, 0, "   ", "g2").status_code == 400
 
 

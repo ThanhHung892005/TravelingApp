@@ -2,8 +2,9 @@
 from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import (func, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
+from sqlalchemy import (case, func, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
                         Numeric, String, Text, UniqueConstraint, text)
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -62,6 +63,17 @@ class Listing(Base):
     policy_version: Mapped[str] = mapped_column(String(30), default="local-demo-v1")
     policy_zone: Mapped[str | None] = mapped_column(String(40))             # múi giờ chỗ ở; trống = múi giờ thiết bị
     __table_args__ = (CheckConstraint("price > 0", name="ck_listing_price"),)
+
+    @hybrid_property
+    def child_limit(self) -> int:
+        if self.max_adults is None:
+            return self.guests_max - 1
+        return self.max_children or 0
+
+    @child_limit.expression
+    def child_limit(cls):
+        return case((cls.max_adults.is_(None), cls.guests_max - 1),
+                    else_=func.coalesce(cls.max_children, 0))
 
 
 class Booking(Base):
