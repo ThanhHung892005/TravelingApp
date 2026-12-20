@@ -9,7 +9,7 @@ docker compose up --build
 
 ## Chạy tay (không Docker)
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 # cần một PostgreSQL có database `traveling` và `traveling_test`; chỉnh DATABASE_URL trong .env nếu khác mặc định
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 .venv/bin/pytest -q            # 29 test nghiệp vụ (dùng database traveling_test)

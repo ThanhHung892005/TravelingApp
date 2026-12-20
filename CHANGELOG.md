@@ -2,6 +2,14 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 20/12/2026 - chuẩn bị backend để deploy Vercel
+
+- Thêm `backend/index.py` (điểm vào `app`), `backend/vercel.json` (`maxDuration` 60s cho trợ lý AI), `backend/.python-version` (3.12, chưa thử trên Vercel).
+- `app/netutil.client_ip`: trên Vercel (có biến `VERCEL`) lấy IP từ `X-Forwarded-For`, chạy local thì dùng IP kết nối trực tiếp. Dùng ở giới hạn đăng nhập (`auth.py`) và `vnp_IpAddr` (`payments.py`). Test mới `tests/test_netutil.py`.
+- `db.py`: `pool_size=5, max_overflow=5, pool_recycle=300` cho serverless.
+- Tách `requirements-dev.txt` (kèm pytest); `requirements.txt` bỏ pytest cho gói nhẹ hơn. README đổi lệnh cài.
+- pytest 121 test qua. Chưa deploy thật nên các mục Vercel chưa được xác nhận.
+
 ## 20/12/2026 - kiểm tra sau khi gộp Redis + VNPAY vào `V2`
 
 - Sửa lỗi `GeminiEmbedder.embed_documents` (nhánh redis): gọi hàm không tồn tại `_key_and_model` nên server **không khởi động được trên DB trống khi có khoá Gemini** (nạp chính sách). Đổi sang `_keys_and_model` và chọn khoá chưa cooldown. pytest dùng MockEmbedder nên không bắt được lỗi này.

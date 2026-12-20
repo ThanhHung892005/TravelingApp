@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import cache
+from .. import cache, netutil
 from .. import models as m
 from .. import rules
 from ..config import settings
@@ -118,7 +118,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 @router.post("/login")
 def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     email = rules.normalize_email(body.email)
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = netutil.client_ip(request)
     rl_key = f"rl:login:{email}:{client_ip}"
     if not cache.fixed_window_allow(rl_key, settings.login_max_attempts, settings.login_window_seconds):
         fail(429, "Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau ít phút")

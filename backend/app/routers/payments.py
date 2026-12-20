@@ -10,7 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import models as m, rules, services, vnpay
+from .. import models as m, netutil, rules, services, vnpay
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, fail
@@ -40,7 +40,7 @@ def response(payment: m.VnpayPayment, request: Request) -> dict:
         "status": status,
         "bookingId": payment.booking_id,
         "amountVnd": payment.amount_minor // 100,
-        "paymentUrl": vnpay.checkout_url(payment, request.client.host if request.client else "127.0.0.1")
+        "paymentUrl": vnpay.checkout_url(payment, netutil.client_ip(request, "127.0.0.1"))
         if status == "PENDING" and vnpay.enabled() else None,
     }
 
