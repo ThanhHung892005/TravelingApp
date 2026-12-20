@@ -25,7 +25,10 @@ public class ViTextTest {
         assertEquals("Việt Nam", ViText.region("Vietnam"));
         assertEquals("Mỹ", ViText.region("USA"));
         assertEquals("Châu Phi", ViText.region("Africa"));
-        assertEquals("Mọi nơi", ViText.region("Anywhere"));
+        assertEquals("Toàn quốc", ViText.region("Anywhere"));
+        assertEquals("Miền Bắc", ViText.region("North"));
+        assertEquals("Miền Trung", ViText.region("Central"));
+        assertEquals("Miền Nam", ViText.region("South"));
     }
 
     @Test
@@ -33,5 +36,12 @@ public class ViTextTest {
         assertEquals("Cape Town, Nam Phi, Châu Phi",
                 ViText.location("Cape Town, South Africa, Africa"));
         assertEquals("Da Lat, Việt Nam, Châu Á", ViText.location("Da Lat, Vietnam, Asia"));
+    }
+
+    @Test
+    public void locality_boHauToQuocGiaVaChauLuc() {
+        assertEquals("Hoi An", ViText.locality("Hoi An, Vietnam, Asia"));
+        assertEquals("Hạ Long", ViText.locality("Hạ Long, Việt Nam, Châu Á"));
+        assertEquals("Đà Lạt", ViText.locality("Đà Lạt, Vietnam"));
     }
 }

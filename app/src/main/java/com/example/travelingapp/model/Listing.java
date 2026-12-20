@@ -5,6 +5,7 @@ public class Listing {
     public int id;
     public String name;
     public String location;
+    public String locality;
     public String category;   // Beach / Mountain / Camping / City / Rural
     public String type;       // Entire place / Private room / Dormitory
     public int price;         // giá mỗi đêm (USD)
@@ -14,6 +15,7 @@ public class Listing {
     public int guestsMax;     // tổng = người lớn + trẻ em
     public int maxAdults;
     public int maxChildren;
+    public boolean sharedGuestCapacity;
     public String galleryImages;
     public String address;
     public String coordinates;   // "vĩ độ,kinh độ", có thể trống

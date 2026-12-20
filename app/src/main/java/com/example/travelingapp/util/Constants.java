@@ -8,7 +8,6 @@ public class Constants {
     public static final String EXTRA_CHECK_OUT  = "check_out";
     public static final String EXTRA_GUESTS     = "guests";
     public static final String EXTRA_CHILDREN   = "children";   // số trẻ em trong EXTRA_GUESTS
-    public static final String EXTRA_LOCATION   = "location";
     public static final String EXTRA_QUERY      = "query";      // chữ người dùng gõ ở ô tìm kiếm
     public static final String EXTRA_FULL_SEARCH = "full_search";   // mở màn tìm đầy đủ từ trang chủ
     public static final String EXTRA_MAX_PRICE  = "max_price";

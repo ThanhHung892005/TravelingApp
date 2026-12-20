@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bong bóng chat nổi: gradient hoàng hôn cam -> hồng san hô, viền trắng để tách khỏi ảnh nền.
+     Màu ấm tương phản với giao diện xanh ngọc nên luôn nổi bật. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:type="linear" android:angle="315"
+        android:startColor="#FF9A3D" android:endColor="#FF4F6D" />
+    <stroke android:width="3dp" android:color="#FFFFFF" />
+</shape>

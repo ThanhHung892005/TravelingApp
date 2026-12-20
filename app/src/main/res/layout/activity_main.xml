@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/tv_bg"
-    android:orientation="vertical">
+    android:background="@color/tv_bg">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
 
     <!-- weight=1 để ViewPager chiếm hết chỗ còn lại phía trên thanh tab -->
     <androidx.viewpager2.widget.ViewPager2
@@ -45,4 +49,27 @@
             android:layout_marginBottom="7dp"
             android:background="@drawable/bg_dot" />
     </com.google.android.material.card.MaterialCardView>
-</LinearLayout>
+    </LinearLayout>
+
+    <!-- Nút mở trợ lý du lịch từ các tab chính. -->
+    <FrameLayout
+        android:id="@+id/assistantBubble"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="104dp"
+        android:background="@drawable/bg_chat_bubble"
+        android:clickable="true"
+        android:contentDescription="@string/assistant_title"
+        android:elevation="10dp"
+        android:focusable="true">
+
+        <ImageView
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_robot" />
+    </FrameLayout>
+</FrameLayout>

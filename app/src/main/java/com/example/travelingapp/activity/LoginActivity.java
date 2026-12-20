@@ -156,7 +156,7 @@ public class LoginActivity extends AppCompatActivity {
 
         View view = getLayoutInflater().inflate(R.layout.dialog_otp, null);
         ((TextView) view.findViewById(R.id.tvOtpMessage))
-                .setText(getString(R.string.otp_message, email));
+                .setText(getString(devOtp.isEmpty() ? R.string.otp_message_server : R.string.otp_message, email));
         final EditText edOtp = view.findViewById(R.id.edOtp);
 
         final AlertDialog dialog = new AlertDialog.Builder(this)
@@ -287,7 +287,7 @@ public class LoginActivity extends AppCompatActivity {
         });
     }
 
-    // Admin vào màn quản trị riêng; Khách và Chủ nhà vào MainActivity (xem RoleUtil)
+    // Đăng nhập xong vào MainActivity (xem RoleUtil)
     private void goHome(User u) {
         int tab = getIntent().getIntExtra(com.example.travelingapp.util.Constants.EXTRA_OPEN_TAB, 0);
         startActivity(RoleUtil.sessionHome(this, u, tab)

@@ -4,9 +4,11 @@ from datetime import date, datetime
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
+from . import cache
 from . import models as m
 from .db import get_db
-from .security import read_token
+from .rules import locality_name
+from .security import read_token_info
 
 
 def fail(status: int, msg: str):
@@ -16,8 +18,14 @@ def fail(status: int, msg: str):
 def current_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> m.User:
     if not authorization or not authorization.lower().startswith("bearer "):
         fail(401, "Chưa đăng nhập")
-    uid = read_token(authorization[7:])
-    u = db.get(m.User, uid) if uid else None
+    info = read_token_info(authorization[7:])
+    if info is None:
+        fail(401, "Phiên đăng nhập không hợp lệ")
+    uid, iat_ms = info
+    revoked_before = cache.get_revoked_before(uid)
+    if revoked_before is not None and iat_ms < revoked_before:
+        fail(401, "Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại")
+    u = db.get(m.User, uid)
     if u is None:
         fail(401, "Phiên đăng nhập không hợp lệ")
     if u.locked:
@@ -49,9 +57,11 @@ def user_json(u: m.User) -> dict:
 
 def listing_json(l: m.Listing) -> dict:
     return {"id": l.id, "name": l.name, "location": l.location, "category": l.category, "type": l.type,
+            "locality": locality_name(l.location),
             "price": l.price, "bedrooms": l.bedrooms, "beds": l.beds, "baths": l.baths,
             "guestsMax": l.guests_max,
-            "maxAdults": l.max_adults or l.guests_max, "maxChildren": l.max_children or 0, "image": l.image, "description": l.description,
+            "maxAdults": l.max_adults or l.guests_max, "maxChildren": l.child_limit,
+            "sharedGuestCapacity": l.max_adults is None, "image": l.image, "description": l.description,
             "amenities": l.amenities, "rating": float(l.rating or 0), "hostId": l.host_id or 0,
             "hidden": bool(l.hidden), "address": l.address or "", "coordinates": l.coordinates or "",
             "galleryImages": l.gallery_images or "",
@@ -66,15 +76,9 @@ def booking_json(b: m.Booking, listing_name: str, guest_name: str = "", image: s
             "createdAt": fmt_dt(b.created_at), "policyVersion": b.policy_version or "local-demo-v1",
             "policyZone": b.policy_zone or "", "devicePolicyZone": bool(b.device_policy_zone),
             "nightlyRate": b.nightly_rate, "serviceFee": float(b.service_fee) if b.service_fee is not None else None,
-            "paymentMethod": b.payment_method or ""}
+            "paymentMethod": (b.payment_method or "").removesuffix(" (demo)")}
 
 
 def review_json(r: m.Review, user_name: str, listing_name: str = "") -> dict:
     return {"id": r.id, "userName": user_name, "listingName": listing_name, "rating": r.rating,
             "content": r.content, "createdAt": fmt_dt(r.created_at)}
-
-
-def request_json(r: m.HostRequest, email: str) -> dict:
-    return {"id": r.id, "userId": r.user_id, "userEmail": email, "fullName": r.full_name,
-            "phone": r.phone, "address": r.address, "description": r.description,
-            "status": r.status, "reason": r.reason or "", "createdAt": fmt_dt(r.created_at)}

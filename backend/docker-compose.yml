@@ -1,7 +1,7 @@
-# Chạy: docker compose up --build   (API http://localhost:8000/docs, PostgreSQL cổng 5433)
+# Chạy: docker compose up --build   (API http://localhost:8000/docs, PostgreSQL cổng 5433, Redis nội bộ)
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: travel
       POSTGRES_HOST_AUTH_METHOD: trust
@@ -12,12 +12,24 @@ services:
       test: ["CMD-SHELL", "pg_isready -U travel"]
       interval: 3s
       retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
   api:
     build: .
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg2://travel@db:5432/traveling
+      REDIS_URL: redis://redis:6379/0
     ports: ["8000:8000"]
     depends_on:
       db: {condition: service_healthy}
+      redis: {condition: service_healthy}
 volumes:
   pgdata:

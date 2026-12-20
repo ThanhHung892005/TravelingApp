@@ -3,9 +3,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/tv_bg"
     android:orientation="vertical">
 
     <ScrollView
+        android:id="@+id/detailScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -15,183 +17,184 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="280dp">
-
-                <!-- Vuốt ngang để xem nhiều ảnh -->
+            <FrameLayout android:layout_width="match_parent" android:layout_height="235dp">
                 <androidx.viewpager2.widget.ViewPager2
                     android:id="@+id/viewPagerImages"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
 
-                <TextView
-                    android:id="@+id/tvImageCount"
-                    android:drawableStart="@drawable/ic_photo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginHorizontal="12dp"
-                    android:layout_marginBottom="4dp"
-                    android:background="@drawable/bg_photo_count"
-                    android:paddingHorizontal="12dp"
-                    android:drawablePadding="6dp"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    android:minHeight="48dp"
-                    android:gravity="center"
-                    android:textColor="@android:color/white" />
-
                 <ImageButton
-        android:id="@+id/btnBack"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_margin="12dp"
-        android:background="@drawable/bg_back"
-        android:elevation="3dp"
-        android:stateListAnimator="@animator/press"
-        android:contentDescription="@string/cd_back"
-        android:src="@drawable/ic_back" />
+                    android:id="@+id/btnBack"
+                    style="@style/DetailPhotoControl"
+                    android:contentDescription="@string/cd_back"
+                    android:src="@drawable/ic_back"
+                    app:tint="@android:color/white" />
 
                 <ImageButton
                     android:id="@+id/btnFavorite"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    style="@style/DetailPhotoControl"
                     android:layout_gravity="top|end"
-                    android:layout_margin="12dp"
-                    android:background="@drawable/bg_back"
                     android:contentDescription="@string/cd_favorite"
-                    android:elevation="3dp"
-                    android:src="@drawable/ic_heart_off"
-                    android:stateListAnimator="@animator/press" />
+                    android:src="@drawable/ic_heart_off" />
+
+                <LinearLayout
+                    android:orientation="horizontal"
+                    android:id="@+id/photoDots"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="14dp"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/tvImageCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="12dp"
+                    android:background="@drawable/bg_photo_count"
+                    android:drawableStart="@drawable/ic_photo"
+                    android:drawablePadding="5dp"
+                    android:gravity="center"
+                    android:minHeight="44dp"
+                    android:paddingHorizontal="10dp"
+                    android:textColor="@android:color/white"
+                    android:textSize="13sp" />
             </FrameLayout>
 
-            <LinearLayout
-                android:id="@+id/detailContent"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+            <LinearLayout style="@style/DetailSection">
+                <TextView
+                    android:id="@+id/tvName"
+                    style="@style/DetailHeading"
+                    android:textSize="22sp" />
 
-                <TextView android:id="@+id/tvName" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:textColor="@color/tv_text"
-                    android:textSize="24sp" android:textStyle="bold" />
+                <LinearLayout style="@style/DetailRow">
+                    <TextView
+                        android:id="@+id/tvLocation"
+                        style="@style/DetailBody"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:drawableStart="@drawable/ic_stay_location"
+                        android:drawablePadding="5dp" />
 
-                <RelativeLayout android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="4dp">
-                    <TextView android:id="@+id/tvLocation" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:textColor="@color/tv_accent" />
-                    <Button android:id="@+id/btnViewMap" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:layout_alignParentEnd="true"
-                        android:layout_alignBaseline="@id/tvLocation"
-                        android:text="@string/view_map" android:background="@android:color/transparent"
-                        app:backgroundTint="@null" android:textColor="@color/tv_accent" />
-                </RelativeLayout>
+                    <Button
+                        android:id="@+id/btnViewMap"
+                        style="@style/DetailLink"
+                        android:text="@string/view_map" />
+                </LinearLayout>
 
-                <TextView android:id="@+id/tvRating" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+                <LinearLayout
+                    android:id="@+id/detailRatingSummary"
+                    style="@style/DetailRow"
+                    android:background="@color/tv_soft"
+                    android:minHeight="46dp"
+                    android:paddingHorizontal="12dp">
 
-                <TextView android:id="@+id/tvInfo" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                    android:textColor="@color/tv_hint" />
+                    <TextView android:id="@+id/tvRating" style="@style/DetailBody" />
 
-                <TextView android:id="@+id/tvHost" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="16dp"
-                    android:textColor="@color/tv_text" android:textStyle="bold" />
-                <Button android:id="@+id/btnMessageHost" android:layout_width="match_parent"
-                    android:layout_height="48dp" android:layout_marginTop="8dp"
-                    android:text="@string/message_host" android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/tvReviewCount"
+                        style="@style/DetailBody"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:drawableEnd="@drawable/ic_chevron"
+                        android:drawablePadding="6dp"
+                        android:gravity="end|center_vertical" />
+                </LinearLayout>
+            </LinearLayout>
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp" android:text="@string/description"
-                    android:textColor="@color/tv_text" android:textSize="18sp"
-                    android:textStyle="bold" />
-                <TextView android:id="@+id/tvDescription" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+            <View style="@style/DetailDivider" />
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp" android:text="@string/facilities_amp_services"
-                    android:textColor="@color/tv_text" android:textSize="18sp"
-                    android:textStyle="bold" />
-                <TextView android:id="@+id/tvAmenities" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+            <LinearLayout style="@style/DetailSection">
+                <TextView style="@style/DetailHeading" android:text="@string/facilities_amp_services" />
+                <TextView android:id="@+id/tvInfo" style="@style/DetailBody" android:layout_marginTop="10dp" />
+                <LinearLayout
+                    android:id="@+id/llAmenities"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+                <Button
+                    android:id="@+id/btnAllAmenities"
+                    style="@style/DetailOutline"
+                    android:text="@string/detail_show_all"
+                    android:visibility="gone" />
+            </LinearLayout>
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp" android:text="@string/reviews"
-                    android:textColor="@color/tv_text" android:textSize="18sp"
-                    android:textStyle="bold" />
-                <LinearLayout android:id="@+id/llReviews" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:orientation="vertical" />
+            <View style="@style/DetailDivider" />
 
-                <!-- Chỉ hiện khi khách có đơn đã hoàn tất và chưa đánh giá -->
-                <Button android:id="@+id/btnWriteReview" android:layout_width="match_parent"
-                    android:layout_height="48dp" android:layout_marginTop="8dp"
-                    android:background="@drawable/btn_outline" android:text="@string/write_a_review"
-                    android:textColor="@color/tv_text" android:visibility="gone"
-                    app:backgroundTint="@null" />
+            <LinearLayout android:id="@+id/detailReviews" style="@style/DetailSection">
+                <LinearLayout style="@style/DetailRow">
+                    <TextView style="@style/DetailHeading" android:layout_width="0dp"
+                        android:layout_weight="1" android:text="@string/reviews" />
+                    <Button android:id="@+id/btnAllReviews" style="@style/DetailLink"
+                        android:text="@string/detail_view_all" android:visibility="gone" />
+                </LinearLayout>
+                <TextView android:id="@+id/tvReviewScore" style="@style/DetailHeading" android:textSize="28sp" />
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:scrollbars="none">
+                    <LinearLayout android:id="@+id/llReviews" style="@style/DetailRow" android:orientation="horizontal"
+                        android:layout_width="wrap_content" android:gravity="top" />
+                </HorizontalScrollView>
+                <Button android:id="@+id/btnWriteReview" style="@style/DetailOutline"
+                    android:text="@string/write_a_review" android:visibility="gone" />
+            </LinearLayout>
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp" android:text="@string/policies"
-                    android:textColor="@color/tv_text" android:textSize="18sp"
-                    android:textStyle="bold" />
-                <TextView android:id="@+id/tvPolicy" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+            <View style="@style/DetailDivider" />
 
-                <Button android:id="@+id/btnDetailPolicies" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:minHeight="48dp"
-                    android:layout_marginTop="8dp" android:text="@string/policies_more" />
+            <LinearLayout style="@style/DetailSection">
+                <TextView style="@style/DetailHeading" android:text="@string/detail_policies" />
+                <LinearLayout style="@style/DetailSection" android:layout_marginTop="10dp"
+                    android:background="@color/tv_soft" android:padding="12dp">
+                    <TextView style="@style/DetailBody" android:text="@string/policies" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvHouseRules" style="@style/DetailBody" android:layout_marginTop="8dp" />
+                </LinearLayout>
+                <TextView style="@style/DetailBody" android:layout_marginTop="12dp"
+                    android:text="@string/detail_cancellation" android:textStyle="bold" />
+                <TextView android:id="@+id/tvPolicyPreview" style="@style/DetailBody"
+                    android:layout_marginTop="4dp" android:maxLines="2" android:ellipsize="end" />
+                <Button android:id="@+id/btnDetailPolicies" style="@style/DetailOutline"
+                    android:text="@string/detail_more" />
+            </LinearLayout>
+
+            <View style="@style/DetailDivider" />
+
+            <LinearLayout style="@style/DetailSection">
+                <TextView style="@style/DetailHeading" android:text="@string/description" />
+                <ImageView android:id="@+id/imgDescription" android:layout_width="match_parent"
+                    android:layout_height="180dp" android:layout_marginTop="12dp"
+                    android:contentDescription="@string/detail_open_gallery" android:scaleType="centerCrop" />
+                <TextView android:id="@+id/tvDescription" style="@style/DetailBody"
+                    android:layout_width="match_parent" android:layout_marginTop="10dp" android:lineSpacingExtra="3dp"
+                    android:maxLines="3" android:ellipsize="end" />
+                <Button android:id="@+id/btnDescriptionMore" style="@style/DetailOutline"
+                    android:text="@string/detail_more" android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
-    <!-- Lý do chưa đặt được (ngày kín, quá số khách…) -->
-    <TextView
-        android:id="@+id/tvBlocker"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="8dp"
-        android:textColor="@color/tv_danger"
+    <View style="@style/DetailDivider" />
+
+    <TextView android:id="@+id/tvBlocker" style="@style/DetailBody"
+        android:layout_width="match_parent" android:accessibilityLiveRegion="polite"
+        android:paddingHorizontal="20dp" android:paddingTop="8dp" android:textColor="@color/tv_danger"
         android:visibility="gone" />
 
-    <!-- Thanh dưới cùng cố định: giá, tổng tiền, ngày (bấm để đổi) + nút đặt -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="12dp">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView android:id="@+id/tvPrice" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:textColor="@color/tv_text"
-                android:textSize="16sp" android:textStyle="bold" />
-
-            <TextView android:id="@+id/tvTotal" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:textColor="@color/tv_hint"
-                android:textSize="13sp" />
-
-            <TextView android:id="@+id/tvTripDates" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:minHeight="48dp"
-                android:gravity="center_vertical" android:stateListAnimator="@animator/press"
-                android:textColor="@color/tv_accent" android:textStyle="bold" />
+    <LinearLayout style="@style/DetailRow" android:paddingHorizontal="20dp" android:paddingVertical="10dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/tvPrice" style="@style/DetailBody"
+                android:textColor="@color/tv_text" android:textSize="16sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvTripDates" style="@style/DetailBody"
+                android:layout_width="match_parent" android:minHeight="40dp" android:gravity="center_vertical"
+                android:textColor="@color/tv_accent" android:textSize="12sp" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btnBook"
-            android:layout_width="wrap_content"
-            android:layout_height="52dp"
-            android:background="@drawable/btn_solid"
-            android:stateListAnimator="@animator/press"
-            android:paddingHorizontal="24dp"
-            android:text="@string/book_now"
-            android:textColor="@android:color/white"
-            app:backgroundTint="@null" />
+        <Button android:id="@+id/btnBook" android:layout_width="wrap_content" android:layout_height="48dp"
+            android:background="@drawable/btn_solid" android:enabled="false" android:paddingHorizontal="24dp"
+            android:text="@string/book_now" android:textColor="@android:color/white" app:backgroundTint="@null" />
     </LinearLayout>
 </LinearLayout>

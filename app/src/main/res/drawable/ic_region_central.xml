@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Miền Trung: biển và bình minh (Đà Nẵng, Hội An, Nha Trang) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#F28B1E" android:pathData="M32,32m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+    <path android:fillColor="#FFE08A" android:pathData="M21,38A11,11 0 0 1 43,38Z" />
+    <path android:pathData="M32,20V25M20,26L23.5,29.5M44,26L40.5,29.5" android:strokeColor="#FFE08A"
+        android:strokeWidth="2.5" android:strokeLineCap="round" />
+    <path android:pathData="M12,44q5,-4 10,0t10,0t10,0t10,0" android:strokeColor="#FFFFFF"
+        android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M16,51q4,-3 8,0t8,0t8,0t8,0" android:strokeColor="#FFFFFF"
+        android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

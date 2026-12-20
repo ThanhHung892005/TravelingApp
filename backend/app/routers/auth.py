@@ -1,14 +1,16 @@
 """Đăng ký / đăng nhập Gmail + OTP, quên mật khẩu, Google, hồ sơ."""
 import re
 import secrets
+import time
 from datetime import timedelta
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import cache
 from .. import models as m
 from .. import rules
 from ..config import settings
@@ -107,20 +109,25 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     if _find(db, email):
         fail(409, "Email này đã có tài khoản")
     _check_otp(db, email, "REGISTER", body.otp)
-    u = m.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password),
-               needs_profile=True)
+    u = m.User(email=email, name=body.name.strip(), password_hash=hash_password(body.password))   # đăng ký xong vào thẳng trang chủ
     db.add(u)
     db.commit()
     return _auth_response(u)
 
 
 @router.post("/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
-    u = _find(db, body.email)
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    email = rules.normalize_email(body.email)
+    client_ip = request.client.host if request.client else "unknown"
+    rl_key = f"rl:login:{email}:{client_ip}"
+    if not cache.fixed_window_allow(rl_key, settings.login_max_attempts, settings.login_window_seconds):
+        fail(429, "Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau ít phút")
+    u = _find(db, email)
     if u is None or not verify_password(body.password, u.password_hash):
         fail(401, "Sai email hoặc mật khẩu")
     if u.locked:
         fail(403, "Tài khoản đã bị khoá")
+    cache.fixed_window_reset(rl_key)
     return _auth_response(u)
 
 
@@ -135,6 +142,7 @@ def reset(body: ResetIn, db: Session = Depends(get_db)):
     _check_otp(db, email, "RESET", body.otp)
     u.password_hash = hash_password(body.newPassword)
     db.commit()
+    cache.set_revoked_before(u.id, int(time.time() * 1000), settings.jwt_days * 86400)
     return {"ok": True}
 
 
@@ -160,7 +168,7 @@ def google(body: GoogleIn, db: Session = Depends(get_db)):
     u = _find(db, email)
     if u is None:
         u = m.User(email=email, name=(name or email.split("@")[0])[:50], password_hash=hash_password(
-            secrets.token_hex(16)), needs_profile=True)
+            secrets.token_hex(16)))
         db.add(u)
         db.commit()
     if u.locked:
@@ -187,7 +195,13 @@ def me(u: m.User = Depends(current_user)):
 
 @router.get("/me/avatar")
 def my_avatar(u: m.User = Depends(current_user)):
-    return {"avatar": u.avatar or ""}
+    cache_key = f"cache:avatar:{u.id}"
+    cached = cache.cache_get_json(cache_key)
+    if cached is not None:
+        return cached
+    res = {"avatar": u.avatar or ""}
+    cache.cache_set_json(cache_key, res, 3600)
+    return res
 
 
 @router.put("/me/profile")
@@ -212,6 +226,7 @@ def edit_profile(body: ProfileEditIn, u: m.User = Depends(current_user), db: Ses
         if len(body.avatar) > 2_800_000:            # ~2 MB ảnh sau khi mã hoá base64
             fail(413, "Ảnh quá lớn")
         u.avatar = body.avatar
+        cache.cache_delete(f"cache:avatar:{u.id}")
     if u.name and u.contact_email and u.phone:     # đủ họ tên, Gmail, SĐT thì được dùng app
         u.needs_profile = False
     db.commit()

@@ -1,12 +1,8 @@
 package com.example.travelingapp.activity;
 
-import android.animation.Animator;
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
 import android.app.DatePickerDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.SpannableString;
@@ -15,67 +11,58 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.animation.AccelerateDecelerateInterpolator;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.view.inputmethod.EditorInfo;
-import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.GridView;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
+import com.example.travelingapp.model.Listing;
+import com.example.travelingapp.util.Anim;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.DateUtil;
 import com.example.travelingapp.util.HostUtil;
 import com.example.travelingapp.util.ViText;
 
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Locale;
 
-// Màn "Bạn muốn đi đâu?": gõ nơi muốn tìm, chọn vùng, ngày, số khách rồi TRẢ KẾT QUẢ về
-// SearchFragment bằng setResult (xem ActivityForResult.pdf).
+// Nhập địa điểm, ngày và số khách rồi trả lựa chọn về màn trước.
 public class SearchActivity extends AppCompatActivity {
+    private static final String EXTRA_MAX_GUESTS = "max_guests";
+    private static final String EXTRA_MAX_ADULTS = "max_adults";
+    private static final String EXTRA_MAX_CHILDREN = "max_children";
 
-    private String location = "Anywhere";
     private String checkIn = DateUtil.addDays(1);
     private String checkOut = DateUtil.addDays(2);
     private int adults = 1;      // tối thiểu 1 người lớn (sửa lỗi trong thiết kế: mặc định 0)
     private int children = 0;
-
-    // Giá trị lưu/lọc giữ tiếng Anh (khớp chuỗi địa điểm trong DB), hiển thị đổi qua ViText.region
-    private static final String[] REGIONS = {"Anywhere", "Vietnam", "Asia", "Europe", "USA", "Africa"};
-    private static final int[] REGION_ICONS = {
-            R.drawable.ic_region_anywhere, R.drawable.ic_region_vietnam, R.drawable.ic_region_asia,
-            R.drawable.ic_region_europe, R.drawable.ic_region_usa, R.drawable.ic_region_africa};
-
-    // Tìm gần đây lưu trong SharedPreferences (tối đa 5 cụm, mới nhất đứng đầu)
-    private static final String PREFS_RECENT = "recent_search";
-    private static final String KEY_RECENT = "list";
-    private static final int MAX_RECENT = 5;
+    private int maxGuests, maxAdults, maxChildren;
 
     private EditText edQuery;
     private TextView tvAdults, tvChildren, tvNights;
     private Button btnCheckIn, btnCheckOut;
-    private LinearLayout boxRecent, rowRecent;
-    private RegionAdapter regionAdapter;
-    private final boolean[] tileShown = new boolean[REGIONS.length];
-    private final ArrayList<Animator> loops = new ArrayList<>();   // animation lặp, dừng khi đóng màn
-    private float density;
+    private View adultMinus, adultPlus, childMinus, childPlus;
+
+    public static Intent editTrip(Context context, Listing listing, String checkIn, String checkOut,
+                                  int guests, int children) {
+        return new Intent(context, SearchActivity.class)
+                .putExtra(Constants.EXTRA_CHECK_IN, checkIn)
+                .putExtra(Constants.EXTRA_CHECK_OUT, checkOut)
+                .putExtra(Constants.EXTRA_GUESTS, guests)
+                .putExtra(Constants.EXTRA_CHILDREN, children)
+                .putExtra(EXTRA_MAX_GUESTS, listing.guestsMax)
+                .putExtra(EXTRA_MAX_ADULTS, listing.maxAdults)
+                .putExtra(EXTRA_MAX_CHILDREN, listing.maxChildren);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_search);
-        density = getResources().getDisplayMetrics().density;
 
         edQuery = findViewById(R.id.edQuery);
         tvAdults = findViewById(R.id.tvAdults);
@@ -83,20 +70,27 @@ public class SearchActivity extends AppCompatActivity {
         tvNights = findViewById(R.id.tvNights);
         btnCheckIn = findViewById(R.id.btnCheckIn);
         btnCheckOut = findViewById(R.id.btnCheckOut);
-        boxRecent = findViewById(R.id.boxRecent);
-        rowRecent = findViewById(R.id.rowRecent);
+        adultMinus = findViewById(R.id.btnAdultMinus);
+        adultPlus = findViewById(R.id.btnAdultPlus);
+        childMinus = findViewById(R.id.btnChildMinus);
+        childPlus = findViewById(R.id.btnChildPlus);
 
         // Điền sẵn giá trị hiện tại. Mở từ trang chi tiết/thanh toán thì chỉ sửa ngày và khách
         boolean fullSearch = getIntent().getBooleanExtra(Constants.EXTRA_FULL_SEARCH, false);
         final boolean tripOnly = getIntent().hasExtra(Constants.EXTRA_CHECK_IN) && !fullSearch;
-        if (getIntent().hasExtra(Constants.EXTRA_CHECK_IN)) {
-            checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
-            checkOut = getIntent().getStringExtra(Constants.EXTRA_CHECK_OUT);
-            children = getIntent().getIntExtra(Constants.EXTRA_CHILDREN, 0);
-            adults = Math.max(1, getIntent().getIntExtra(Constants.EXTRA_GUESTS, 1) - children);
+        Bundle trip = savedInstanceState != null ? savedInstanceState : getIntent().getExtras();
+        maxGuests = getIntent().getIntExtra(EXTRA_MAX_GUESTS, Integer.MAX_VALUE);
+        maxAdults = Math.min(maxGuests, getIntent().getIntExtra(EXTRA_MAX_ADULTS, maxGuests));
+        maxChildren = Math.min(maxGuests - 1, getIntent().getIntExtra(EXTRA_MAX_CHILDREN, maxGuests - 1));
+        if (trip != null) {
+            checkIn = trip.getString(Constants.EXTRA_CHECK_IN, checkIn);
+            checkOut = trip.getString(Constants.EXTRA_CHECK_OUT, checkOut);
+            int initialChildren = Math.max(0, trip.getInt(Constants.EXTRA_CHILDREN));
+            int initialAdults = Math.max(1, trip.getInt(Constants.EXTRA_GUESTS, 1) - initialChildren);
+            adults = Math.min(initialAdults, maxAdults);
+            children = Math.min(initialChildren, Math.min(maxChildren, maxGuests - adults));
         }
         if (fullSearch) {
-            location = getIntent().getStringExtra(Constants.EXTRA_LOCATION);
             edQuery.setText(getIntent().getStringExtra(Constants.EXTRA_QUERY));
             if (checkIn.compareTo(DateUtil.addDays(0)) < 0) {   // để app qua ngày: lấy lại mặc định
                 checkIn = DateUtil.addDays(1);
@@ -104,31 +98,17 @@ public class SearchActivity extends AppCompatActivity {
             }
         }
 
-        // Chọn vùng: GridView 3 cột x 2 hàng (Mọi nơi, Việt Nam, Châu Á, Châu Âu, Mỹ, Châu Phi)
-        regionAdapter = new RegionAdapter();
-        GridView gridRegion = findViewById(R.id.gridRegion);
-        gridRegion.setAdapter(regionAdapter);
-        gridRegion.setOnItemClickListener((parent, view, position, id) -> {
-            location = REGIONS[position];
-            refresh();
-            pop(view);   // ô vừa chọn nảy nhẹ
-        });
-
         // Chọn ngày bằng DatePickerDialog
         btnCheckIn.setOnClickListener(v -> pickDate(true));
         btnCheckOut.setOnClickListener(v -> pickDate(false));
 
-        // Số khách: nút +/-
-        findViewById(R.id.btnAdultMinus).setOnClickListener(v -> { if (adults > 1) adults--; refresh(); });
-        findViewById(R.id.btnAdultPlus).setOnClickListener(v -> { adults++; refresh(); });
-        findViewById(R.id.btnChildMinus).setOnClickListener(v -> { if (children > 0) children--; refresh(); });
-        findViewById(R.id.btnChildPlus).setOnClickListener(v -> { children++; refresh(); });
+        adultMinus.setOnClickListener(v -> { adults--; refreshGuestControls(); });
+        adultPlus.setOnClickListener(v -> { adults++; refreshGuestControls(); });
+        childMinus.setOnClickListener(v -> { children--; refreshGuestControls(); });
+        childPlus.setOnClickListener(v -> { children++; refreshGuestControls(); });
+        refreshGuestControls();
 
         findViewById(R.id.btnClose).setOnClickListener(v -> finish());
-        findViewById(R.id.tvClearRecent).setOnClickListener(v -> {
-            getSharedPreferences(PREFS_RECENT, Context.MODE_PRIVATE).edit().remove(KEY_RECENT).apply();
-            showRecent();
-        });
 
         // Nút Search: kiểm tra rồi trả kết quả về màn trước
         Button btnSearch = findViewById(R.id.btnSearch);
@@ -142,18 +122,26 @@ public class SearchActivity extends AppCompatActivity {
             return false;
         });
 
-        showRecent();
         refresh();
-        playIntro();
 
         // Mở từ trang chi tiết / thanh toán: chỉ đổi ngày và số khách, ẩn phần chọn nơi
         if (tripOnly) {
             edQuery.setVisibility(View.GONE);
-            boxRecent.setVisibility(View.GONE);
-            gridRegion.setVisibility(View.GONE);
             ((TextView) findViewById(R.id.tvTitle)).setText(R.string.change_trip_title);
             btnSearch.setText(R.string.btn_apply);
+            TextView capacity = findViewById(R.id.tvGuestCapacity);
+            capacity.setText(getString(R.string.trip_guest_capacity, maxGuests, maxAdults, maxChildren)
+                    + "\n" + getString(R.string.trip_children_policy));
+            capacity.setVisibility(View.VISIBLE);
         }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString(Constants.EXTRA_CHECK_IN, checkIn);
+        state.putString(Constants.EXTRA_CHECK_OUT, checkOut);
+        state.putInt(Constants.EXTRA_GUESTS, adults + children);
+        state.putInt(Constants.EXTRA_CHILDREN, children);
+        super.onSaveInstanceState(state);
     }
 
     private void doSearch() {
@@ -170,11 +158,8 @@ public class SearchActivity extends AppCompatActivity {
                     Constants.MAX_NIGHTS, Constants.MAX_DAYS_AHEAD), Toast.LENGTH_LONG).show();
             return;
         }
-        String query = edQuery.getText().toString().trim();
-        if (!query.isEmpty()) saveRecent(query);
         Intent result = new Intent();
-        result.putExtra(Constants.EXTRA_LOCATION, location);
-        result.putExtra(Constants.EXTRA_QUERY, query);
+        result.putExtra(Constants.EXTRA_QUERY, edQuery.getText().toString().trim());
         result.putExtra(Constants.EXTRA_CHECK_IN, checkIn);
         result.putExtra(Constants.EXTRA_CHECK_OUT, checkOut);
         result.putExtra(Constants.EXTRA_GUESTS, adults + children);
@@ -183,69 +168,7 @@ public class SearchActivity extends AppCompatActivity {
         finish();
     }
 
-    // ---------- Tìm gần đây ----------
-
-    private ArrayList<String> loadRecent() {
-        ArrayList<String> list = new ArrayList<>();
-        String raw = getSharedPreferences(PREFS_RECENT, Context.MODE_PRIVATE).getString(KEY_RECENT, "");
-        for (String s : raw.split("\\n")) if (!s.trim().isEmpty()) list.add(s.trim());
-        return list;
-    }
-
-    private void saveRecent(String query) {
-        ArrayList<String> list = loadRecent();
-        list.remove(query);          // trùng thì đưa lên đầu
-        list.add(0, query);
-        while (list.size() > MAX_RECENT) list.remove(list.size() - 1);
-        getSharedPreferences(PREFS_RECENT, Context.MODE_PRIVATE).edit()
-                .putString(KEY_RECENT, android.text.TextUtils.join("\n", list)).apply();
-    }
-
-    private void showRecent() {
-        rowRecent.removeAllViews();
-        ArrayList<String> list = loadRecent();
-        boxRecent.setVisibility(list.isEmpty() ? View.GONE : View.VISIBLE);
-        for (String s : list) {
-            TextView chip = new TextView(this, null, 0, R.style.Chip);
-            chip.setText(s);
-            chip.setHeight((int) (32 * density));
-            chip.setOnClickListener(v -> { edQuery.setText(s); edQuery.setSelection(s.length()); pop(v); });
-            rowRecent.addView(chip);
-        }
-    }
-
-    // ---------- Hiển thị ----------
-
-    // Adapter cho GridView vùng: mỗi ô gồm 1 icon + 1 tên, ô đang chọn được tô nổi bật.
-    private class RegionAdapter extends BaseAdapter {
-        @Override public int getCount() { return REGIONS.length; }
-        @Override public Object getItem(int position) { return REGIONS[position]; }
-        @Override public long getItemId(int position) { return position; }
-
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            if (convertView == null) {
-                convertView = getLayoutInflater().inflate(R.layout.item_region, parent, false);
-            }
-            ImageView img = convertView.findViewById(R.id.imgRegion);
-            TextView name = convertView.findViewById(R.id.tvRegionName);
-            img.setImageResource(REGION_ICONS[position]);
-            name.setText(ViText.region(REGIONS[position]));
-            boolean selected = REGIONS[position].equals(location);
-            convertView.setBackgroundResource(selected ? R.drawable.region_selected : R.drawable.region_tile);
-            name.setTextColor(selected ? getColor(R.color.tv_accent) : getColor(R.color.tv_text));
-            name.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
-            // Lần đầu hiện: từng ô trượt lên và hiện dần, lệch nhau một nhịp
-            if (!tileShown[position]) {
-                tileShown[position] = true;
-                riseIn(convertView, 3 + position);
-            }
-            return convertView;
-        }
-    }
-
     private void refresh() {
-        regionAdapter.notifyDataSetChanged();   // vẽ lại để ô đang chọn đổi màu
         setDateButton(btnCheckIn, getString(R.string.date_btn_in), checkIn);
         setDateButton(btnCheckOut, getString(R.string.date_btn_out), checkOut);
         int n = DateUtil.nights(checkIn, checkOut);
@@ -256,8 +179,21 @@ public class SearchActivity extends AppCompatActivity {
             tvNights.setText(R.string.err_checkout_after);
             tvNights.setTextColor(getColor(R.color.tv_primary));
         }
+    }
+
+    private void refreshGuestControls() {
         tvAdults.setText(String.valueOf(adults));
         tvChildren.setText(String.valueOf(children));
+        boolean hasSpace = adults + children < maxGuests;
+        setStepperEnabled(adultMinus, adults > 1);
+        setStepperEnabled(adultPlus, hasSpace && adults < maxAdults);
+        setStepperEnabled(childMinus, children > 0);
+        setStepperEnabled(childPlus, hasSpace && children < maxChildren);
+    }
+
+    private void setStepperEnabled(View button, boolean enabled) {
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : 0.4f);
     }
 
     // Nút ngày hiện 2 dòng: nhãn nhỏ màu nhạt, ngày/tháng to màu vàng ("03/12")
@@ -287,7 +223,7 @@ public class SearchActivity extends AppCompatActivity {
                 checkOut = picked;
             }
             refresh();
-            pop(isCheckIn ? btnCheckIn : btnCheckOut);
+            Anim.pop(isCheckIn ? btnCheckIn : btnCheckOut);
         }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
         // Không cho chọn ngày đã qua (trừ 1 giây để vẫn chọn được hôm nay)
         dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000);
@@ -308,53 +244,4 @@ public class SearchActivity extends AppCompatActivity {
         }
     }
 
-    // ---------- Animation ----------
-
-    private float dp(float v) { return v * density; }
-
-    // Trượt lên + hiện dần, mỗi phần tử trễ hơn một chút
-    private void riseIn(View v, int index) {
-        v.setAlpha(0f);
-        v.setTranslationY(dp(22));
-        v.animate().alpha(1f).translationY(0f).setStartDelay(index * 70L).setDuration(380)
-                .setInterpolator(new DecelerateInterpolator()).start();
-    }
-
-    // Nảy nhẹ khi chọn
-    private void pop(View v) {
-        v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80).withEndAction(() ->
-                v.animate().scaleX(1f).scaleY(1f).setDuration(240)
-                        .setInterpolator(new OvershootInterpolator(3f)).start()).start();
-    }
-
-    private void playIntro() {
-        View[] blocks = {findViewById(R.id.tvTitle), edQuery, boxRecent};
-        for (int i = 0; i < blocks.length; i++) {
-            if (blocks[i].getVisibility() == View.VISIBLE) riseIn(blocks[i], i);
-        }
-        // Các khối bên dưới vào sau cụm ô vùng (6 ô, nhịp 3..8)
-        View[] below = {findViewById(R.id.tvWhen), findViewById(R.id.rowDates), tvNights,
-                findViewById(R.id.tvGuestsTitle), findViewById(R.id.rowAdults),
-                findViewById(R.id.rowChildren), findViewById(R.id.btnSearch)};
-        for (int i = 0; i < below.length; i++) riseIn(below[i], 9 + i);
-
-        // Quầng sáng hoàng hôn thở chậm
-        View glow = findViewById(R.id.glowTop);
-        ObjectAnimator breathe = ObjectAnimator.ofPropertyValuesHolder(glow,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.15f),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.15f),
-                PropertyValuesHolder.ofFloat(View.ALPHA, 0.6f, 1f));
-        breathe.setDuration(2600);
-        breathe.setRepeatCount(ObjectAnimator.INFINITE);
-        breathe.setRepeatMode(ObjectAnimator.REVERSE);
-        breathe.setInterpolator(new AccelerateDecelerateInterpolator());
-        breathe.start();
-        loops.add(breathe);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        for (Animator a : loops) a.cancel();   // dừng animation lặp để không rò bộ nhớ
-    }
 }

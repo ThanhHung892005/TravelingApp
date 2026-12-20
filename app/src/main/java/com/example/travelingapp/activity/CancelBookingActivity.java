@@ -70,7 +70,7 @@ public class CancelBookingActivity extends AppCompatActivity {
         screen.heading("Huỷ đặt chỗ này?");
         screen.paragraph("Xem ước tính hoàn tiền trước khi xác nhận.");
         screen.card(booking.listingName, "#" + Booking.displayId(bookingId) + "\n" + BookingDetailsActivity.dates(booking));
-        screen.card("Ước tính hoàn tiền", "Đã trả · " + PricingUtil.money(quote.amountPaid)
+        screen.card("Ước tính hoàn tiền", "Tổng tiền đặt chỗ · " + PricingUtil.money(quote.amountPaid)
                 + "\nPhí huỷ · " + PricingUtil.money(quote.amountPaid - quote.refund)
                 + "\nHoàn tiền ước tính · " + PricingUtil.money(quote.refund));
         reason = new EditText(this);
@@ -79,7 +79,7 @@ public class CancelBookingActivity extends AppCompatActivity {
         reason.setText(draft);
         reason.setMinHeight(screen.dp(48));
         screen.body.addView(reason, -1, -2);
-        screen.paragraph(message.isEmpty() ? "Ước tính demo có hiệu lực 5 phút." : message);
+        screen.paragraph(message.isEmpty() ? "Ước tính có hiệu lực trong 5 phút." : message);
         screen.action("Giữ đặt chỗ", this::finish, false);
         confirm = screen.action("Xác nhận huỷ", () -> submit(quote), true);
     }

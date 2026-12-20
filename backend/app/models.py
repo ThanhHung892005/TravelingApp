@@ -1,8 +1,10 @@
 """8 bảng, giống SQLite bản 9 nhưng dùng kiểu của PostgreSQL (DATE, TIMESTAMP, NUMERIC, CHECK)."""
 from datetime import date, datetime
 
-from sqlalchemy import (func, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (case, func, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
                         Numeric, String, Text, UniqueConstraint, text)
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -61,6 +63,17 @@ class Listing(Base):
     policy_version: Mapped[str] = mapped_column(String(30), default="local-demo-v1")
     policy_zone: Mapped[str | None] = mapped_column(String(40))             # múi giờ chỗ ở; trống = múi giờ thiết bị
     __table_args__ = (CheckConstraint("price > 0", name="ck_listing_price"),)
+
+    @hybrid_property
+    def child_limit(self) -> int:
+        if self.max_adults is None:
+            return self.guests_max - 1
+        return self.max_children or 0
+
+    @child_limit.expression
+    def child_limit(cls):
+        return case((cls.max_adults.is_(None), cls.guests_max - 1),
+                    else_=func.coalesce(cls.max_children, 0))
 
 
 class Booking(Base):
@@ -194,6 +207,23 @@ class OtpCode(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     tries: Mapped[int] = mapped_column(Integer, default=0)
     used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PolicyClause(Base):
+    """Điều khoản quy định chuẩn (Phase 2 — Hybrid pgvector + Keyword)."""
+    __tablename__ = "policy_clauses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    clause_id: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    category: Mapped[str] = mapped_column(String(30), index=True)
+    scope: Mapped[str] = mapped_column(String(16), default="GLOBAL")
+    listing_id: Mapped[int | None] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), index=True)
+    version: Mapped[str] = mapped_column(String(20), default="v1.0")
+    title: Mapped[str] = mapped_column(String(150))
+    keywords: Mapped[str] = mapped_column(Text, default="")
+    exact_text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(768), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    __table_args__ = (CheckConstraint("scope IN ('GLOBAL','LISTING')", name="ck_policy_scope"),)
 
 
 # Chặn trùng ngày ngay ở mức CSDL: hai đơn chưa huỷ của cùng chỗ ở không được chồng khoảng ngày

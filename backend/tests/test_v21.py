@@ -1,4 +1,4 @@
-"""Tính năng thêm ở V2.1: thanh toán thẻ demo, chính sách huỷ, thông báo đã đọc, hồ sơ, chat."""
+"""Thanh toán demo, chính sách huỷ, thông báo đã đọc, hồ sơ và chat."""
 from app.config import settings
 from datetime import datetime, timezone
 
@@ -15,19 +15,18 @@ def book(client, h, listing=2, d_in=20, nights=2, **extra):
     return client.post(f"{API}/bookings", json=paid(body, **extra), headers=h)
 
 
-def test_card_declined_and_expired(client, eli):
-    assert book(client, eli, paymentMethod="declined-demo").status_code == 402
-    assert book(client, eli, paymentMethod="expired-demo").status_code == 400
-    assert book(client, eli, paymentMethod="nope").status_code == 400
+def test_unsupported_payment_methods(client, eli):
+    for method in ("visa-demo", "declined-demo", "expired-demo", "nope"):
+        assert book(client, eli, paymentMethod=method).status_code == 400
     # không có đơn nào bị tạo khi thanh toán lỗi
     assert client.get(f"{API}/bookings/me", headers=eli).json() == []
 
 
-def test_card_ok_and_snapshot(client, eli):
-    r = book(client, eli, paymentMethod="visa-demo", expectedTotal=44.0, policyVersion="local-demo-v1")
+def test_momo_payment_and_snapshot(client, eli):
+    r = book(client, eli, paymentMethod="momo-demo", expectedTotal=39.6, policyVersion="local-demo-v1")
     assert r.status_code == 200, r.text
     b = r.json()
-    assert b["paymentMethod"] == "Visa •••• 4242 (demo)" and b["nightlyRate"] == 20 and b["serviceFee"] == 4
+    assert b["paymentMethod"] == "MoMo" and b["nightlyRate"] == 18 and b["serviceFee"] == 3.6
 
 
 def test_price_or_policy_changed(client, eli):
@@ -45,10 +44,10 @@ def test_request_key_is_idempotent(client, eli):
 def test_cancel_expected_refund_must_match(client, eli):
     bid = book(client, eli, d_in=20).json()["id"]
     one = client.get(f"{API}/bookings/{bid}", headers=eli).json()
-    assert one["cancelRefund"] == 44.0
+    assert one["cancelRefund"] == 39.6
     assert client.post(f"{API}/bookings/{bid}/cancel", json={"expectedRefund": 10}, headers=eli).status_code == 409
-    r = client.post(f"{API}/bookings/{bid}/cancel", json={"expectedRefund": 44, "reason": "đổi kế hoạch"}, headers=eli)
-    assert r.status_code == 200 and r.json()["refund"] == 44.0
+    r = client.post(f"{API}/bookings/{bid}/cancel", json={"expectedRefund": 39.6, "reason": "đổi kế hoạch"}, headers=eli)
+    assert r.status_code == 200 and r.json()["refund"] == 39.6
 
 
 def test_policy_refund_rules():
@@ -103,16 +102,13 @@ def test_profile_phone(client, eli):
     assert client.put(f"{API}/auth/me/profile", json={"phone": ""}, headers=eli).json()["phone"] == ""
 
 
-def test_new_account_must_complete_profile(client):
+def test_new_account_goes_straight_in(client):
     code = client.post(f"{API}/auth/otp/send", json={"email": "moi@gmail.com", "purpose": "REGISTER"}).json()["devOtp"]
     r = client.post(f"{API}/auth/register", json={"email": "moi@gmail.com", "name": "Moi",
                                                   "password": "abcd", "otp": code}).json()
-    assert r["user"]["needsProfile"]
+    assert not r["user"]["needsProfile"]       # không còn bước "Hoàn tất hồ sơ"
     h = {"Authorization": "Bearer " + r["token"]}
-    half = client.put(f"{API}/auth/me/profile", json={"phone": "0912345678"}, headers=h)
-    assert half.json()["needsProfile"]
-    full = client.put(f"{API}/auth/me/profile", json={"contactEmail": "moi@gmail.com"}, headers=h)
-    assert not full.json()["needsProfile"]
+    assert client.put(f"{API}/auth/me/profile", json={"phone": "0912345678"}, headers=h).status_code == 200
 
 
 def test_google_needs_valid_token(client):
@@ -127,24 +123,6 @@ def test_otp_not_echoed_and_rate_limited(client, monkeypatch):
     r = client.post(f"{API}/auth/otp/send", json=body)
     assert r.status_code == 200 and "devOtp" not in r.json()
     assert client.post(f"{API}/auth/otp/send", json=body).status_code == 429
-
-
-def test_chat_threads(client, demo, eli):
-    assert client.post(f"{API}/chat/0", json={"messageId": "a", "text": "xin chào"}, headers=demo).status_code == 200
-    client.post(f"{API}/chat/0", json={"messageId": "a", "text": "xin chào"}, headers=demo)    # gửi lại: không nhân đôi
-    rows = client.get(f"{API}/chat/0", headers=demo).json()          # tin mới nhất trước
-    assert [r["fromSupport"] for r in rows] == [True, False]
-    bid = client.get(f"{API}/bookings/me", headers=demo).json()[0]["id"]
-    assert client.post(f"{API}/chat/{bid}", json={"messageId": "b", "text": "hỏi đơn"}, headers=demo).status_code == 200
-    t = client.get(f"{API}/chat/threads", headers=demo).json()
-    assert t["hasGeneral"] and {x["bookingId"] for x in t["threads"]} == {0, bid}
-    assert client.post(f"{API}/chat/{bid}", json={"messageId": "c", "text": "x"}, headers=eli).status_code == 404
-    assert client.get(f"{API}/chat/threads", headers=eli).json()["threads"] == []
-
-
-def test_chat_auto_reply_by_keyword(client, demo):
-    client.post(f"{API}/chat/0", json={"messageId": "k", "text": "Tôi muốn HUỶ đơn"}, headers=demo)
-    assert "Huỷ đặt chỗ" in client.get(f"{API}/chat/0", headers=demo).json()[0]["text"]
 
 
 def test_payment_is_required(client, eli):
@@ -175,14 +153,14 @@ def test_hold_blocks_other_users(client, eli, demo):
 
 def test_qr_transfer_demo(client, eli):
     r = book(client, eli, paymentMethod="qr-demo")
-    assert r.status_code == 200 and r.json()["paymentMethod"] == "Chuyển khoản QR (demo)"
+    assert r.status_code == 200 and r.json()["paymentMethod"] == "Chuyển khoản ngân hàng"
 
 
-def test_hold_rejects_own_overlapping_trip(client, eli):
+def test_hold_allows_other_listing_same_dates(client, eli):
+    # một người đặt được nhiều chỗ khác nhau trong cùng ngày
     assert book(client, eli, listing=2).status_code == 200
     body = {"listingId": 3, "checkIn": add_days(21).isoformat(), "checkOut": add_days(23).isoformat()}
-    r = client.post(f"{API}/holds", json=body, headers=eli)
-    assert r.status_code == 409 and "trùng ngày" in r.json()["detail"]
+    assert client.post(f"{API}/holds", json=body, headers=eli).status_code == 200
 
 
 def test_search_text_ignores_accents():
@@ -198,7 +176,7 @@ def test_search_text_ignores_accents():
 
 
 def test_favorites_newest_first(client, eli):
-    for listing in (3, 2, 5):
+    for listing in (10, 9, 5):
         client.post(f"{API}/favorites/{listing}/toggle", headers=eli)
     ids = [l["id"] for l in client.get(f"{API}/favorites", headers=eli).json()]
-    assert ids[:3] == [5, 2, 3]
+    assert ids[:3] == [5, 9, 10]

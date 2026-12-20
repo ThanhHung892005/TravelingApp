@@ -7,7 +7,6 @@ import org.junit.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 
 import static org.junit.Assert.*;
 
@@ -55,12 +54,11 @@ public class CheckoutQuoteTest {
         assertEquals(0, CancellationPolicy.quote(booking, 3, Instant.parse("2027-05-22T16:00:00Z")).refund, 0.001);
     }
 
-    @Test public void sampleCardUsesMonthBasedExpiryAndMaskedIdentifier() {
-        assertFalse(DemoCard.VISA.expired(YearMonth.of(2029, 8)));
-        assertTrue(DemoCard.VISA.expired(YearMonth.of(2029, 9)));
-        assertTrue(DemoCard.DECLINED.declines);
-        assertSame(DemoCard.VISA, DemoCard.fromId("visa-demo"));
-        assertNull(DemoCard.fromId("unknown"));
+    @Test public void demoPaymentSupportsBankAndMomoOnly() {
+        assertEquals(2, DemoPaymentMethod.values().length);
+        assertSame(DemoPaymentMethod.BANK, DemoPaymentMethod.fromId("qr-demo"));
+        assertSame(DemoPaymentMethod.MOMO, DemoPaymentMethod.fromId("momo-demo"));
+        assertNull(DemoPaymentMethod.fromId("visa-demo"));
     }
 
     private Listing bali() {

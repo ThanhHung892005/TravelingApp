@@ -1,8 +1,20 @@
 package com.example.travelingapp.util;
 
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
 // Đổi các giá trị lưu trong DB (tiếng Anh, dùng để lọc) sang chữ tiếng Việt để HIỂN THỊ.
 // Dữ liệu trong SQLite giữ nguyên nên các câu lọc không bị ảnh hưởng.
 public class ViText {
+
+    public static String rating(double rating) {
+        NumberFormat format = NumberFormat.getNumberInstance(Locale.ROOT);
+        format.setMinimumFractionDigits(1);
+        format.setMaximumFractionDigits(1);
+        return format.format(rating);
+    }
 
     public static String type(String type) {
         if ("Entire place".equals(type)) return "Nguyên căn";
@@ -12,13 +24,22 @@ public class ViText {
     }
 
     public static String region(String region) {
-        if ("Anywhere".equals(region)) return "Mọi nơi";
+        if ("Anywhere".equals(region)) return "Toàn quốc";
+        if ("North".equals(region)) return "Miền Bắc";
+        if ("Central".equals(region)) return "Miền Trung";
+        if ("South".equals(region)) return "Miền Nam";
         if ("Europe".equals(region)) return "Châu Âu";
         if ("Asia".equals(region)) return "Châu Á";
         if ("Vietnam".equals(region)) return "Việt Nam";
         if ("USA".equals(region)) return "Mỹ";
         if ("Africa".equals(region)) return "Châu Phi";
         return region;
+    }
+
+    // Dùng khi kết nối với backend chưa trả về tên địa phương riêng.
+    public static String locality(String location) {
+        String name = location.replaceFirst("(?iu),\\s*(Vietnam|Việt Nam)(\\s*,\\s*(Asia|Châu Á))?\\s*$", "");
+        return name.equals(location) ? location(location) : name.trim();
     }
 
     // Địa điểm dạng "Bali, Indonesia, Asia" -> "Bali, Indonesia, Châu Á"
@@ -43,9 +64,9 @@ public class ViText {
 
     public static String amenity(String a) {
         String[] en = {"Wifi", "Kitchen", "Pool", "Gym", "Outdoor space", "Garden",
-                "Washer", "Iron", "Hair dryer", "Fireplace", "BBQ", "Kayak"};
+                "Washer", "Iron", "Hair dryer", "Fireplace", "BBQ", "Kayak", "Dryer", "Bathtub"};
         String[] vi = {"Wifi", "Bếp", "Hồ bơi", "Phòng gym", "Không gian ngoài trời", "Vườn",
-                "Máy giặt", "Bàn ủi", "Máy sấy tóc", "Lò sưởi", "Nướng BBQ", "Thuyền kayak"};
+                "Máy giặt", "Bàn ủi", "Máy sấy tóc", "Lò sưởi", "Nướng BBQ", "Thuyền kayak", "Máy sấy quần áo", "Bồn tắm"};
         for (int i = 0; i < en.length; i++) if (en[i].equals(a)) return vi[i];
         return a;
     }
@@ -58,6 +79,17 @@ public class ViText {
             sb.append(amenity(a.trim()));
         }
         return sb.toString();
+    }
+
+    public static List<String> amenityNames(String csv) {
+        List<String> names = new ArrayList<>();
+        if (csv != null) {
+            for (String item : csv.split(",")) {
+                String name = item.trim();
+                if (!name.isEmpty()) names.add(name);
+            }
+        }
+        return names;
     }
 
     // Trạng thái đơn xin làm chủ nhà

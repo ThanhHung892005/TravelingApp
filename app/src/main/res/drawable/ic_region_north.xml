@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Miền Bắc: núi non và ruộng bậc thang (Sa Pa, Hà Giang) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#2F7F9E" android:pathData="M32,32m-30,0a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+    <path android:fillColor="#FFE08A" android:pathData="M46,19m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0" />
+    <path android:fillColor="#CDEBF4" android:pathData="M22,46L38,24L54,46Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8,46L24,20L40,46Z" />
+    <path android:fillColor="#9ADFB0" android:pathData="M9,46H55L50,53H14Z" />
+</vector>

@@ -65,10 +65,10 @@ public class ListingAdapter extends BaseAdapter {
 
         tvName.setText(l.name);
         // Chưa ai chấm (0) thì ghi "Mới", đừng hiện 0.0 như bị chấm rất tệ
-        tvRating.setText(l.rating > 0 ? context.getString(R.string.listing_rating, String.valueOf(l.rating))
+        tvRating.setText(l.rating > 0 ? context.getString(R.string.listing_rating, ViText.rating(l.rating))
                 : context.getString(R.string.listing_new));
         tvType.setText(ViText.type(l.type));
-        tvLocation.setText(context.getString(R.string.listing_location, ViText.location(l.location)));
+        tvLocation.setText(context.getString(R.string.listing_location, l.locality));
         tvBedrooms.setText(context.getString(R.string.listing_bedrooms, l.bedrooms));
         tvGuests.setText(context.getString(R.string.listing_guests, l.guestsMax));
         tvPrice.setText(com.example.travelingapp.util.PricingUtil.money(l.price));

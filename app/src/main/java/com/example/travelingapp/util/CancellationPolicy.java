@@ -105,7 +105,7 @@ public final class CancellationPolicy {
                 }
             }
             return BALI_VERSION.equals(version)
-                    ? "Hoàn 100% đến 7 ngày trước nhận phòng lúc 15:00. Sau đó hoàn demo 50% trước ngày nhận phòng."
+                    ? "Hoàn 100% đến 7 ngày trước nhận phòng lúc 15:00. Sau đó hoàn 50% trước ngày nhận phòng."
                     : DESCRIPTION;
         }
 

@@ -1,4 +1,5 @@
 """Quy tắc nghiệp vụ thuần Python (không chạm CSDL) — port từ PricingUtil, HostUtil, AuthUtil, ViText."""
+import math
 import re
 import unicodedata
 from datetime import date, timedelta
@@ -49,8 +50,23 @@ def refund(total_amount: float, days_before: int) -> float:
     return 0.0
 
 
+# Giá trong DB tính theo "USD" nhưng app hiển thị VND theo tỷ giá demo cố định (khớp PricingUtil.VND_PER_USD của app)
+VND_PER_USD = 25000
+
+CATEGORY_VI = {"Beach": "Biển", "Mountain": "Núi", "Camping": "Cắm trại", "City": "Thành phố", "Rural": "Nông thôn"}
+AMENITY_VI = {"Wifi": "Wifi", "Kitchen": "Bếp", "Pool": "Hồ bơi", "Gym": "Phòng gym", "Outdoor space": "Không gian ngoài trời",
+              "Garden": "Vườn", "Washer": "Máy giặt", "Iron": "Bàn ủi", "Hair dryer": "Máy sấy tóc", "Fireplace": "Lò sưởi",
+              "BBQ": "Nướng BBQ", "Kayak": "Thuyền kayak", "Dryer": "Máy sấy quần áo", "Bathtub": "Bồn tắm"}
+TYPE_VI = {"Entire place": "Nguyên căn", "Private room": "Phòng riêng", "Dormitory": "Phòng tập thể"}
+
+
+def to_vnd(amount: float) -> int:
+    return int(round(float(amount) * VND_PER_USD))
+
+
 def money(amount: float) -> str:
-    return f"${int(amount)}" if amount == int(amount) else f"${amount:.2f}"
+    """Tiền hiển thị cho người dùng: 1.125.000 ₫"""
+    return f"{to_vnd(amount):,}".replace(",", ".") + " ₫"
 
 
 def nights(check_in: date, check_out: date) -> int:
@@ -110,6 +126,45 @@ def add_days(n: int) -> date:
 
 
 # ---------------- Chính sách huỷ theo múi giờ (port từ CancellationPolicy.java) ----------------
+# ---------------- Khu vực Việt Nam (app chỉ hiện chỗ ở trong nước) ----------------
+# Miền theo tên thành phố trong cột location ("Ha Noi, Vietnam, Asia"); thành phố lạ chỉ hiện ở "Toàn quốc"
+VN_REGIONS = {
+    "North": ["Ha Noi", "Sapa", "Ha Long", "Ha Giang", "Moc Chau", "Ninh Binh", "Hai Phong", "Cao Bang", "Mai Chau", "Tam Dao"],
+    "Central": ["Hoi An", "Da Nang", "Da Lat", "Nha Trang", "Hue", "Quy Nhon", "Phong Nha", "Phan Thiet", "Mui Ne"],
+    "South": ["Ho Chi Minh City", "Phu Quoc", "Can Tho", "Ben Tre", "Vung Tau", "Con Dao", "Ca Mau", "Dong Thap"],
+}
+
+
+VIETNAM_LOCATION_PATTERN = r"^[^,]+,\s*(vietnam|việt nam)\s*(,\s*asia\s*)?$"
+
+LOCALITY_NAMES = {
+    "ben tre": "Bến Tre",
+    "can tho": "Cần Thơ",
+    "da lat": "Đà Lạt",
+    "da nang": "Đà Nẵng",
+    "ha giang": "Hà Giang",
+    "ha long": "Hạ Long",
+    "ha noi": "Hà Nội",
+    "ho chi minh city": "Thành phố Hồ Chí Minh",
+    "hoi an": "Hội An",
+    "moc chau": "Mộc Châu",
+    "ninh binh": "Ninh Bình",
+    "phu quoc": "Phú Quốc",
+    "sapa": "Sa Pa",
+}
+
+
+def is_vietnam(location: str) -> bool:
+    return bool(re.fullmatch(VIETNAM_LOCATION_PATTERN, location or "", re.IGNORECASE))
+
+
+def locality_name(location: str) -> str:
+    if not is_vietnam(location):
+        return location
+    locality = location.split(",", 1)[0].strip()
+    return LOCALITY_NAMES.get(locality.casefold(), locality)
+
+
 from datetime import datetime, time, timezone  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 
@@ -147,20 +202,68 @@ def can_cancel(status: str, check_in: date, zone: str | None) -> bool:
     return status == "PAID" and check_in >= local_today(zone)
 
 
-# Thẻ demo: id -> (4 số cuối, hạn dùng, bị từ chối?)
-DEMO_CARDS = {"visa-demo": ("4242", (2029, 8), False),
-              "declined-demo": ("0002", (2029, 8), True),
-              "expired-demo": ("1111", (2024, 8), False),
-              "qr-demo": ("", (9999, 12), False)}   # chuyển khoản QR mô phỏng
+DEMO_PAYMENT_METHODS = {
+    "qr-demo": "Chuyển khoản ngân hàng",
+    "momo-demo": "MoMo",
+}
 
 
-def card_label(card_id: str) -> str:
-    if card_id == "qr-demo":
-        return "Chuyển khoản QR (demo)"
-    return f"Visa •••• {DEMO_CARDS[card_id][0]} (demo)"
+# ---------------- Quy tắc tối ưu ngân sách & chia phòng (deterministic cho AI Agent) ----------------
+def max_nightly_usd_for_total_budget(total_budget_vnd: int, nights_count: int) -> int:
+    """Giá/đêm USD lớn nhất sao cho to_vnd(total(price, nights_count)) <= total_budget_vnd."""
+    if total_budget_vnd <= 0 or nights_count <= 0:
+        return 0
+    approx_usd = int(total_budget_vnd / (VND_PER_USD * nights_count * (1 + FEE_PERCENT / 100))) + 1
+    while approx_usd > 0 and to_vnd(total(approx_usd, nights_count)) > total_budget_vnd:
+        approx_usd -= 1
+    return approx_usd
 
 
-def card_expired(card_id: str, now: date | None = None) -> bool:
-    now = now or today()
-    y, mth = DEMO_CARDS[card_id][1]
-    return (y, mth) < (now.year, now.month)
+def max_nightly_usd_for_per_person(budget_per_person_vnd: int, guests: int) -> int:
+    """Đổi ngân sách VND/người/đêm sang trần giá/đêm USD nội bộ (làm tròn xuống)."""
+    if budget_per_person_vnd <= 0 or guests <= 0:
+        return 0
+    return (budget_per_person_vnd * guests) // VND_PER_USD
+
+
+def trip_cost_breakdown_vnd(price_per_night_usd: int, nights_count: int, guests: int = 0) -> dict:
+    """Tính sẵn tiền phòng, phí dịch vụ 10%, tổng chuyến đi và chi phí chia đầu người (VND)."""
+    n = max(1, nights_count)
+    room_usd = price_per_night_usd * n
+    fee_usd = fee(room_usd)
+    total_usd = room_usd + fee_usd
+    total_vnd = to_vnd(total_usd)
+    out = {
+        "nights": n,
+        "nightlyVnd": to_vnd(price_per_night_usd),
+        "roomVnd": to_vnd(room_usd),
+        "serviceFeeVnd": to_vnd(fee_usd),
+        "totalVnd": total_vnd,
+    }
+    if guests > 0:
+        out["perGuestPerNightVnd"] = round(total_vnd / (n * guests))
+        out["perGuestTotalVnd"] = round(total_vnd / guests)
+    return out
+
+
+def recommend_room_layout(guests: int, children: int = 0, max_single_unit_capacity: int = 6) -> dict:
+    """Tính số phòng ngủ, số giường, số phòng riêng và gợi ý tách căn cho nhóm khách."""
+    g = max(1, guests)
+    c = max(0, min(children, g - 1))
+    adults = g - c
+    comfortable_bedrooms = max(1, math.ceil(adults / 2))
+    min_bedrooms = max(1, math.ceil(adults / 3))
+    min_beds = max(1, math.ceil(adults / 2) + math.ceil(c / 2))
+    needs_multiple = g > max_single_unit_capacity
+    min_units = math.ceil(g / max_single_unit_capacity) if needs_multiple else 1
+    return {
+        "guests": g,
+        "adults": adults,
+        "children": c,
+        "minBedrooms": min_bedrooms,
+        "comfortableBedrooms": comfortable_bedrooms,
+        "minBeds": min_beds,
+        "privateRoomsIf2PerRoom": comfortable_bedrooms,
+        "needsMultipleUnits": needs_multiple,
+        "minUnitsSuggested": min_units,
+    }

@@ -48,6 +48,15 @@ public class Net {
     }
 
     public static <T> void run(Activity a, Callable<T> work, Ok<T> ok, Fail fail) {
+        run(work, result -> {
+            if (!a.isFinishing() && !a.isDestroyed()) ok.run(result);
+        }, error -> {
+            if (!a.isFinishing() && !a.isDestroyed()) fail.run(error);
+        });
+    }
+
+    // Kết quả vẫn được xử lý trên UI thread nếu cần lưu dữ liệu sau khi người dùng rời màn hình.
+    public static <T> void run(Callable<T> work, Ok<T> ok, Fail fail) {
         POOL.execute(() -> {
             T result = null;
             ApiException error = null;
@@ -61,7 +70,6 @@ public class Net {
             final T r = result;
             final ApiException err = error;
             MAIN.post(() -> {
-                if (a.isFinishing() || a.isDestroyed()) return;
                 if (err != null) fail.run(err);
                 else ok.run(r);
             });

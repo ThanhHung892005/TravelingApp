@@ -15,7 +15,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import com.example.travelingapp.R;
 import com.example.travelingapp.activity.BookingDetailsActivity;
+import com.example.travelingapp.activity.DetailActivity;
 import com.example.travelingapp.activity.MainActivity;
 import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.ApiException;
@@ -92,7 +94,6 @@ public class BookingsFragment extends Fragment {
         LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
         tabsParams.setMargins(0, screen.dp(12), 0, screen.dp(8));
         screen.body.addView(tabs, tabsParams);
-        screen.body.addView(screen.button("Làm mới đặt chỗ", () -> refresh(screen.scroll.getScrollY()), false));
         cards = screen.column();
         screen.body.addView(cards, -1, -2);
         load(scrollY);
@@ -142,9 +143,9 @@ public class BookingsFragment extends Fragment {
     private void render(String error) {
         cards.removeAllViews();
         for (Booking booking : bookings) {
+            String bookingCode = Booking.displayId(booking.id);
             LinearLayout card = screen.card(cards, booking.listingName,
-                    BookingDetailsActivity.status(booking) + "\n" + BookingDetailsActivity.dates(booking)
-                            + "\n#" + Booking.displayId(booking.id) + " · " + PricingUtil.money(booking.total));
+                    BookingDetailsActivity.dates(booking) + "\nMã đặt chỗ #" + bookingCode);
             if (booking.image != null) {
                 ImageView photo = new ImageView(requireContext());
                 com.example.travelingapp.util.Images.show(photo, booking.image);
@@ -154,11 +155,25 @@ public class BookingsFragment extends Fragment {
                 photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 card.addView(photo, 0, new LinearLayout.LayoutParams(-1, screen.dp(120)));
             }
+            card.addView(screen.text(PricingUtil.money(booking.total), 16, SpecScreen.INK, true));
             Runnable open = () -> startActivity(BookingDetailsActivity.open(requireContext(), booking.id));
             card.setOnClickListener(view -> open.run());
-            MaterialButton details = screen.button("Xem chi tiết", open, false);
-            details.setContentDescription("Xem chi tiết " + Booking.displayId(booking.id));
-            card.addView(details, -1, -2);
+            if (Constants.STATUS_COMPLETED.equals(status)) {
+                LinearLayout actions = new LinearLayout(requireContext());
+                MaterialButton review = screen.button(getString(R.string.booking_review), () ->
+                        startActivity(DetailActivity.openForReview(requireContext(), booking)), false);
+                MaterialButton rebook = screen.button(getString(R.string.booking_rebook), () ->
+                        startActivity(DetailActivity.openForRebooking(requireContext(), booking)), true);
+                LinearLayout.LayoutParams reviewParams = new LinearLayout.LayoutParams(0, -2, 1);
+                reviewParams.setMarginEnd(screen.dp(8));
+                actions.addView(review, reviewParams);
+                actions.addView(rebook, new LinearLayout.LayoutParams(0, -2, 1));
+                card.addView(actions, -1, -2);
+            } else {
+                MaterialButton details = screen.button("Xem chi tiết", open, false);
+                details.setContentDescription("Xem chi tiết " + bookingCode);
+                card.addView(details, -1, -2);
+            }
         }
         if (loading) {
             ProgressBar progress = new ProgressBar(requireContext());
@@ -166,7 +181,7 @@ public class BookingsFragment extends Fragment {
             cards.addView(progress, screen.dp(32), screen.dp(32));
         } else if (error != null) {
             cards.addView(screen.text(error, 15, SpecScreen.MUTED, false));
-            cards.addView(screen.button("Retry", () -> load(screen.scroll.getScrollY()), false));
+            cards.addView(screen.button("Thử lại", () -> load(screen.scroll.getScrollY()), false));
         } else if (bookings.isEmpty()) {
             String group = Constants.STATUS_PAID.equals(status) ? "upcoming"
                     : Constants.STATUS_COMPLETED.equals(status) ? "past" : "cancelled";

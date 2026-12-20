@@ -31,7 +31,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Tài khoản bị khoá giữa chừng -> về màn đăng nhập; Admin không dùng màn này
+        // Tài khoản bị khoá giữa chừng -> về màn đăng nhập
         SessionManager session = new SessionManager(this);
         int openTab = Math.max(0, Math.min(4, getIntent().getIntExtra(Constants.EXTRA_OPEN_TAB, 0)));
         if (!session.isLoggedIn()) {
@@ -39,7 +39,7 @@ public class MainActivity extends AppCompatActivity {
             finish();
             return;
         }
-        // Kiểm tra phiên ở nền: khoá / Admin / chưa có tên thì chuyển sang màn khác
+        // Kiểm tra phiên ở nền: bị khoá thì về màn đăng nhập
         Net.run(this, () -> {
             try (ApiClient db = new ApiClient(this)) {
                 return db.getUser(session.getUserId());
@@ -48,9 +48,6 @@ public class MainActivity extends AppCompatActivity {
             if (me == null || me.locked) {
                 session.logout();
                 startActivity(new Intent(this, LoginActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, openTab));
-                finish();
-            } else if (Constants.ROLE_ADMIN.equals(me.role) || RoleUtil.needsProfile(me)) {
-                startActivity(RoleUtil.sessionHome(this, me, openTab));
                 finish();
             }
         });
@@ -69,7 +66,7 @@ public class MainActivity extends AppCompatActivity {
             if (id == R.id.nav_search) viewPager.setCurrentItem(0, false);
             else if (id == R.id.nav_favorites) viewPager.setCurrentItem(1, false);
             else if (id == R.id.nav_bookings) viewPager.setCurrentItem(2, false);
-            else if (id == R.id.nav_inbox) viewPager.setCurrentItem(3, false);
+            else if (id == R.id.nav_notifications) viewPager.setCurrentItem(3, false);
             else if (id == R.id.nav_profile) viewPager.setCurrentItem(4, false);
             return true;
         });
@@ -88,6 +85,9 @@ public class MainActivity extends AppCompatActivity {
         // Đặt chấm ngay khi thanh tab đã đo xong kích thước
         bottomNav.post(() -> moveDot(viewPager.getCurrentItem(), false));
 
+        findViewById(R.id.assistantBubble).setOnClickListener(v ->
+                startActivity(new Intent(this, AgentChatHistoryActivity.class)));
+
         // Nếu được mở từ màn "Payment success" thì nhảy tới tab Bookings
         viewPager.setCurrentItem(openTab, false);
     }
@@ -101,21 +101,23 @@ public class MainActivity extends AppCompatActivity {
             recreate();
             return;
         }
-        if (bottomNav != null) {
-            int userId = new SessionManager(this).getUserId();
-            int welcome = ChatActivity.welcomeUnread(this, userId) ? 1 : 0;
-            showInboxBadge(welcome);
-            Net.run(this, () -> {
-                try (ApiClient db = new ApiClient(this)) {
-                    return db.unreadHostMessages();
-                }
-            }, unread -> showInboxBadge(welcome + unread), error -> { });
-        }
+        refreshBadges();
     }
 
-    private void showInboxBadge(int count) {
-        if (count > 0) bottomNav.getOrCreateBadge(R.id.nav_inbox).setNumber(count);
-        else bottomNav.removeBadge(R.id.nav_inbox);
+    // Huy hiệu tab Thông báo: số thông báo chưa đọc
+    public void refreshBadges() {
+        if (bottomNav == null) return;
+        Net.run(this, () -> {
+            try (ApiClient db = new ApiClient(this)) {
+                int userId = new SessionManager(this).getUserId();
+                return db.unreadFeedCount(userId);
+            }
+        }, this::showNotificationBadge, error -> { });
+    }
+
+    private void showNotificationBadge(int count) {
+        if (count > 0) bottomNav.getOrCreateBadge(R.id.nav_notifications).setNumber(count);
+        else bottomNav.removeBadge(R.id.nav_notifications);
     }
 
     public void openTab(int position) {

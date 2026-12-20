@@ -9,6 +9,7 @@ import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.travelingapp.R;
 import com.example.travelingapp.net.ApiClient;
 import com.example.travelingapp.net.ApiException;
 import com.example.travelingapp.net.Net;
@@ -18,7 +19,6 @@ import com.example.travelingapp.util.CancellationPolicy;
 import com.example.travelingapp.util.CheckoutQuote;
 import com.example.travelingapp.util.Constants;
 import com.example.travelingapp.util.SessionManager;
-import com.example.travelingapp.util.ViText;
 import com.example.travelingapp.view.SpecScreen;
 
 public class StayInformationActivity extends AppCompatActivity {
@@ -84,7 +84,7 @@ public class StayInformationActivity extends AppCompatActivity {
             } else if (location) {
                 screen.heading(stay.name);
                 if (!stay.address.isEmpty()) screen.card("Địa chỉ", stay.address);
-                screen.card("Khu vực", ViText.location(stay.location));
+                screen.card("Khu vực", stay.locality);
                 if (stay.coordinates.isEmpty()) {
                     screen.paragraph(stay.address.isEmpty()
                             ? "Chủ nhà chưa nhập địa chỉ, bản đồ chỉ tìm theo khu vực."
@@ -125,10 +125,12 @@ public class StayInformationActivity extends AppCompatActivity {
             screen.action("Về trang thanh toán", this::finish, true);
             return;
         }
-        screen.card("Nội quy", terms.hours() + "\nSố khách tối đa · " + stay.guestsMax + " khách");
+        screen.card("Nội quy", terms.hours() + "\nSố khách tối đa · " + stay.guestsMax + " khách\n"
+                + getString(R.string.trip_children_policy));
         String checkIn = getIntent().getStringExtra(Constants.EXTRA_CHECK_IN);
         screen.card("Huỷ đơn", terms.summary(checkIn, java.time.Instant.now()));
-        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, 0)), false));
+        screen.body.addView(screen.button("Hỏi trợ lý du lịch", () ->
+                startActivity(new Intent(this, AgentChatHistoryActivity.class)), false));
         screen.action("Xong", () -> {
             if (quote != null) setResult(RESULT_OK, new Intent().putExtra(CheckoutQuote.EXTRA, quote));
             finish();
@@ -150,8 +152,9 @@ public class StayInformationActivity extends AppCompatActivity {
 
     private void showTimeline(SpecScreen screen, CancellationPolicy.Terms terms, String checkIn, int bookingId) {
         screen.card("Huỷ đơn", terms.timeline(checkIn));
-        screen.paragraph(terms.deviceZone ? "Điều khoản demo · múi giờ thiết bị (" + terms.zone.getId() + ")"
-                : "Điều khoản demo · múi giờ chỗ ở (" + terms.zone.getId() + ")");
-        screen.body.addView(screen.button("Liên hệ hỗ trợ", () -> startActivity(ChatActivity.open(this, bookingId)), false));
+        screen.paragraph(terms.deviceZone ? "Múi giờ thiết bị (" + terms.zone.getId() + ")"
+                : "Múi giờ chỗ ở (" + terms.zone.getId() + ")");
+        screen.body.addView(screen.button("Hỏi trợ lý du lịch", () ->
+                startActivity(new Intent(this, AgentChatHistoryActivity.class)), false));
     }
 }
