@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
+from . import cache
 from . import models as m
 from .db import Base, SessionLocal, engine
 from .policy_seed import seed_policies
@@ -15,6 +16,7 @@ from .seed import add_extra_listings, seed
 async def lifespan(_app):
     init_db()
     yield
+    cache.close_redis()
 
 
 app = FastAPI(title="Traveling API", version="2.0", lifespan=lifespan)
@@ -101,4 +103,4 @@ def migrate():
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "redis": cache.redis_status()}

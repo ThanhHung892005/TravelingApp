@@ -6,6 +6,7 @@ import math
 import re
 from typing import Protocol
 
+from .. import cache
 from .. import rules
 from ..config import settings
 
@@ -33,33 +34,65 @@ class GeminiEmbedder:
         self._api_key = api_key
         self._model = model
 
-    def _key_and_model(self) -> tuple[str, str]:
-        key = (self._api_key if self._api_key is not None else settings.gemini_api_key).strip()
+    def _keys_and_model(self) -> tuple[list[str], str]:
+        if self._api_key is not None:
+            k = self._api_key.strip()
+            keys = [k] if k else []
+        else:
+            keys = settings.all_gemini_api_keys()
         model_name = (self._model or settings.gemini_embedding_model or "gemini-embedding-001").strip()
-        return key, model_name
+        return keys, model_name
 
     def _embed_single(self, text: str, task_type: str) -> list[float] | None:
-        key, model_name = self._key_and_model()
-        if not key or not (text or "").strip():
+        keys, model_name = self._keys_and_model()
+        cleaned = (text or "").strip()
+        if not keys or not cleaned:
             return None
-        try:
-            import httpx
+        digest = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+        cache_key = f"emb:{model_name}:{task_type}:{digest}"
+        cached = cache.cache_get_json(cache_key)
+        if isinstance(cached, list) and len(cached) == EMBEDDING_DIM:
+            return [float(v) for v in cached]
 
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:embedContent"
-            payload = {
-                "model": f"models/{model_name}",
-                "content": {"parts": [{"text": text.strip()}]},
-                "taskType": task_type,
-                "outputDimensionality": EMBEDDING_DIM,
-            }
-            resp = httpx.post(url, json=payload, headers={"x-goog-api-key": key}, timeout=EMBED_TIMEOUT_SECONDS)
-            resp.raise_for_status()
-            vals = resp.json().get("embedding", {}).get("values")
-            if not vals or len(vals) != EMBEDDING_DIM:
+        healthy = [
+            k for k in keys
+            if not cache.is_in_cooldown(f"key:{cache.key_fingerprint(k)}")
+            and not cache.is_in_cooldown(f"emb:{cache.key_fingerprint(k)}")
+        ]
+        candidates = healthy if healthy else keys[:1]
+
+        import httpx
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:embedContent"
+        payload = {
+            "model": f"models/{model_name}",
+            "content": {"parts": [{"text": cleaned}]},
+            "taskType": task_type,
+            "outputDimensionality": EMBEDDING_DIM,
+        }
+        for key in candidates:
+            fp = cache.key_fingerprint(key)
+            try:
+                resp = httpx.post(url, json=payload, headers={"x-goog-api-key": key}, timeout=EMBED_TIMEOUT_SECONDS)
+                resp.raise_for_status()
+                vals = resp.json().get("embedding", {}).get("values")
+                if not vals or len(vals) != EMBEDDING_DIM:
+                    return None
+                vec = [float(v) for v in vals]
+                cache.cache_set_json(cache_key, vec, 86400)
+                return vec
+            except httpx.HTTPStatusError as exc:
+                code = exc.response.status_code if exc.response is not None else 0
+                if code == 429:
+                    cache.set_cooldown(f"emb:{fp}", settings.gemini_quota_cooldown_seconds)
+                    continue
+                if code in (401, 403):
+                    cache.set_cooldown(f"key:{fp}", settings.gemini_auth_cooldown_seconds)
+                    continue
                 return None
-            return [float(v) for v in vals]
-        except Exception:
-            return None
+            except Exception:
+                return None
+        return None
 
     def embed_document(self, text: str) -> list[float] | None:
         return self._embed_single(text, "RETRIEVAL_DOCUMENT")

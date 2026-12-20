@@ -6,8 +6,10 @@ from pydantic import BaseModel
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
+from .. import cache
 from .. import models as m
 from .. import rules, services
+from ..agent.preferences import invalidate_user_preferences
 from ..db import get_db
 from ..deps import booking_json, current_user, fail, fmt_dt, listing_json, review_json
 from ..deps import require_role
@@ -35,21 +37,32 @@ def listings(category: str = "", location: str = "", maxPrice: int = 0, type: st
 
 @router.get("/listings/{listing_id}")
 def listing_detail(listing_id: int, db: Session = Depends(get_db)):
+    cache_key = f"cache:listing:{listing_id}"
+    cached = cache.cache_get_json(cache_key)
+    if cached is not None:
+        return cached
     l = services.get_domestic_listing(db, listing_id)
     data = listing_json(l)
     data["bookable"] = services.is_bookable(db, l)
     host = db.get(m.User, l.host_id) if l.host_id else None
     data["hostName"] = host.name if host else ""
+    cache.cache_set_json(cache_key, data, 300)
     return data
 
 
 @router.get("/listings/{listing_id}/reviews")
 def listing_reviews(listing_id: int, db: Session = Depends(get_db)):
+    cache_key = f"cache:reviews:{listing_id}"
+    cached = cache.cache_get_json(cache_key)
+    if cached is not None:
+        return cached
     services.get_domestic_listing(db, listing_id)
     rows = db.execute(select(m.Review, m.User.name).join(m.User, m.User.id == m.Review.user_id)
                       .where(m.Review.listing_id == listing_id)
                       .order_by(m.Review.created_at.desc(), m.Review.id.desc())).all()
-    return [review_json(r, name) for r, name in rows]
+    data = [review_json(r, name) for r, name in rows]
+    cache.cache_set_json(cache_key, data, 300)
+    return data
 
 
 @router.get("/listings/{listing_id}/availability")
@@ -85,6 +98,7 @@ def toggle_favorite(listing_id: int, u: m.User = Depends(current_user), db: Sess
     else:
         db.add(m.Favorite(user_id=u.id, listing_id=listing_id))
     db.commit()
+    invalidate_user_preferences(u.id)
     return {"favorite": f is None}
 
 
@@ -205,9 +219,15 @@ def notifications(u: m.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.get("/notifications/unread-count")
 def unread_count(u: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    cache_key = f"cache:unread:{u.id}"
+    cached = cache.cache_get_json(cache_key)
+    if cached is not None:
+        return cached
     n = db.scalar(select(func.count()).select_from(m.Notification)
                   .where(m.Notification.user_id == u.id, m.Notification.read_at.is_(None)))
-    return {"count": n}
+    res = {"count": n}
+    cache.cache_set_json(cache_key, res, 60)
+    return res
 
 
 class ReadIn(BaseModel):
@@ -228,12 +248,19 @@ def mark_read(body: ReadIn, u: m.User = Depends(current_user), db: Session = Dep
                     m.Notification.event_key == f"{body.event}:{body.bookingId}")
     db.execute(q.values(read_at=m.now()))
     db.commit()
+    cache.cache_delete(f"cache:unread:{u.id}")
     return {"ok": True}
 
 
 @router.get("/images/{image_id}")
 def listing_image(image_id: int, db: Session = Depends(get_db)):
+    cache_key = f"cache:img:{image_id}"
+    cached = cache.cache_get_json(cache_key)
+    if cached is not None:
+        return cached
     img = db.get(m.ListingImage, image_id)
     if img is None:
         fail(404, "Không có ảnh")
-    return {"data": img.data}
+    res = {"data": img.data}
+    cache.cache_set_json(cache_key, res, 86400)
+    return res

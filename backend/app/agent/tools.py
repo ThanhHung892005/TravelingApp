@@ -1,5 +1,6 @@
 """5 Read-Only Travel Agent Tools delegating strictly to backend/app/services.py and rules.py."""
-from datetime import date
+from contextlib import contextmanager
+from datetime import date, timedelta
 import re
 from typing import Callable
 
@@ -8,11 +9,14 @@ from sqlalchemy.orm import Session
 
 from .. import models as m
 from .. import rules, services
+from ..db import SessionLocal
+from . import weather as weather_svc
 from .embeddings import Embedder, get_embedder
 from .guardrails import GuardrailGate
 from .mapper import (
     MAX_BOOKING_RESULTS,
     MAX_LISTING_RESULTS,
+    _split_amenities,
     effective_booking_status,
     map_booking_summary,
     map_listing_summary,
@@ -144,11 +148,43 @@ def tool_search_listings(
     limit: int = 5,
     children: int = 0,
     locale: str = "vi",
+    exclude_ids: list[int] | None = None,
+    nights: int = 0,
+    max_total_budget: int = 0,
+    max_price_per_person: int = 0,
+    min_bedrooms: int = 0,
 ) -> dict:
     ci = _parse_iso_date(check_in) if check_in else None
     co = _parse_iso_date(check_out) if check_out else None
     date_requested = bool((check_in or "").strip() or (check_out or "").strip())
     valid_dates = bool(ci and co and ci < co)
+    eff_nights = rules.nights(ci, co) if valid_dates else max(0, _safe_int(nights, 0))
+    eff_guests = max(0, _safe_int(guests, 0))
+    eff_children = max(0, _safe_int(children, 0))
+    room_advice = rules.recommend_room_layout(eff_guests, eff_children) if eff_guests > 0 else None
+
+    # Quy đổi tất cả trần ngân sách về USD nội bộ bằng rules.py (deterministic)
+    ceilings: list[int] = []
+    if _safe_int(max_price, 0) > 0:
+        ceilings.append(_safe_int(max_price, 0))
+    if _safe_int(max_total_budget, 0) > 0:
+        usd_cap = rules.max_nightly_usd_for_total_budget(_safe_int(max_total_budget, 0), eff_nights or 1)
+        if usd_cap <= 0:
+            out_low: dict = {"totalMatched": 0, "listings": [], "budgetTooLow": True}
+            if room_advice is not None:
+                out_low["roomAdvice"] = room_advice
+            return out_low
+        ceilings.append(usd_cap)
+    if _safe_int(max_price_per_person, 0) > 0:
+        usd_cap = rules.max_nightly_usd_for_per_person(_safe_int(max_price_per_person, 0), eff_guests or 1)
+        if usd_cap <= 0:
+            out_low = {"totalMatched": 0, "listings": [], "budgetTooLow": True}
+            if room_advice is not None:
+                out_low["roomAdvice"] = room_advice
+            return out_low
+        ceilings.append(usd_cap)
+    eff_max_price = min(ceilings) if ceilings else 0
+
     norm_amenities = normalize_amenities(amenities)
     cat_key = " ".join(rules.strip_accents((category or "").strip()).lower().split())
     cat = _CATEGORY_MAP.get(cat_key, "")
@@ -161,19 +197,27 @@ def tool_search_listings(
         db,
         category=cat,
         location=(location or "").strip(),
-        max_price=max(0, _safe_int(max_price, 0)),
+        max_price=eff_max_price,
         type_=t,
         amenities=",".join(norm_amenities),
-        guests=max(0, _safe_int(guests, 0)),
-        children=max(0, _safe_int(children, 0)),
+        guests=eff_guests,
+        children=eff_children,
         check_in=ci if valid_dates else None,
         check_out=co if valid_dates else None,
         sort=s,
         query=(query or "").strip(),
+        min_bedrooms=max(0, _safe_int(min_bedrooms, 0)),
     )
+    if exclude_ids:
+        excluded = {_safe_int(x, 0) for x in exclude_ids if _safe_int(x, 0) > 0}
+        if excluded:
+            rows = [l for l in rows if l.id not in excluded]
     total_matched = len(rows)
     selected = rows[:cap]
     dtos = [map_listing_summary(l) for l in selected]
+    if eff_nights > 0 or eff_guests > 0:
+        for l, dto in zip(selected, dtos):
+            dto["estimatedCost"] = rules.trip_cost_breakdown_vnd(l.price, eff_nights or 1, eff_guests)
     for l, dto in zip(selected, dtos):
         action_cards.append(
             ActionCard(
@@ -183,9 +227,17 @@ def tool_search_listings(
                 priceOrBadge=f"{rules.money(l.price)}{_t(locale, '/đêm', '/night')}",
                 image=l.image,
                 listingId=l.id,
+                checkInDate=ci.isoformat() if valid_dates else None,
+                checkOutDate=co.isoformat() if valid_dates else None,
+                guestCount=eff_guests,
+                childCount=eff_children,
             )
         )
     out: dict = {"totalMatched": total_matched, "listings": dtos}
+    if room_advice is not None:
+        out["roomAdvice"] = room_advice
+        if room_advice["needsMultipleUnits"] and total_matched == 0:
+            out["multiUnitHint"] = True
     if date_requested and not valid_dates:
         out["dateFilterIgnored"] = True
     return out
@@ -524,14 +576,17 @@ def tool_search_policy_clauses(
         q_vec = emb.embed_query(q_text)
 
         scored = []
+        rows_with_dist = []
         if q_vec is not None:
-            search_mode = "hybrid_pgvector"
             dist_col = m.PolicyClause.embedding.cosine_distance(q_vec)
             rows_with_dist = db.execute(
                 select(m.PolicyClause, dist_col)
                 .where(*base_where, m.PolicyClause.embedding.is_not(None))
                 .order_by(dist_col.asc())
             ).all()
+
+        if rows_with_dist:
+            search_mode = "hybrid_pgvector"
             for c, dist in rows_with_dist:
                 sem = max(0.0, 1.0 - float(dist))
                 kw = _policy_keyword_score(query_norm, query_tokens, c)
@@ -580,6 +635,171 @@ def tool_search_policy_clauses(
     }
 
 
+# ---------------- Tool 6: get_weather_forecast (Open-Meteo + Redis cache) ----------------
+def tool_get_weather_forecast(
+    db: Session,
+    *,
+    location: str = "",
+    listing_id: int = 0,
+    start_date: str = "",
+    end_date: str = "",
+    locale: str = "vi",
+) -> dict:
+    """Dự báo thời tiết theo điểm đến Việt Nam hoặc theo toạ độ của một chỗ ở (tối đa 16 ngày tới)."""
+    lid = _safe_int(listing_id, 0)
+    lat: float | None = None
+    lon: float | None = None
+    display_loc = (location or "").strip()
+
+    if lid > 0:
+        l = db.get(m.Listing, lid)
+        if l is not None and rules.is_vietnam(l.location):
+            coords = weather_svc.parse_coordinates(l.coordinates)
+            if coords is not None:
+                lat, lon = coords
+                display_loc = rules.locality_name(l.location) or l.name
+            else:
+                resolved = weather_svc.resolve_vietnam_coords(l.location)
+                if resolved is not None:
+                    lat, lon, display_loc = resolved
+
+    if lat is None or lon is None:
+        resolved = weather_svc.resolve_vietnam_coords(display_loc)
+        if resolved is None:
+            return {
+                "available": False,
+                "reasonCode": "LOCATION_NOT_FOUND",
+                "maxForecastDays": weather_svc.MAX_FORECAST_DAYS_AHEAD,
+            }
+        lat, lon, display_loc = resolved
+
+    today = rules.today()
+    sd = _parse_iso_date(start_date) if (start_date or "").strip() else today
+    if sd is None:
+        return {
+            "available": False,
+            "reasonCode": "INVALID_DATE_RANGE",
+            "maxForecastDays": weather_svc.MAX_FORECAST_DAYS_AHEAD,
+        }
+    ed = _parse_iso_date(end_date) if (end_date or "").strip() else (sd + timedelta(days=2))
+    if ed is None:
+        return {
+            "available": False,
+            "reasonCode": "INVALID_DATE_RANGE",
+            "maxForecastDays": weather_svc.MAX_FORECAST_DAYS_AHEAD,
+        }
+
+    return weather_svc.fetch_forecast(
+        lat=lat,
+        lon=lon,
+        display_location=display_loc,
+        start=sd,
+        end=ed,
+        locale=locale,
+    )
+
+
+# ---------------- Tool 7: get_listing_details_and_reviews ----------------
+def tool_get_listing_details_and_reviews(
+    db: Session,
+    *,
+    action_cards: list[ActionCard],
+    listing_id: int,
+    review_limit: int = 5,
+    locale: str = "vi",
+) -> dict:
+    """Xem thông tin chi tiết (mô tả, địa chỉ, số phòng/giường/WC, sức chứa) và đánh giá mới nhất của 1 chỗ ở."""
+    lid = _safe_int(listing_id, 0)
+    if lid <= 0:
+        return {"listingId": lid, "found": False, "reasonCode": "NOT_FOUND"}
+    l = db.get(m.Listing, lid)
+    if l is None or not rules.is_vietnam(l.location):
+        return {"listingId": lid, "found": False, "reasonCode": "NOT_FOUND"}
+
+    cap = max(1, min(_safe_int(review_limit, 5) or 5, 10))
+    all_reviews = db.execute(
+        select(m.Review, m.User.name)
+        .join(m.User, m.User.id == m.Review.user_id)
+        .where(m.Review.listing_id == l.id)
+        .order_by(m.Review.created_at.desc(), m.Review.id.desc())
+    ).all()
+    selected_reviews = all_reviews[:cap]
+    locality = rules.locality_name(l.location)
+
+    action_cards.append(
+        ActionCard(
+            type=ActionCardType.OPEN_DETAIL,
+            title=l.name,
+            subtitle=f"{locality} · {_t(locale, rules.CATEGORY_VI.get(l.category, l.category), l.category)} · ★ {float(l.rating or 0):.1f}",
+            priceOrBadge=f"{rules.money(l.price)}{_t(locale, '/đêm', '/night')}",
+            image=l.image,
+            listingId=l.id,
+        )
+    )
+    return {
+        "found": True,
+        "listingId": l.id,
+        "name": l.name,
+        "location": locality,
+        "address": l.address or "",
+        "category": l.category,
+        "type": l.type,
+        "price": l.price,
+        "rating": float(l.rating or 0),
+        "bookable": services.is_bookable(db, l),
+        "bedrooms": l.bedrooms,
+        "beds": l.beds,
+        "baths": l.baths,
+        "guestsMax": l.guests_max,
+        "maxAdults": l.max_adults or l.guests_max,
+        "maxChildren": l.child_limit,
+        "amenities": _split_amenities(l.amenities),
+        "description": (l.description or "").strip()[:600],
+        "policyVersion": l.policy_version or rules.POLICY_DEFAULT,
+        "totalReviews": len(all_reviews),
+        "reviews": [map_review_snippet(r, uname, l.name) for r, uname in selected_reviews],
+    }
+
+
+# ---------------- Tool 8: get_my_favorites ----------------
+def tool_get_my_favorites(
+    db: Session,
+    user: m.User,
+    *,
+    action_cards: list[ActionCard],
+    limit: int = 10,
+    locale: str = "vi",
+) -> dict:
+    """Liệt kê các chỗ ở trong mục Yêu thích của chính người dùng đang đăng nhập (mới lưu trước)."""
+    cap = max(1, min(_safe_int(limit, 10) or 10, MAX_LISTING_RESULTS))
+    q = (
+        select(m.Listing)
+        .join(m.Favorite, m.Favorite.listing_id == m.Listing.id)
+        .where(
+            m.Favorite.user_id == user.id,
+            m.Listing.hidden.is_(False),
+            services.host_active(),
+            services.domestic_listing(),
+        )
+        .order_by(m.Favorite.created_at.desc(), m.Listing.id.desc())
+    )
+    rows = list(db.scalars(q).all())
+    selected = rows[:cap]
+    dtos = [map_listing_summary(l) for l in selected]
+    for l, dto in zip(selected, dtos):
+        action_cards.append(
+            ActionCard(
+                type=ActionCardType.OPEN_DETAIL,
+                title=l.name,
+                subtitle=f"{dto['location']} · {_t(locale, rules.CATEGORY_VI.get(l.category, l.category), l.category)} · ★ {dto['rating']:.1f}",
+                priceOrBadge=f"{rules.money(l.price)}{_t(locale, '/đêm', '/night')}",
+                image=l.image,
+                listingId=l.id,
+            )
+        )
+    return {"totalCount": len(rows), "favorites": dtos}
+
+
 _MONEY_KEYS = {"price", "pricePerNight", "serviceFee", "totalPrice", "originalTotal", "refundAmount",
                "total"}
 
@@ -608,8 +828,38 @@ def llm_view(data, locale: str = "vi"):
     return out
 
 
-def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], locale: str = "vi") -> list[Callable]:
-    """Build role-filtered Google ADK tool callables bound to the authenticated DB session & user."""
+def _vnd_to_max_usd(vnd: int) -> int:
+    """Đổi trần giá VND sang USD nội bộ (làm tròn xuống để không vượt ngân sách khách yêu cầu)."""
+    val = _safe_int(vnd, 0)
+    if val <= 0:
+        return 0
+    # Nếu LLM truyền nhầm số nhỏ (< 1000, có thể là USD): giữ nguyên thay vì ép về 0 (tắt bộ lọc giá)
+    if val < 1000:
+        return val
+    return max(1, val // rules.VND_PER_USD)
+
+
+def build_adk_tools(
+    db: Session | None,
+    user: m.User,
+    action_cards: list[ActionCard],
+    locale: str = "vi",
+    db_factory: Callable[[], Session] | None = None,
+) -> list[Callable]:
+    """Build role-filtered Google ADK tool callables.
+
+    Khi db=None (chạy thật qua /agent/chat), mỗi tool tự mở/đóng Session ngắn gọn để không giữ
+    kết nối PostgreSQL trong suốt thời gian chờ Gemini. Khi db được truyền (pytest), dùng lại db đó.
+    """
+    factory = db_factory or SessionLocal
+
+    @contextmanager
+    def _session():
+        if db is not None:
+            yield db
+            return
+        with factory() as short_db:
+            yield short_db
 
     def search_listings(
         location: str = "",
@@ -624,47 +874,61 @@ def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], l
         sort: str = "rating_desc",
         limit: int = 5,
         children: int = 0,
+        exclude_ids: list[int] | None = None,
+        nights: int = 0,
+        max_total_budget: int = 0,
+        max_price_per_person: int = 0,
+        min_bedrooms: int = 0,
     ) -> dict:
-        """Search active accommodations in TravelingApp by location, query, category (Beach/Mountain/Camping/City/Rural), type (Entire place/Private room/Dormitory), guests (total, adults + children), children (how many of the guests are children), dates (YYYY-MM-DD), amenities, max price in VND (₫), and sort (rating_desc/price_asc/price_desc)."""
-        return llm_view(tool_search_listings(
-            db,
-            action_cards=action_cards,
-            location=location,
-            query=query,
-            category=category,
-            type_=listing_type,
-            guests=guests,
-            check_in=check_in,
-            check_out=check_out,
-            amenities=amenities,
-            max_price=-(-max_price // rules.VND_PER_USD) if max_price > 0 else 0,  # VND -> USD nội bộ, làm tròn lên
-            sort=sort,
-            limit=limit,
-            children=children,
-            locale=locale,
-        ), locale)
+        """Search active accommodations in TravelingApp by location, query, category (Beach/Mountain/Camping/City/Rural), type (Entire place/Private room/Dormitory), guests (total, adults + children), children, dates (YYYY-MM-DD), nights (when dates are not specified), amenities, max_price (VND/night), max_total_budget (VND total for entire trip including 10% service fee), max_price_per_person (VND/person/night), min_bedrooms, sort (rating_desc/price_asc/price_desc), and exclude_ids."""
+        with _session() as s:
+            return llm_view(tool_search_listings(
+                s,
+                action_cards=action_cards,
+                location=location,
+                query=query,
+                category=category,
+                type_=listing_type,
+                guests=guests,
+                check_in=check_in,
+                check_out=check_out,
+                amenities=amenities,
+                max_price=_vnd_to_max_usd(max_price),
+                sort=sort,
+                limit=limit,
+                children=children,
+                locale=locale,
+                exclude_ids=exclude_ids,
+                nights=nights,
+                max_total_budget=max_total_budget,
+                max_price_per_person=max_price_per_person,
+                min_bedrooms=min_bedrooms,
+            ), locale)
 
     def check_availability_and_quote(listing_id: int, check_in: str, check_out: str, guests: int, children: int = 0) -> dict:
         """Check whether a listing is available for check_in..check_out (YYYY-MM-DD) for `guests` people in total (adults + children; at least 1 adult) of whom `children` are children, and return the exact VND total (room price for all nights + 10% service fee, see serviceFee and totalPrice)."""
-        return llm_view(tool_check_availability_and_quote(
-            db,
-            user,
-            action_cards=action_cards,
-            listing_id=listing_id,
-            check_in=check_in,
-            check_out=check_out,
-            guests=guests,
-            children=children,
-            locale=locale,
-        ), locale)
+        with _session() as s:
+            return llm_view(tool_check_availability_and_quote(
+                s,
+                user,
+                action_cards=action_cards,
+                listing_id=listing_id,
+                check_in=check_in,
+                check_out=check_out,
+                guests=guests,
+                children=children,
+                locale=locale,
+            ), locale)
 
     def get_my_bookings(status: str = "ALL", limit: int = 10) -> dict:
         """List the signed-in user's own bookings filtered by status (ALL, PAID, COMPLETED, CANCELLED)."""
-        return llm_view(tool_get_my_bookings(db, user, action_cards=action_cards, status=status, limit=limit), locale)
+        with _session() as s:
+            return llm_view(tool_get_my_bookings(s, user, action_cards=action_cards, status=status, limit=limit), locale)
 
     def calculate_refund_preview(booking_id: int) -> dict:
         """Estimate the cancellation refund for one of the signed-in user's active bookings using the authoritative timezone refund policy without cancelling it."""
-        return llm_view(tool_calculate_refund_preview(db, user, action_cards=action_cards, booking_id=booking_id, locale=locale), locale)
+        with _session() as s:
+            return llm_view(tool_calculate_refund_preview(s, user, action_cards=action_cards, booking_id=booking_id, locale=locale), locale)
 
     def search_policy_clauses(
         query: str,
@@ -673,14 +937,54 @@ def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], l
         limit: int = 3,
     ) -> dict:
         """Search authoritative TravelingApp hotel/platform policy clauses (check-in/out, pets, smoking, kids, ID, cancellation rules, damage, reviews, support). Pass listing_id when asking about a specific stay so listing rules override global rules."""
-        return tool_search_policy_clauses(
-            db,
-            action_cards=action_cards,
-            query=query,
-            category=category,
-            listing_id=listing_id,
-            limit=limit,
-        )
+        with _session() as s:
+            return tool_search_policy_clauses(
+                s,
+                action_cards=action_cards,
+                query=query,
+                category=category,
+                listing_id=listing_id,
+                limit=limit,
+            )
+
+    def get_weather_forecast(
+        location: str = "",
+        listing_id: int = 0,
+        start_date: str = "",
+        end_date: str = "",
+    ) -> dict:
+        """Get daily weather forecast (min/max °C, rain chance %, weather summary) for a Vietnam destination or listing up to 16 days ahead. Call only when the user asks about weather or weather-based travel advice."""
+        with _session() as s:
+            return tool_get_weather_forecast(
+                s,
+                location=location,
+                listing_id=listing_id,
+                start_date=start_date,
+                end_date=end_date,
+                locale=locale,
+            )
+
+    def get_listing_details_and_reviews(listing_id: int, review_limit: int = 5) -> dict:
+        """Get full details (description, address, bedrooms/beds/baths, adult/child capacity, amenities) and recent guest reviews for a specific listing."""
+        with _session() as s:
+            return llm_view(tool_get_listing_details_and_reviews(
+                s,
+                action_cards=action_cards,
+                listing_id=listing_id,
+                review_limit=review_limit,
+                locale=locale,
+            ), locale)
+
+    def get_my_favorites(limit: int = 10) -> dict:
+        """List the signed-in user's saved/favorited stays (newest saved first). Use when the user asks about their favorites or wants to compare/check availability among saved stays."""
+        with _session() as s:
+            return llm_view(tool_get_my_favorites(
+                s,
+                user,
+                action_cards=action_cards,
+                limit=limit,
+                locale=locale,
+            ), locale)
 
     allowed = GuardrailGate.allowed_tools_for_role(user.role or UserRole.GUEST.value)
     all_tools = [
@@ -689,5 +993,8 @@ def build_adk_tools(db: Session, user: m.User, action_cards: list[ActionCard], l
         get_my_bookings,
         calculate_refund_preview,
         search_policy_clauses,
+        get_weather_forecast,
+        get_listing_details_and_reviews,
+        get_my_favorites,
     ]
     return [fn for fn in all_tools if fn.__name__ in allowed]

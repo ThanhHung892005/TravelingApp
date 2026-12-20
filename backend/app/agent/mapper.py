@@ -34,6 +34,8 @@ def map_listing_summary(l: m.Listing) -> dict:
         "location": rules.locality_name(l.location),
         "category": l.category,
         "type": l.type,
+        "bedrooms": l.bedrooms,
+        "beds": l.beds,
         "guestsMax": l.guests_max,
         "price": l.price,
         "rating": float(l.rating or 0),

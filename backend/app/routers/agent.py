@@ -1,5 +1,6 @@
 """AI Travel Agent endpoint: POST /api/v1/agent/chat (authenticated via Bearer JWT)."""
 import asyncio
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -43,7 +44,10 @@ def agent_chat(
         fail(400, "Tin nhắn không được để trống")
     if not ratelimit.allow(u.id, settings.agent_per_minute, settings.agent_per_hour):
         fail(429, "Bạn gửi tin nhắn quá nhanh, vui lòng thử lại sau ít phút")
-    return asyncio.run(orchestrator.handle_chat(db, u, body))
+    # Trả kết nối DB về pool trước khi chờ Gemini (tối đa 25s); mỗi tool tự mở session ngắn khi cần
+    user_snap = SimpleNamespace(id=u.id, role=u.role, locked=bool(u.locked))
+    db.close()
+    return asyncio.run(orchestrator.handle_chat(None, user_snap, body))
 
 
 @router.get("/policies/{clause_id}", response_model=PolicyClauseOut)

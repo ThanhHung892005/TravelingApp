@@ -4,10 +4,11 @@ from datetime import date, datetime
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
+from . import cache
 from . import models as m
 from .db import get_db
 from .rules import locality_name
-from .security import read_token
+from .security import read_token_info
 
 
 def fail(status: int, msg: str):
@@ -17,8 +18,14 @@ def fail(status: int, msg: str):
 def current_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> m.User:
     if not authorization or not authorization.lower().startswith("bearer "):
         fail(401, "Chưa đăng nhập")
-    uid = read_token(authorization[7:])
-    u = db.get(m.User, uid) if uid else None
+    info = read_token_info(authorization[7:])
+    if info is None:
+        fail(401, "Phiên đăng nhập không hợp lệ")
+    uid, iat_ms = info
+    revoked_before = cache.get_revoked_before(uid)
+    if revoked_before is not None and iat_ms < revoked_before:
+        fail(401, "Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại")
+    u = db.get(m.User, uid)
     if u is None:
         fail(401, "Phiên đăng nhập không hợp lệ")
     if u.locked:

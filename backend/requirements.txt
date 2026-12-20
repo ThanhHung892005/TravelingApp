@@ -8,5 +8,6 @@ email-validator
 httpx
 google-adk
 pgvector
+redis
 tzdata
 pytest
