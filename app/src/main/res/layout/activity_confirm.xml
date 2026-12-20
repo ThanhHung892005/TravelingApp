@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/tv_bg"
@@ -122,17 +121,40 @@
 
             <TextView style="@style/Traveling.CheckoutHeading" android:text="@string/payment_options" />
 
-            <TextView
-                android:id="@+id/checkoutPaymentMethod"
+            <LinearLayout
+                android:id="@+id/checkoutPaymentOptions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:gravity="center_vertical"
-                android:background="?attr/selectableItemBackground"
-                android:drawablePadding="10dp"
-                android:focusable="true"
-                android:text="@string/payment_choose"
-                android:textColor="@color/tv_accent" />
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/payBank"
+                    style="@style/Traveling.CheckoutPaymentOption"
+                    android:contentDescription="@string/payment_bank"
+                    android:text="@string/payment_bank_short" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/payMomo"
+                    style="@style/Traveling.CheckoutPaymentOption"
+                    android:layout_marginHorizontal="8dp"
+                    android:text="@string/payment_momo" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/payVnpay"
+                    style="@style/Traveling.CheckoutPaymentOption"
+                    android:text="@string/payment_vnpay" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/checkoutFeedback"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/tv_text"
+                android:textSize="14sp"
+                android:visibility="gone" />
 
             <View style="@style/Traveling.CheckoutDivider" />
 
@@ -146,38 +168,4 @@
         </LinearLayout>
     </ScrollView>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/tv_border" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="12dp">
-
-        <TextView
-            android:id="@+id/checkoutFeedback"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:accessibilityLiveRegion="polite"
-            android:textColor="@color/tv_text"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btnBook"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:background="@drawable/btn_solid"
-            android:enabled="false"
-            android:stateListAnimator="@animator/press"
-            android:text="@string/book_now"
-            android:textColor="@android:color/white"
-            app:backgroundTint="@null" />
-    </LinearLayout>
 </LinearLayout>

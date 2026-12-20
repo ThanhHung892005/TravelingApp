@@ -12,8 +12,21 @@
     <string name="payment_options">Hình thức thanh toán</string>
     <string name="payment_bank">Chuyển khoản ngân hàng</string>
     <string name="payment_momo">MoMo</string>
-    <string name="payment_choose">Chọn ngân hàng hoặc MoMo</string>
-    <string name="payment_continue">Tiếp tục</string>
+    <string name="payment_bank_short">Ngân hàng</string>
+    <string name="payment_vnpay">VNPAY</string>
+    <string name="vnpay_title">Thanh toán VNPAY</string>
+    <string name="vnpay_starting">Đang tạo giao dịch VNPAY…</string>
+    <string name="vnpay_loading">Đang kiểm tra giao dịch…</string>
+    <string name="vnpay_status_unavailable">Chưa tải được thông tin đơn đặt chỗ. Vui lòng kiểm tra lại.</string>
+    <string name="vnpay_pending">Đang chờ VNPAY xác nhận</string>
+    <string name="vnpay_failed">Giao dịch không thành công. Bạn có thể quay lại đặt chỗ và thử lại.</string>
+    <string name="vnpay_expired">Giao dịch đã hết hạn. Hãy quay lại đặt chỗ để tạo giao dịch mới.</string>
+    <string name="vnpay_review">VNPAY đã ghi nhận giao dịch. Đơn đặt chỗ đang chờ đối soát.</string>
+    <string name="vnpay_open">Mở trang VNPAY</string>
+    <string name="vnpay_check">Kiểm tra lại</string>
+    <string name="vnpay_amount">Tổng tiền %1$s</string>
+    <string name="vnpay_reference">Mã giao dịch %1$s</string>
+    <string name="vnpay_browser_error">Không mở được trang thanh toán VNPAY.</string>
     <string name="payment_confirm_demo">Xác nhận đặt chỗ</string>
     <string name="payment_demo_details">Tổng tiền: %1$s\nMã tham chiếu: TRAVEL %2$d %3$s\n\nXác nhận đặt chỗ không trừ tiền.</string>
     <string name="payment_demo_qr">Mã QR chuyển khoản</string>
@@ -102,6 +115,7 @@
     <string name="traveling">Traveling</string>
     <string name="text_4">✔</string>
     <string name="payment_success">Đặt chỗ thành công!</string>
+    <string name="success_go_home">Về trang chủ</string>
     <string name="get_receipt">Lưu phiếu đặt chỗ</string>
     <string name="view_booking">Xem đơn đặt</string>
     <string name="chia_se_trai_nghiem_cua_ban">Chia sẻ trải nghiệm của bạn</string>
@@ -405,7 +419,6 @@
     <string name="trip_child_limit">Chỗ này nhận tối đa %1$d trẻ em</string>
     <string name="btn_apply">Áp dụng</string>
     <!-- Địa chỉ server FastAPI. Emulator: 10.0.2.2 là máy tính đang chạy server. Máy thật: đổi thành IP máy tính (cùng Wi-Fi). -->
-    <string name="api_base_url" translatable="false">http://127.0.0.1:8000/api/v1/</string>
     <string name="err_network">Không kết nối được máy chủ</string>
     <string name="cd_back">Quay lại</string>
     <string name="cd_close">Đóng</string>

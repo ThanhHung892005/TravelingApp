@@ -15,7 +15,8 @@ import com.example.travelingapp.model.HostRequest;
 import com.example.travelingapp.model.Listing;
 import com.example.travelingapp.model.Review;
 import com.example.travelingapp.model.User;
-import com.example.travelingapp.util.DemoPaymentMethod;
+import com.example.travelingapp.util.CheckoutQuote;
+import com.example.travelingapp.util.PaymentMethod;
 import com.example.travelingapp.util.SessionManager;
 import com.example.travelingapp.util.ViText;
 
@@ -545,12 +546,31 @@ public class ApiClient implements AutoCloseable {
                 + "&limit=" + size, null));
     }
 
-    public int confirmBooking(com.example.travelingapp.util.CheckoutQuote q, DemoPaymentMethod method,
+    public int confirmBooking(CheckoutQuote q, PaymentMethod method,
                               boolean policyReviewed, String requestKey, int children) {
         JSONObject o = obj(call("POST", "bookings", json("listingId", q.stayId, "checkIn", q.checkIn,
                 "checkOut", q.checkOut, "guests", q.guests, "children", children, "paymentMethod", method.id, "requestKey", requestKey,
                 "expectedTotal", q.total, "policyVersion", q.policyVersion, "policyReviewed", policyReviewed)));
         return o.optInt("id");
+    }
+
+    public JSONObject createVnpayPayment(CheckoutQuote quote, String requestKey, int children) {
+        return obj(call("POST", "payments/vnpay", json("listingId", quote.stayId, "checkIn", quote.checkIn,
+                "checkOut", quote.checkOut, "guests", quote.guests, "children", children,
+                "requestKey", requestKey, "expectedTotal", quote.total, "policyVersion", quote.policyVersion,
+                "policyReviewed", true)));
+    }
+
+    public JSONObject activeVnpayPayment(int listingId) {
+        return obj(call("GET", "payments/vnpay/active?listingId=" + listingId, null));
+    }
+
+    public JSONObject vnpayPayment(String reference) {
+        return obj(call("GET", "payments/vnpay/" + enc(reference), null));
+    }
+
+    public JSONObject checkVnpayPayment(String reference) {
+        return obj(call("POST", "payments/vnpay/" + enc(reference) + "/check", null));
     }
 
     // Huỷ theo ước tính đã hiện cho khách; server tính lại, lệch thì báo 409

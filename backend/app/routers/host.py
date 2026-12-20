@@ -178,7 +178,9 @@ def blocked(listing_id: int, u: m.User = Depends(host_only), db: Session = Depen
 
 @router.post("/listings/{listing_id}/blocked")
 def add_blocked(listing_id: int, body: BlockIn, u: m.User = Depends(host_only), db: Session = Depends(get_db)):
-    _own(db, u, listing_id)
+    listing = db.scalar(select(m.Listing).where(m.Listing.id == listing_id).with_for_update())
+    if listing is None or listing.host_id != u.id:
+        fail(404, "Không tìm thấy chỗ ở của bạn")
     try:
         f, t = date.fromisoformat(body.dateFrom), date.fromisoformat(body.dateTo)
     except ValueError:
@@ -189,6 +191,8 @@ def add_blocked(listing_id: int, body: BlockIn, u: m.User = Depends(host_only), 
         fail(409, "Chồng lên lịch bận đã có")
     if services.has_booking(db, listing_id, f, t):
         fail(409, "Đã có khách đặt trong khoảng này")
+    if services.payment_holds_dates(db, listing_id, f, t):
+        fail(409, "Có khách đang thanh toán trong khoảng này")
     b = m.BlockedDate(listing_id=listing_id, date_from=f, date_to=t)
     db.add(b)
     db.commit()

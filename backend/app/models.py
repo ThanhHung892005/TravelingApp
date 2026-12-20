@@ -1,8 +1,8 @@
 """8 bảng, giống SQLite bản 9 nhưng dùng kiểu của PostgreSQL (DATE, TIMESTAMP, NUMERIC, CHECK)."""
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import (case, func, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
+from sqlalchemy import (case, func, BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
                         Numeric, String, Text, UniqueConstraint, text)
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
@@ -104,6 +104,35 @@ class Booking(Base):
         CheckConstraint("check_in < check_out", name="ck_booking_dates"),
         Index("idx_booking_listing", "listing_id", "check_in"),
     )
+
+
+class VnpayPayment(Base):
+    __tablename__ = "vnpay_payments"
+    reference: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id"), index=True)
+    request_key: Mapped[str] = mapped_column(String(60))
+    check_in: Mapped[date] = mapped_column(Date)
+    check_out: Mapped[date] = mapped_column(Date)
+    guests: Mapped[int] = mapped_column(Integer)
+    children: Mapped[int] = mapped_column(Integer)
+    total_usd: Mapped[float] = mapped_column(Numeric(12, 2))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    nightly_rate: Mapped[int] = mapped_column(Integer)
+    policy_version: Mapped[str] = mapped_column(String(30))
+    policy_zone: Mapped[str | None] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(16), default="PENDING")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    last_queried_at: Mapped[datetime | None] = mapped_column(DateTime)
+    booking_id: Mapped[int | None] = mapped_column(ForeignKey("bookings.id"), unique=True)
+    provider_transaction: Mapped[str | None] = mapped_column(String(32), unique=True)
+    response_code: Mapped[str | None] = mapped_column(String(8))
+    __table_args__ = (UniqueConstraint("user_id", "request_key", name="uq_vnpay_payment_request"),)
+
+    @staticmethod
+    def now():
+        return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
 
 class Hold(Base):

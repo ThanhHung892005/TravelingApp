@@ -2,8 +2,16 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+def demoApiUrl = providers.gradleProperty('travelingApiBaseUrl').orNull
+if (demoApiUrl != null && !(demoApiUrl ==~ /https:\/\/[a-zA-Z0-9.-]+\/api\/v1\//)) {
+    throw new GradleException('travelingApiBaseUrl must be an HTTPS URL ending in /api/v1/')
+}
+
 android {
     namespace 'com.example.travelingapp'
+    buildFeatures {
+        resValues true
+    }
     compileSdk {
         version = release(37)
     }
@@ -14,6 +22,8 @@ android {
         targetSdk 34        // 35+ ép giao diện vẽ tràn dưới thanh trạng thái (edge-to-edge)
         versionCode 1
         versionName "1.0"
+        resValue 'string', 'api_base_url', demoApiUrl ?: 'http://127.0.0.1:8000/api/v1/'
+        manifestPlaceholders = [allowCleartextApi: demoApiUrl == null ? 'true' : 'false']
     }
 
     buildTypes {

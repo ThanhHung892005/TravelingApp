@@ -1,0 +1,7 @@
+on_http_request:
+  - expressions:
+      - "req.url.path != '/api/v1/payments/vnpay/ipn' && req.url.path != '/api/v1/payments/vnpay/return'"
+    actions:
+      - type: deny
+        config:
+          status_code: 403

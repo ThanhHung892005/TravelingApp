@@ -55,7 +55,7 @@ public class SearchFragment extends Fragment {
     private TextView tvCount, btnSort;
     private ApiClient api;
     private TextView tvSearchBar, tvSearchSub, tvNoResult, tvFilterBadge, btnReset;
-    private TextView chipBeach, chipMountain, chipCamping, chipCity, chipRural;
+    private TextView chipBeach, chipMountain, chipCamping;
     private ListView lvListings;
     private ListingAdapter adapter;
     private String query = "";                          // chữ gõ ở ô tìm kiếm (màn Search)
@@ -97,10 +97,6 @@ public class SearchFragment extends Fragment {
         chipBeach = header.findViewById(R.id.chipBeach);
         chipMountain = header.findViewById(R.id.chipMountain);
         chipCamping = header.findViewById(R.id.chipCamping);
-        chipCity = header.findViewById(R.id.chipCity);
-        chipRural = header.findViewById(R.id.chipRural);
-        chipCity.setOnClickListener(v -> pickCategory(v, "City"));
-        chipRural.setOnClickListener(v -> pickCategory(v, "Rural"));
         chipBeach.setOnClickListener(v -> pickCategory(v, "Beach"));
         chipMountain.setOnClickListener(v -> pickCategory(v, "Mountain"));
         chipCamping.setOnClickListener(v -> pickCategory(v, "Camping"));
@@ -128,8 +124,6 @@ public class SearchFragment extends Fragment {
         Anim.riseIn(chipBeach, 1);
         Anim.riseIn(chipMountain, 2);
         Anim.riseIn(chipCamping, 3);
-        Anim.riseIn(chipCity, 4);
-        Anim.riseIn(chipRural, 5);
         return view;
     }
 
@@ -177,8 +171,6 @@ public class SearchFragment extends Fragment {
         chipBeach.setSelected(category.equals("Beach"));
         chipMountain.setSelected(category.equals("Mountain"));
         chipCamping.setSelected(category.equals("Camping"));
-        chipCity.setSelected(category.equals("City"));
-        chipRural.setSelected(category.equals("Rural"));
     }
 
     // Dòng trên: nơi muốn đến; dòng dưới: ngày và số khách. Kèm số bộ lọc và nút xoá lọc

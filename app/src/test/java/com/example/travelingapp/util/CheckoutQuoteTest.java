@@ -54,11 +54,12 @@ public class CheckoutQuoteTest {
         assertEquals(0, CancellationPolicy.quote(booking, 3, Instant.parse("2027-05-22T16:00:00Z")).refund, 0.001);
     }
 
-    @Test public void demoPaymentSupportsBankAndMomoOnly() {
-        assertEquals(2, DemoPaymentMethod.values().length);
-        assertSame(DemoPaymentMethod.BANK, DemoPaymentMethod.fromId("qr-demo"));
-        assertSame(DemoPaymentMethod.MOMO, DemoPaymentMethod.fromId("momo-demo"));
-        assertNull(DemoPaymentMethod.fromId("visa-demo"));
+    @Test public void checkoutSupportsBankMomoAndVnpay() {
+        assertEquals(3, PaymentMethod.values().length);
+        assertSame(PaymentMethod.BANK, PaymentMethod.fromId("qr-demo"));
+        assertSame(PaymentMethod.MOMO, PaymentMethod.fromId("momo-demo"));
+        assertSame(PaymentMethod.VNPAY, PaymentMethod.fromId("vnpay"));
+        assertNull(PaymentMethod.fromId("visa-demo"));
     }
 
     private Listing bali() {

@@ -7,6 +7,7 @@ MAX_NIGHTS = 30          # một đơn tối đa 30 đêm
 MAX_DAYS_AHEAD = 365     # chỉ nhận ngày trong vòng 1 năm tới
 MAX_BLOCK_DAYS = 90      # một lần chặn lịch tối đa 90 ngày
 FEE_PERCENT = 10         # phí dịch vụ: % tiền phòng
+VND_PER_USD = 25000       # cùng tỷ giá cố định với PricingUtil của Android
 HOLD_MINUTES = 10        # giữ chỗ lúc đang thanh toán
 GMAIL = re.compile(r"[a-z0-9._+-]{3,64}@gmail\.com")
 

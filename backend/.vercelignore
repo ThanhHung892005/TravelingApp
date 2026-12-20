@@ -1,0 +1,9 @@
+.env
+.env.*
+.jwt_secret
+.neon
+.venv
+**/__pycache__
+tests
+adk_dev
+ngrok-policy.yml

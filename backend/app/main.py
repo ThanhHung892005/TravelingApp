@@ -1,33 +1,54 @@
 """Điểm vào FastAPI. Chạy: uvicorn app.main:app --host 0.0.0.0 --port 8000"""
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
-from sqlalchemy import select, text
+from fastapi.responses import JSONResponse
+from sqlalchemy import inspect, select, text
 
 from . import models as m
+from .config import settings
 from .db import Base, SessionLocal, engine
 from .policy_seed import seed_policies
 from .review_seed import seed_reviews
-from .routers import admin, agent, auth, chat, guest, host, messages
+from .routers import admin, agent, auth, chat, guest, host, messages, payments
 from .seed import add_extra_listings, seed
 
 @asynccontextmanager
 async def lifespan(_app):
-    init_db()
+    if settings.demo_expires_at is None:
+        init_db()
     yield
 
 
 app = FastAPI(title="Traveling API", version="2.0", lifespan=lifespan)
-for r in (auth.router, guest.router, host.router, admin.router, chat.router, messages.router, agent.router):
+
+
+@app.middleware("http")
+async def hosted_demo(request, call_next):
+    expires_at = settings.demo_expires_at
+    if expires_at is not None:
+        if datetime.now(timezone.utc) >= expires_at:
+            return JSONResponse({"detail": "Bản dùng thử đã hết hạn."}, status_code=410,
+                                headers={"Cache-Control": "no-store"})
+        if request.url.path.rstrip("/") in {
+            "/api/v1/auth/register", "/api/v1/auth/otp/send", "/api/v1/auth/reset", "/api/v1/auth/google",
+        }:
+            return JSONResponse({"detail": "Vui lòng dùng tài khoản được cấp để chấm thử."}, status_code=403)
+    return await call_next(request)
+
+
+for r in (auth.router, guest.router, host.router, admin.router, chat.router, messages.router,
+          agent.router, payments.router):
     app.include_router(r, prefix="/api/v1")
 
 
-def init_db(with_seed: bool = True):
+def init_db(with_seed: bool = True, demo_password: str | None = None):
     """Tạo bảng + ràng buộc chống trùng ngày + extension pgvector; nạp dữ liệu mẫu nếu CSDL trống."""
     with engine.begin() as c:
         c.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
         c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-    inspector_has = engine.dialect.has_table(engine.connect(), "users")
+    inspector_has = inspect(engine).has_table("users")
     Base.metadata.create_all(engine)
     if not inspector_has:
         with engine.begin() as c:
@@ -36,8 +57,11 @@ def init_db(with_seed: bool = True):
     migrate()
     if with_seed:
         with SessionLocal() as db:
-            if db.scalar(select(m.User.id).limit(1)) is None:
-                seed(db)
+            existing = db.scalar(select(m.User.id).limit(1))
+            if existing is None:
+                seed(db, demo_password=demo_password)
+            elif demo_password is not None:
+                raise RuntimeError("Use a separate empty PostgreSQL database for the hosted demo")
             host_id = db.scalar(select(m.User.id).where(m.User.email == "john@gmail.com"))
             if host_id is not None:
                 db.execute(text("SELECT pg_advisory_xact_lock(hashtext('traveling-demo-catalog'))"))
