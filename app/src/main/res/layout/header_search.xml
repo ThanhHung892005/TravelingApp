@@ -121,6 +121,7 @@
             <TextView
                 android:id="@+id/chipMountain"
                 style="@style/CategoryTab"
+                android:layout_marginHorizontal="8dp"
                 android:drawableTop="@drawable/ic_cat_mountain"
                 android:text="@string/mountain" />
             <TextView
@@ -128,16 +129,6 @@
                 style="@style/CategoryTab"
                 android:drawableTop="@drawable/ic_cat_camping"
                 android:text="@string/camping" />
-            <TextView
-                android:id="@+id/chipCity"
-                style="@style/CategoryTab"
-                android:drawableTop="@drawable/ic_cat_city"
-                android:text="@string/city" />
-            <TextView
-                android:id="@+id/chipRural"
-                style="@style/CategoryTab"
-                android:drawableTop="@drawable/ic_cat_rural"
-                android:text="@string/rural" />
         </LinearLayout>
     </LinearLayout>
 

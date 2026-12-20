@@ -1,4 +1,6 @@
 """Dữ liệu mẫu cho danh mục chỗ ở tại Việt Nam."""
+from secrets import token_urlsafe
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -68,8 +70,10 @@ def recalc_rating(db: Session, listing_id: int):
     db.get(m.Listing, listing_id).rating = round(avg, 1) if avg is not None else 0
 
 
-def seed(db: Session):
+def seed(db: Session, demo_password: str | None = None):
     def user(email, name, pw, role="GUEST", phone=""):
+        if demo_password is not None:
+            pw = demo_password if email == "demo@gmail.com" else token_urlsafe(32)
         u = m.User(email=email, name=name, password_hash=hash_password(pw), role=role, phone=phone)
         db.add(u)
         db.flush()

@@ -114,8 +114,15 @@ def has_booking(db: Session, listing_id: int, ci: date, co: date) -> bool:
 
 # ---------------- Giữ chỗ ----------------
 def held_by_other(db: Session, user_id: int, listing_id: int, ci: date, co: date) -> bool:
-    return db.scalar(select(exists().where(m.Hold.listing_id == listing_id, m.Hold.user_id != user_id,
+    return payment_holds_dates(db, listing_id, ci, co) or db.scalar(select(exists().where(
+                                           m.Hold.listing_id == listing_id, m.Hold.user_id != user_id,
                                            m.Hold.expires_at > m.now(), m.Hold.check_in < co, m.Hold.check_out > ci)))
+
+
+def payment_holds_dates(db: Session, listing_id: int, ci: date, co: date) -> bool:
+    p = m.VnpayPayment
+    return db.scalar(select(exists().where(p.listing_id == listing_id, p.status == "PENDING",
+                                           p.expires_at > p.now(), p.check_in < co, p.check_out > ci)))
 
 
 def own_booking(db: Session, user_id: int, listing_id: int, ci: date, co: date) -> bool:
@@ -191,6 +198,24 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
                     != (listing_id, ci, co, guests):
                 fail(409, "Yêu cầu đặt chỗ này đã dùng rồi. Hãy quay lại và đặt lại.")
             return old
+    payment_label = rules.DEMO_PAYMENT_METHODS.get(payment_method)
+    total = validate_booking(db, user, l, ci, co, guests, children, expected_total,
+                             policy_version, policy_reviewed)
+    if payment_label is None:
+        fail(400, "Chỉ hỗ trợ chuyển khoản ngân hàng và MoMo")
+    try:
+        b = record_paid_booking(db, user.id, l, ci, co, guests, total, l.price,
+                                l.policy_version, l.policy_zone, payment_label, request_key)
+    except IntegrityError:
+        fail(409, "Chỗ ở đã kín ngày này")
+    db.execute(delete(m.Hold).where(m.Hold.user_id == user.id))
+    db.commit()
+    return b
+
+
+def validate_booking(db: Session, user: m.User, l: m.Listing | None, ci: date, co: date,
+                     guests: int, children: int, expected_total: float, policy_version: str,
+                     policy_reviewed: bool) -> float:
     if l is None:
         fail(404, "Không tìm thấy chỗ ở")
     if user.role == "ADMIN":
@@ -209,33 +234,31 @@ def create_booking(db: Session, user: m.User, listing_id: int, ci: date, co: dat
         fail(409, "Giá hoặc chính sách huỷ đã thay đổi. Hãy xem lại thanh toán.")
     if not policy_reviewed:
         fail(400, "Cần xem chính sách huỷ trước khi đặt")
-    payment_label = rules.DEMO_PAYMENT_METHODS.get(payment_method)
-    if payment_label is None:
-        fail(400, "Chỉ hỗ trợ chuyển khoản ngân hàng và MoMo")
-    if own_booking(db, user.id, listing_id, ci, co):
+    if own_booking(db, user.id, l.id, ci, co):
         fail(409, "Bạn đã đặt chỗ này cho ngày này rồi. Xem ở mục Đặt chỗ.")
-    if has_booking(db, listing_id, ci, co) or is_blocked(db, listing_id, ci, co):
+    if has_booking(db, l.id, ci, co) or is_blocked(db, l.id, ci, co):
         fail(409, "Chỗ ở đã kín ngày này")
-    if held_by_other(db, user.id, listing_id, ci, co):
+    if held_by_other(db, user.id, l.id, ci, co):
         fail(409, "Có người đang thanh toán cho ngày này. Hãy thử lại sau ít phút.")
-    b = m.Booking(user_id=user.id, listing_id=listing_id, check_in=ci, check_out=co, guests=guests,
+    return total
+
+
+def record_paid_booking(db: Session, user_id: int, l: m.Listing, ci: date, co: date,
+                        guests: int, total: float, nightly_rate: int, policy_version: str,
+                        policy_zone: str | None, payment_label: str, request_key: str | None = None) -> m.Booking:
+    b = m.Booking(user_id=user_id, listing_id=l.id, check_in=ci, check_out=co, guests=guests,
                   total=total, status="PAID", ref_code="".join(random.choices("0123456789", k=14)),
-                  nightly_rate=l.price, service_fee=rules.fee(l.price * rules.nights(ci, co)),
+                  nightly_rate=nightly_rate, service_fee=rules.fee(nightly_rate * rules.nights(ci, co)),
                   payment_method=payment_label,
-                  policy_version=l.policy_version, policy_zone=l.policy_zone,
-                  device_policy_zone=l.policy_zone is None, request_key=request_key)
-    db.add(b)
-    try:
+                  policy_version=policy_version, policy_zone=policy_zone,
+                  device_policy_zone=policy_zone is None, request_key=request_key)
+    with db.begin_nested():
+        db.add(b)
         db.flush()
-    except IntegrityError:        # ràng buộc EXCLUDE của PostgreSQL là chốt chặn cuối
-        db.rollback()
-        fail(409, "Chỗ ở đã kín ngày này")
-    db.execute(delete(m.Hold).where(m.Hold.user_id == user.id))
     note = f"{l.name} ({ci.isoformat()} → {co.isoformat()}), mã {b.ref_code}"
-    notify(db, user.id, "Đặt phòng thành công", note, b.id, "confirmed")
-    if l.host_id and l.host_id != user.id:
+    notify(db, user_id, "Đặt phòng thành công", note, b.id, "confirmed")
+    if l.host_id and l.host_id != user_id:
         notify(db, l.host_id, "Có đơn đặt mới", note, None, f"host-confirmed:{b.id}")
-    db.commit()
     return b
 
 

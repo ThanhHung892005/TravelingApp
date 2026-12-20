@@ -2,6 +2,7 @@
 import secrets
 from pathlib import Path
 
+from pydantic import AwareDatetime
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +36,11 @@ class Settings(BaseSettings):
     redis_url: str = ""
     login_max_attempts: int = 10
     login_window_seconds: int = 900
+    vnpay_tmn_code: str = ""
+    vnpay_hash_secret: str = ""
+    vnpay_public_base_url: str = ""
+    vnpay_server_ip: str = "127.0.0.1"
+    demo_expires_at: AwareDatetime | None = None
 
     model_config = SettingsConfigDict(env_file=".env")
 
@@ -60,4 +66,6 @@ def _local_secret() -> str:
 
 settings = Settings()
 if not settings.jwt_secret:
+    if settings.demo_expires_at is not None:
+        raise RuntimeError("JWT_SECRET is required for the hosted demo")
     settings.jwt_secret = _local_secret()

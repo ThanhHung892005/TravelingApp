@@ -290,8 +290,14 @@ public class LoginActivity extends AppCompatActivity {
     // Đăng nhập xong vào MainActivity (xem RoleUtil)
     private void goHome(User u) {
         int tab = getIntent().getIntExtra(com.example.travelingapp.util.Constants.EXTRA_OPEN_TAB, 0);
-        startActivity(RoleUtil.sessionHome(this, u, tab)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Intent home = RoleUtil.sessionHome(this, u, tab)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        String paymentReference = getIntent().getStringExtra(VnpayPaymentActivity.REFERENCE);
+        if (paymentReference == null) {
+            startActivity(home);
+        } else {
+            startActivities(new Intent[]{home, VnpayPaymentActivity.open(this, paymentReference, false)});
+        }
         finish();
     }
 }

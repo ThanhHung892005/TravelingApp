@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.travelingapp.R;
@@ -30,8 +31,15 @@ public class SuccessActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_success);
         Anim.pop(findViewById(R.id.imgSuccess));
-        int[] rows = {R.id.tvRef, R.id.tvTime, R.id.tvMethod, R.id.tvAmount, R.id.btnReceipt, R.id.btnViewBooking};
+        int[] rows = {R.id.tvRef, R.id.tvTime, R.id.tvMethod, R.id.tvAmount,
+                R.id.btnReceipt, R.id.btnViewBooking, R.id.btnGoHome};
         for (int i = 0; i < rows.length; i++) Anim.riseIn(findViewById(rows[i]), i + 3);
+        findViewById(R.id.btnGoHome).setOnClickListener(view -> goHome());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                goHome();
+            }
+        });
 
         int bookingId = getIntent().getIntExtra(BookingDetailsActivity.BOOKING_ID, -1);
         Net.run(this, () -> {
@@ -42,6 +50,17 @@ public class SuccessActivity extends AppCompatActivity {
             Net.defaultFail(this, error);
             if (error.status != 401) finish();
         });
+    }
+
+    private void goHome() {
+        startActivity(mainIntent(0));
+        finish();
+    }
+
+    private Intent mainIntent(int tab) {
+        return new Intent(this, MainActivity.class)
+                .putExtra(Constants.EXTRA_OPEN_TAB, tab)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
     }
 
     // Đổ dữ liệu đơn vào màn hình sau khi tải xong
@@ -71,10 +90,7 @@ public class SuccessActivity extends AppCompatActivity {
 
         // "Xem đơn đặt": về MainActivity và mở tab Bookings (vị trí 2)
         findViewById(R.id.btnViewBooking).setOnClickListener(v -> {
-            Intent i = new Intent(this, MainActivity.class);
-            i.putExtra(Constants.EXTRA_OPEN_TAB, 2);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivities(new Intent[]{i, BookingDetailsActivity.open(this, bookingId)});
+            startActivities(new Intent[]{mainIntent(2), BookingDetailsActivity.open(this, bookingId)});
             finish();
         });
     }
