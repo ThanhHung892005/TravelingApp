@@ -498,4 +498,8 @@ public class ApiClient implements AutoCloseable {
         }
         return reply;
     }
+
+    public JSONObject getPolicyClause(String clauseId) {
+        return obj(call("GET", "agent/policies/" + enc(clauseId), null));
+    }
 }

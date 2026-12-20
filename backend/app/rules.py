@@ -1,4 +1,5 @@
 """Quy tắc nghiệp vụ thuần Python (không chạm CSDL) — port từ PricingUtil, HostUtil, AuthUtil, ViText."""
+import math
 import re
 import unicodedata
 from datetime import date, timedelta
@@ -205,3 +206,64 @@ DEMO_PAYMENT_METHODS = {
     "qr-demo": "Chuyển khoản ngân hàng",
     "momo-demo": "MoMo",
 }
+
+
+# ---------------- Quy tắc tối ưu ngân sách & chia phòng (deterministic cho AI Agent) ----------------
+def max_nightly_usd_for_total_budget(total_budget_vnd: int, nights_count: int) -> int:
+    """Giá/đêm USD lớn nhất sao cho to_vnd(total(price, nights_count)) <= total_budget_vnd."""
+    if total_budget_vnd <= 0 or nights_count <= 0:
+        return 0
+    approx_usd = int(total_budget_vnd / (VND_PER_USD * nights_count * (1 + FEE_PERCENT / 100))) + 1
+    while approx_usd > 0 and to_vnd(total(approx_usd, nights_count)) > total_budget_vnd:
+        approx_usd -= 1
+    return approx_usd
+
+
+def max_nightly_usd_for_per_person(budget_per_person_vnd: int, guests: int) -> int:
+    """Đổi ngân sách VND/người/đêm sang trần giá/đêm USD nội bộ (làm tròn xuống)."""
+    if budget_per_person_vnd <= 0 or guests <= 0:
+        return 0
+    return (budget_per_person_vnd * guests) // VND_PER_USD
+
+
+def trip_cost_breakdown_vnd(price_per_night_usd: int, nights_count: int, guests: int = 0) -> dict:
+    """Tính sẵn tiền phòng, phí dịch vụ 10%, tổng chuyến đi và chi phí chia đầu người (VND)."""
+    n = max(1, nights_count)
+    room_usd = price_per_night_usd * n
+    fee_usd = fee(room_usd)
+    total_usd = room_usd + fee_usd
+    total_vnd = to_vnd(total_usd)
+    out = {
+        "nights": n,
+        "nightlyVnd": to_vnd(price_per_night_usd),
+        "roomVnd": to_vnd(room_usd),
+        "serviceFeeVnd": to_vnd(fee_usd),
+        "totalVnd": total_vnd,
+    }
+    if guests > 0:
+        out["perGuestPerNightVnd"] = round(total_vnd / (n * guests))
+        out["perGuestTotalVnd"] = round(total_vnd / guests)
+    return out
+
+
+def recommend_room_layout(guests: int, children: int = 0, max_single_unit_capacity: int = 6) -> dict:
+    """Tính số phòng ngủ, số giường, số phòng riêng và gợi ý tách căn cho nhóm khách."""
+    g = max(1, guests)
+    c = max(0, min(children, g - 1))
+    adults = g - c
+    comfortable_bedrooms = max(1, math.ceil(adults / 2))
+    min_bedrooms = max(1, math.ceil(adults / 3))
+    min_beds = max(1, math.ceil(adults / 2) + math.ceil(c / 2))
+    needs_multiple = g > max_single_unit_capacity
+    min_units = math.ceil(g / max_single_unit_capacity) if needs_multiple else 1
+    return {
+        "guests": g,
+        "adults": adults,
+        "children": c,
+        "minBedrooms": min_bedrooms,
+        "comfortableBedrooms": comfortable_bedrooms,
+        "minBeds": min_beds,
+        "privateRoomsIf2PerRoom": comfortable_bedrooms,
+        "needsMultipleUnits": needs_multiple,
+        "minUnitsSuggested": min_units,
+    }

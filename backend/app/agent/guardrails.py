@@ -12,6 +12,9 @@ GUEST_TOOLS: frozenset[str] = frozenset({
     "get_my_bookings",
     "calculate_refund_preview",
     "search_policy_clauses",
+    "get_weather_forecast",
+    "get_listing_details_and_reviews",
+    "get_my_favorites",
 })
 
 ALLOWED_READ_ONLY_TOOLS: frozenset[str] = GUEST_TOOLS

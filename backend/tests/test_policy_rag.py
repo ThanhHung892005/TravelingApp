@@ -111,8 +111,9 @@ def test_policy_tool_guardrails_for_guest_host_and_admin():
         john = db.scalar(select(m.User).where(m.User.email == "john@gmail.com"))
         guest_names = [fn.__name__ for fn in build_adk_tools(db, demo, [])]
         host_names = [fn.__name__ for fn in build_adk_tools(db, john, [])]
-        assert "search_policy_clauses" in guest_names and len(guest_names) == 5
-        assert "search_policy_clauses" in host_names and len(host_names) == 5   # tài khoản cũ HOST dùng như Khách
+        assert "search_policy_clauses" in guest_names and "get_weather_forecast" in guest_names
+        assert "get_listing_details_and_reviews" in guest_names and "get_my_favorites" in guest_names
+        assert len(guest_names) == 8 and len(host_names) == 8   # tài khoản cũ HOST dùng như Khách
 
 
 def test_action_cards_complete_with_image_policy_and_host_report():

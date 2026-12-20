@@ -7,6 +7,7 @@ from sqlalchemy import and_, case, delete, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import cache
 from . import models as m
 from . import rules
 from .deps import fail
@@ -24,10 +25,13 @@ def notify(db: Session, user_id: int, title: str, content: str, booking_id: int 
     """event: 'confirmed' / 'cancelled' / 'host-confirmed' ... -> event_key = event:booking_id"""
     key = f"{event}:{booking_id}" if event and booking_id else event
     db.add(m.Notification(user_id=user_id, title=title, content=content, booking_id=booking_id, event_key=key))
+    cache.cache_delete(f"cache:unread:{user_id}")
 
 
 def complete_past(db: Session):
-    """Đơn đã qua ngày trả phòng tự chuyển PAID -> COMPLETED (cho mọi người)."""
+    """Đơn đã qua ngày trả phòng tự chuyển PAID -> COMPLETED (chặn chạy lặp bằng Redis 1 lần/ngày)."""
+    if not cache.run_once_per_window(f"job:complete_past:{rules.today().isoformat()}", 86400):
+        return
     db.execute(update(m.Booking).where(m.Booking.status == "PAID", m.Booking.check_out < rules.today())
                .values(status="COMPLETED"))
     db.commit()
@@ -64,7 +68,7 @@ def overlap(listing_col, ci_col, co_col, ci: date, co: date):
 
 def search_listings(db: Session, category="", location="", max_price=0, type_="", amenities="",
                     guests=0, check_in: date | None = None, check_out: date | None = None,
-                    sort="rating_desc", query="", children=0):
+                    sort="rating_desc", query="", children=0, min_bedrooms=0):
     # App chỉ hiện chỗ ở trong Việt Nam; "location" có thể là miền (North/Central/South) hoặc chữ tự do
     q = select(m.Listing).where(m.Listing.hidden.is_(False), host_active(), domestic_listing())
     if category:
@@ -77,6 +81,8 @@ def search_listings(db: Session, category="", location="", max_price=0, type_=""
         q = q.where(m.Listing.price <= max_price)
     if type_:
         q = q.where(m.Listing.type == type_)
+    if min_bedrooms > 0:
+        q = q.where(m.Listing.bedrooms >= min_bedrooms)
     if guests > 0:
         q = q.where(m.Listing.guests_max >= guests,
                     func.coalesce(m.Listing.max_adults, m.Listing.guests_max) >= guests - children,
@@ -284,6 +290,7 @@ def create_review(db: Session, user: m.User, listing_id: int, rating: int, conte
     if l.host_id:
         notify(db, l.host_id, "Có đánh giá mới", f"{user.name} đánh giá {l.name}: {rating} sao")
     db.commit()
+    cache.cache_delete(f"cache:listing:{listing_id}", f"cache:reviews:{listing_id}")
     return r
 
 

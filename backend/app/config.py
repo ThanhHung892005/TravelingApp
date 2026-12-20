@@ -20,14 +20,33 @@ class Settings(BaseSettings):
     google_client_id: str = "774056046558-k53ruo728pgahltti8gg2hnm83q2kp43.apps.googleusercontent.com"
     # Cấu hình Google ADK / Gemini (chỉ lưu trong backend/.env, không đưa vào APK)
     gemini_api_key: str = ""
+    gemini_fallback_api_keys: str = ""   # danh sách key dự phòng, cách nhau bởi dấu phẩy
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-flash-lite-latest,gemini-3-flash-preview,gemini-3.1-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-001"
+    gemini_quota_cooldown_seconds: int = 90
+    gemini_auth_cooldown_seconds: int = 900
+    gemini_max_attempts_per_turn: int = 6
     # Trợ lý AI: giới hạn lượt gọi mỗi người và thời gian chờ Gemini (app nên đặt thời gian chờ đọc lớn hơn số này)
     agent_per_minute: int = 8
     agent_per_hour: int = 60
     agent_timeout_seconds: float = 25.0
+    # Redis (tái sử dụng cho cache, rate-limit, thu hồi JWT, chặn chạy lặp; để trống = chế độ fallback)
+    redis_url: str = ""
+    login_max_attempts: int = 10
+    login_window_seconds: int = 900
 
     model_config = SettingsConfigDict(env_file=".env")
+
+    def all_gemini_api_keys(self) -> list[str]:
+        """Trả về danh sách [key chính, *key dự phòng] đã bỏ rỗng và bỏ trùng."""
+        raw = [self.gemini_api_key, *(self.gemini_fallback_api_keys or "").split(",")]
+        out: list[str] = []
+        for k in raw:
+            cleaned = (k or "").strip()
+            if cleaned and cleaned not in out:
+                out.append(cleaned)
+        return out
 
 
 def _local_secret() -> str:

@@ -364,13 +364,44 @@ public class AgentChatActivity extends AppCompatActivity {
                     startActivity(new Intent(this, MainActivity.class).putExtra(Constants.EXTRA_OPEN_TAB, 2));
                 }
                 break;
-            default:   // OPEN_POLICY
-                new AlertDialog.Builder(this)
-                        .setTitle(c.title)
-                        .setMessage(c.subtitle + "\n\nNội dung đầy đủ nằm trong câu trả lời của trợ lý.")
-                        .setPositiveButton("Đóng", null)
-                        .show();
+            default:   // OPEN_POLICY: tải nguyên văn điều khoản từ server (GET /agent/policies/{clauseId})
+                openPolicyDialog(c);
         }
+    }
+
+    private void openPolicyDialog(ActionCard c) {
+        String cid = c.clauseId != null && !c.clauseId.trim().isEmpty() ? c.clauseId.trim() : c.subtitle.trim();
+        if (cid.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(c.title)
+                    .setMessage("Không tìm thấy mã điều khoản để tra cứu.")
+                    .setPositiveButton("Đóng", null)
+                    .show();
+            return;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(c.title)
+                .setMessage("Đang tải nội dung điều khoản " + cid + "…")
+                .setPositiveButton("Đóng", null)
+                .show();
+        Context app = getApplicationContext();
+        Net.run(() -> {
+            try (ApiClient api = new ApiClient(app)) {
+                return api.getPolicyClause(cid);
+            }
+        }, res -> {
+            if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+            String title = res.optString("title", c.title);
+            String version = res.optString("version", "");
+            String scope = "LISTING".equals(res.optString("scope")) ? "Quy định riêng của chỗ ở" : "Quy định chung";
+            String exact = res.optString("exactText", "");
+            String header = cid + (version.isEmpty() ? "" : " · " + version) + " · " + scope;
+            dialog.setTitle(title);
+            dialog.setMessage(header + "\n\n" + (exact.isEmpty() ? "Chưa có nội dung chi tiết." : exact));
+        }, err -> {
+            if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+            dialog.setMessage("Không tải được nội dung điều khoản " + cid + ": " + err.getMessage());
+        });
     }
 
     private void addWelcome() {
