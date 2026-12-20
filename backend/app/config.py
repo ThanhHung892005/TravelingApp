@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     otp_max_tries: int = 5
     otp_resend_seconds: int = 60     # chờ tối thiểu giữa 2 lần xin mã
     otp_max_per_hour: int = 5
+    # Gửi OTP qua email thật (Gmail: dùng "Mật khẩu ứng dụng" 16 ký tự, KHÔNG dùng mật khẩu đăng nhập). Để trống = chỉ in mã ra log
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_timeout_seconds: float = 10.0
     # Web client ID của Google (công khai, trùng strings.xml của app); token phải cấp cho đúng ID này
     google_client_id: str = "774056046558-k53ruo728pgahltti8gg2hnm83q2kp43.apps.googleusercontent.com"
     # Cấu hình Google ADK / Gemini (chỉ lưu trong backend/.env, không đưa vào APK)

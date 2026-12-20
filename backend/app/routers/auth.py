@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import cache, netutil
+from .. import cache, mailer, netutil
 from .. import models as m
 from .. import rules
 from ..config import settings
@@ -96,8 +96,17 @@ def send_otp(body: OtpIn, db: Session = Depends(get_db)):
     code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(m.OtpCode(email=email, purpose=body.purpose, code_hash=hash_otp(email, code),
                      expires_at=m.now() + timedelta(minutes=settings.otp_minutes)))
-    db.commit()
-    print(f"[OTP] {email} {body.purpose}: {code}")       # chưa có SMTP: in ra log server
+    if mailer.is_configured():
+        try:
+            mailer.send_otp_email(email, code, body.purpose)
+        except mailer.MailError as e:
+            db.rollback()                                 # không lưu mã nếu mail không đi, khỏi tốn lượt xin
+            print(f"[OTP] gửi mail thất bại ({e})")
+            fail(502, "Không gửi được email, hãy thử lại sau")
+        db.commit()
+    else:
+        db.commit()
+        print(f"[OTP] {email} {body.purpose}: {code}")   # chưa cấu hình SMTP: in ra log server
     return {"sent": True, **({"devOtp": code} if settings.otp_dev_echo else {})}
 
 

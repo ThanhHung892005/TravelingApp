@@ -2,6 +2,12 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 20/12/2026 - gửi OTP qua email thật (SMTP Gmail)
+- `backend/app/mailer.py` (mới): gửi mã OTP bằng `smtplib` (Gmail cổng 465 SSL, hoặc STARTTLS nếu đổi cổng), không thêm thư viện.
+- `routers/auth.py` `/auth/otp/send`: nếu có `SMTP_USER` + `SMTP_PASSWORD` thì gửi mail; gửi lỗi thì trả 502 và KHÔNG lưu mã (không tốn lượt xin). Chưa cấu hình thì như cũ: in mã ra log server.
+- `config.py`: thêm `smtp_host/port/user/password/from/timeout_seconds`.
+- `tests/test_mailer.py`: 4 test với SMTP giả. Chưa gửi thử mail thật vì cần mật khẩu ứng dụng của Gmail.
+
 ## 20/12/2026 - chuẩn bị backend để deploy Vercel
 
 - Thêm `backend/index.py` (điểm vào `app`), `backend/vercel.json` (`maxDuration` 60s cho trợ lý AI), `backend/.python-version` (3.12, chưa thử trên Vercel).
