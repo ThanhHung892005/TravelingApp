@@ -2,6 +2,9 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 20/12/2026 - đặt vùng chạy Vercel ở Singapore
+- `backend/vercel.json`: thêm `"regions": ["sin1"]`. Trước đó function chạy ở `iad1` (Mỹ) còn Neon ở Singapore nên mỗi lượt gọi database mất ~250 ms; API có database mất 1-2 giây. Kết quả sau khi sửa sẽ đo lại.
+
 ## 20/12/2026 - mở OTP email trên Vercel, bỏ init_db khi chạy trên Vercel
 - Vercel Production: thêm `SMTP_USER`, `SMTP_PASSWORD`, gỡ `DEMO_EXPIRES_AT` (mở lại đăng ký, OTP, quên mật khẩu, Google). Tài khoản mẫu vẫn dùng được.
 - `main.py`: không chạy `init_db()` khi có biến `VERCEL` (khởi động nguội mất ~58 giây vì tạo bảng/migrate trên Neon). Chạy local/Docker vẫn tự khởi tạo.
