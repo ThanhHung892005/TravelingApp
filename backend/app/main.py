@@ -1,4 +1,5 @@
 """Điểm vào FastAPI. Chạy: uvicorn app.main:app --host 0.0.0.0 --port 8000"""
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
@@ -17,7 +18,8 @@ from .seed import add_extra_listings, seed
 
 @asynccontextmanager
 async def lifespan(_app):
-    if settings.demo_expires_at is None:
+    # Trên Vercel (serverless) CSDL Neon đã khởi tạo sẵn: chạy init_db mỗi lần khởi động nguội mất gần 1 phút
+    if settings.demo_expires_at is None and not os.environ.get("VERCEL"):
         init_db()
     yield
     cache.close_redis()

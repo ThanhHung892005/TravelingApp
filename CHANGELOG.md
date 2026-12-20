@@ -2,6 +2,11 @@
 
 Ghi lại những gì đã thay đổi hoặc sửa theo yêu cầu. Mục mới nhất ở trên cùng.
 
+## 20/12/2026 - mở OTP email trên Vercel, bỏ init_db khi chạy trên Vercel
+- Vercel Production: thêm `SMTP_USER`, `SMTP_PASSWORD`, gỡ `DEMO_EXPIRES_AT` (mở lại đăng ký, OTP, quên mật khẩu, Google). Tài khoản mẫu vẫn dùng được.
+- `main.py`: không chạy `init_db()` khi có biến `VERCEL` (khởi động nguội mất ~58 giây vì tạo bảng/migrate trên Neon). Chạy local/Docker vẫn tự khởi tạo.
+- Lưu ý: `vercel deploy` từ thư mục `backend/` lỗi vì Root Directory đã đặt là `backend`; dùng `vercel redeploy <url>` hoặc push lên `main`.
+
 ## 20/12/2026 - gửi OTP qua email thật (SMTP Gmail)
 - `backend/app/mailer.py` (mới): gửi mã OTP bằng `smtplib` (Gmail cổng 465 SSL, hoặc STARTTLS nếu đổi cổng), không thêm thư viện.
 - `routers/auth.py` `/auth/otp/send`: nếu có `SMTP_USER` + `SMTP_PASSWORD` thì gửi mail; gửi lỗi thì trả 502 và KHÔNG lưu mã (không tốn lượt xin). Chưa cấu hình thì như cũ: in mã ra log server.
